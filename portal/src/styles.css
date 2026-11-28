@@ -2522,3 +2522,53 @@ html.a11y-no-motion *::after {
   padding: 1px 9px;
   margin-inline-start: 4px;
 }
+
+/* ══════════════════════════════════════════════════ צוות והרשאות */
+
+.area-pick {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.area-pick label {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.area-pick label.on { border-color: var(--accent); background: var(--accent-soft); }
+.area-pick input { width: auto; margin-top: 4px; flex: none; }
+
+.area-pick label > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.area-pick b { font-size: 14px; color: var(--ink); font-weight: 500; }
+
+.settings-list li.staff-row { align-items: flex-start; flex-wrap: wrap; }
+
+/* שורת כפתורים, ולא טור: הכלל הכללי של הרשימה פורש כל div לטור ברוחב מלא */
+.settings-list li > div.staff-actions {
+  flex: none;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+  max-width: 460px;
+}
+
+.area-pick { width: 100%; }
+
+.audit-search { display: flex; gap: 8px; }
+.audit-search input { min-width: 240px; }

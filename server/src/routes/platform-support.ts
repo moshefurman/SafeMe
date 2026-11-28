@@ -53,13 +53,19 @@ export async function registerPlatformSupportRoutes(app: FastifyInstance, deps: 
   const view = [
     guards.requireSession,
     guards.requirePlatformMfa,
-    guards.requirePermission("tenants.viewAll"),
+    guards.requirePermission("admin.customers.view"),
   ];
 
-  const manage = [
+  const support = [
     guards.requireSession,
     guards.requirePlatformMfa,
-    guards.requirePermission("licenses.manage"),
+    guards.requirePermission("admin.support"),
+  ];
+
+  const trusteeDesk = [
+    guards.requireSession,
+    guards.requirePlatformMfa,
+    guards.requirePermission("admin.trustees"),
   ];
 
   // ---------------------------------------------------------------- כרטיס לקוח
@@ -175,7 +181,7 @@ export async function registerPlatformSupportRoutes(app: FastifyInstance, deps: 
    */
   app.post<{ Params: { id: string } }>(
     "/api/portal/v1/platform/users/:id/send-reset",
-    { preHandler: view },
+    { preHandler: support },
     async (request, reply) => {
       const session = request.portal!.session;
 
@@ -253,7 +259,7 @@ export async function registerPlatformSupportRoutes(app: FastifyInstance, deps: 
    */
   app.post<{ Params: { id: string } }>(
     "/api/portal/v1/platform/users/:id/reset-mfa",
-    { preHandler: manage },
+    { preHandler: support },
     async (request, reply) => {
       const session = request.portal!.session;
       const parsed = reasonBody.safeParse(request.body);
@@ -317,7 +323,7 @@ export async function registerPlatformSupportRoutes(app: FastifyInstance, deps: 
    */
   app.post<{ Params: { id: string } }>(
     "/api/portal/v1/platform/trustee-requests/:id/release",
-    { preHandler: manage },
+    { preHandler: trusteeDesk },
     async (request, reply) => {
       const session = request.portal!.session;
       const parsed = reasonBody.safeParse(request.body);
@@ -367,7 +373,7 @@ export async function registerPlatformSupportRoutes(app: FastifyInstance, deps: 
   /** מסיר נאמן מיד, בלי שבעת הימים. למקרה שהנאמן נעלם או שמונה בטעות. */
   app.post<{ Params: { id: string } }>(
     "/api/portal/v1/platform/trustees/:id/remove",
-    { preHandler: manage },
+    { preHandler: trusteeDesk },
     async (request, reply) => {
       const session = request.portal!.session;
       const parsed = reasonBody.safeParse(request.body);

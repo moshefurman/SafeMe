@@ -37,6 +37,8 @@ export interface Me {
   tenantName: string | null;
   /** משרד, משפחה או אישי. שרת ישן אינו שולח את השדה. */
   tenantType?: string | null;
+  /** תחומי פורטל הניהול שמותרים לאיש צוות. לקוח אינו מקבל את השדה. */
+  permissions?: string[];
   displayName: string | null;
   mfaEnrolled: boolean;
   mfaVerifiedAt: string | null;

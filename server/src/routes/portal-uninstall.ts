@@ -82,7 +82,7 @@ export async function registerUninstallRoutes(
   const base = [
     guards.requireSession,
     guards.requirePlatformMfa,
-    guards.requirePermission("providers.manage"),
+    guards.requirePermission("admin.uninstall"),
   ];
 
   /*

@@ -108,13 +108,20 @@ export async function registerPlatformTenantRoutes(
   const base = [
     guards.requireSession,
     guards.requirePlatformMfa,
-    guards.requirePermission("tenants.viewAll"),
+    guards.requirePermission("admin.customers.view"),
   ];
 
   const manage = [
     guards.requireSession,
     guards.requirePlatformMfa,
-    guards.requirePermission("licenses.manage"),
+    guards.requirePermission("admin.customers.manage"),
+  ];
+
+  // סימון תשלום הוא כספים, ולא ניהול לקוחות: מי שמשעה לקוח אינו בהכרח מי שמאשר שהוא שילם
+  const billing = [
+    guards.requireSession,
+    guards.requirePlatformMfa,
+    guards.requirePermission("admin.billing"),
   ];
 
   /**
@@ -324,7 +331,7 @@ export async function registerPlatformTenantRoutes(
    */
   app.post<{ Params: { id: string } }>(
     "/api/portal/v1/platform/tenants/:id/paid",
-    { preHandler: manage },
+    { preHandler: billing },
     async (request, reply) => {
       const parsed = paidBody.safeParse(request.body);
 

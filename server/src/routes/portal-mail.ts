@@ -67,7 +67,7 @@ export async function registerMailRoutes(
   const base = [
     guards.requireSession,
     guards.requirePlatformMfa,
-    guards.requirePermission("providers.manage"),
+    guards.requirePermission("admin.mail"),
   ];
 
   /**

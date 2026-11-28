@@ -1,4 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { staffGrants } from "../auth/guards.ts";
+import { ADMIN_AREAS } from "../auth/rbac.ts";
 import { createHash, randomBytes } from "node:crypto";
 import type pg from "pg";
 import { z } from "zod";
@@ -877,10 +879,23 @@ export async function registerPortalAuthRoutes(
        * לשונית חדשה משיגה אסימון מהעוגייה הקריאה שנכתבה בכניסה,
        * ולכן אין עוד שום סיבה לייצר אחד מכאן.
        */
+      /*
+       * התחומים של איש צוות, כדי שפורטל הניהול יציג רק את מה שמותר לו.
+       *
+       * זה נימוס ולא הגנה: כל מסלול בודק את ההרשאה בעצמו. מנהל
+       * מערכת מחזיק בכולם; לקוח אינו מקבל את השדה כלל.
+       */
+      const permissions = session.user.role === "platform_admin"
+        ? [...ADMIN_AREAS.map((a) => a.key), "admin.staff"]
+        : session.user.role === "support_operator"
+          ? [...(await staffGrants(pool, session.user.userId))]
+          : undefined;
+
       return reply.send({
         userId: session.user.userId,
         email: session.user.email,
         role: session.user.role,
+        permissions,
         tenantId: session.user.tenantId,
         tenantName: billing?.name ?? null,
         tenantType: billing?.type ?? null,

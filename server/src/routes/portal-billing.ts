@@ -82,7 +82,7 @@ export async function registerBillingRoutes(
 
   const platform = [
     ...session,
-    guards.requirePermission("licenses.manage"),
+    guards.requirePermission("admin.plans"),
   ];
 
   /**

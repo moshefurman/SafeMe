@@ -1,7 +1,16 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type pg from "pg";
 import { CSRF_HEADER, SESSION_COOKIE, csrfMatches, resolveSession } from "./session.ts";
-import { authorize, isPlatformRole, type Permission } from "./rbac.ts";
+import {
+  FRESH_MFA_WINDOW_MS,
+  LEGACY_SUPPORT_GRANTS,
+  authorize,
+  isAdminPermission,
+  isPlatformRole,
+  requiresFreshMfa,
+  type Permission,
+} from "./rbac.ts";
+import { withPlatform } from "../db/client.ts";
 import type { Config } from "../config.ts";
 
 /**
@@ -37,6 +46,30 @@ export interface Guards {
   requireSession(request: FastifyRequest, reply: FastifyReply): Promise<void>;
   requirePlatformMfa(request: FastifyRequest, reply: FastifyReply): Promise<void>;
   requirePermission(permission: Permission): (r: FastifyRequest, y: FastifyReply) => Promise<void>;
+}
+
+/**
+ * התחומים שהוענקו לאיש צוות.
+ *
+ * נקראים מהמסד בכל בקשה ולא נשמרים בהפעלה: הרשאה שנשללה צריכה
+ * להפסיק לעבוד מיד, ולא כשההפעלה של אותו אדם תפקע.
+ */
+export async function staffGrants(pool: pg.Pool, userId: string): Promise<Set<string>> {
+  try {
+    return await withPlatform(pool, { userId: "system", reason: "בדיקת הרשאות צוות" }, async (tx) => {
+      const r = await tx.query<{ permission: string }>(
+        "SELECT permission FROM staff_permissions WHERE user_id = $1",
+        [userId],
+      );
+
+      return new Set(r.rows.map((row) => row.permission));
+    });
+  } catch (error) {
+    // הטבלה עוד לא נוצרה: הקוד עלה לפני שהמיגרציה רצה
+    if ((error as { code?: string }).code === "42P01") return new Set(LEGACY_SUPPORT_GRANTS);
+
+    throw error;
+  }
 }
 
 export function createGuards(pool: pg.Pool, _config: Config): Guards {
@@ -91,6 +124,35 @@ export function createGuards(pool: pg.Pool, _config: Config): Guards {
   function requirePermission(permission: Permission) {
     return async (request: FastifyRequest, reply: FastifyReply): Promise<void> => {
       const session = request.portal!.session;
+
+      /*
+       * תחומי הניהול נבדקים לכל איש צוות בנפרד.
+       *
+       * מנהל מערכת מחזיק בכולם, ועובר במסלול הרגיל למטה. איש צוות
+       * אחר מחזיק רק במה שהוענק לו, ולכן התפקיד שלו לבדו אינו
+       * עונה על השאלה: צריך לשאול את המסד.
+       */
+      if (isAdminPermission(permission) && session.user.role !== "platform_admin") {
+        const granted = session.user.role === "support_operator"
+          && (await staffGrants(pool, session.user.userId)).has(permission);
+
+        if (!granted) {
+          await reply.code(403).send({ error: "אין הרשאה לפעולה זו.", mfaRequired: false });
+          return;
+        }
+
+        const fresh = session.mfaVerifiedAt !== null
+          && Date.now() - session.mfaVerifiedAt.getTime() <= FRESH_MFA_WINDOW_MS;
+
+        if (requiresFreshMfa(permission) && !fresh) {
+          await reply.code(403).send({
+            error: "הפעולה דורשת אימות דו-שלבי מחדש.",
+            mfaRequired: true,
+          });
+        }
+
+        return;
+      }
 
       const outcome = authorize({
         role: session.user.role,

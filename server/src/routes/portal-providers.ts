@@ -132,7 +132,7 @@ export async function registerProviderRoutes(
   const base = [
     guards.requireSession,
     guards.requirePlatformMfa,
-    guards.requirePermission("providers.manage"),
+    guards.requirePermission("admin.providers"),
   ];
 
   /** הספקים, עם סימון מי מהם חסר כללים. */

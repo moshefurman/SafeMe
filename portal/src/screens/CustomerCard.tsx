@@ -135,7 +135,16 @@ const when = (iso: string | null): string =>
 const day = (iso: string | null): string =>
   iso === null ? "—" : new Date(iso).toLocaleDateString("he-IL");
 
-export function CustomerCard({ id, onBack }: { id: string; onBack: () => void }): JSX.Element {
+export function CustomerCard({
+  id,
+  onBack,
+  can,
+}: {
+  id: string;
+  onBack: () => void;
+  /** האם לאיש הצוות המחובר יש את התחום. כפתור שאינו מותר אינו מוצג. */
+  can: (permission: string) => boolean;
+}): JSX.Element {
   const [card, setCard] = useState<Card | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -242,14 +251,16 @@ export function CustomerCard({ id, onBack }: { id: string; onBack: () => void })
                       </span>
                     </div>
 
-                    <button
-                      disabled={busy}
-                      onClick={() => void act(`/api/portal/v1/platform/users/${u.id}/send-reset`, null)}
-                    >
-                      שלח קישור איפוס
-                    </button>
+                    {can("admin.support") && (
+                      <button
+                        disabled={busy}
+                        onClick={() => void act(`/api/portal/v1/platform/users/${u.id}/send-reset`, null)}
+                      >
+                        שלח קישור איפוס
+                      </button>
+                    )}
 
-                    {u.mfa_enrolled_at !== null && (
+                    {can("admin.support") && u.mfa_enrolled_at !== null && (
                       <button
                         className="danger"
                         disabled={busy}
@@ -356,7 +367,7 @@ export function CustomerCard({ id, onBack }: { id: string; onBack: () => void })
                       </span>
                     </div>
 
-                    <button
+                    {can("admin.trustees") && <button
                       className="danger"
                       disabled={busy}
                       onClick={() => void act(
@@ -365,7 +376,7 @@ export function CustomerCard({ id, onBack }: { id: string; onBack: () => void })
                       )}
                     >
                       הסר נאמן
-                    </button>
+                    </button>}
                   </li>
                 ))}
               </ul>
@@ -391,7 +402,7 @@ export function CustomerCard({ id, onBack }: { id: string; onBack: () => void })
                         </span>
                       </div>
 
-                      {r.status === "pending" && (
+                      {r.status === "pending" && can("admin.trustees") && (
                         <button
                           className="danger"
                           disabled={busy}

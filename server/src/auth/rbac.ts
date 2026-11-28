@@ -23,7 +23,54 @@ export type Permission =
   | "providers.manage"
   | "licenses.manage"
   | "auditLog.viewAll"
-  | "auditLog.viewOwn";
+  | "auditLog.viewOwn"
+  | AdminPermission;
+
+/**
+ * תחומי פורטל הניהול.
+ *
+ * כל איש צוות מקבל סימון נפרד לכל תחום. מנהל מערכת מחזיק בכולם,
+ * ובנוסף בניהול הצוות עצמו, שאינו ניתן להענקה: רק מי שנוצר כמנהל
+ * מערכת (בפקודה, מול המסד) יוצר ומנהל אנשי צוות.
+ *
+ * הסדר כאן הוא הסדר שבו התחומים מוצגים במסך הצוות.
+ */
+export const ADMIN_AREAS = [
+  { key: "admin.customers.view", label: "לקוחות, צפייה", detail: "רשימת הלקוחות וכרטיס לקוח" },
+  { key: "admin.customers.manage", label: "לקוחות, ניהול", detail: "השעיה, הארכת ניסיון, קרדיט, מדיניות הסרה ורשתות" },
+  { key: "admin.support", label: "תמיכה", detail: "קישור איפוס סיסמה ללקוח, וביטול אימות דו-שלבי" },
+  { key: "admin.uninstall", label: "קוד הסרה", detail: "הנפקת קוד הסרה ללקוח שפונה למוקד" },
+  { key: "admin.trustees", label: "נאמנים", detail: "אישור בקשה במקום נאמן, והסרת נאמן" },
+  { key: "admin.billing", label: "כספים", detail: "סימון תשלום ללקוח" },
+  { key: "admin.plans", label: "מחירון", detail: "עריכת תוכניות ומחירים" },
+  { key: "admin.providers", label: "ספקי סינון", detail: "כללי הזיהוי של ספקי הסינון" },
+  { key: "admin.mail", label: "דואר יוצא", detail: "הגדרות שליחה ובדיקת שליחה" },
+  { key: "admin.audit", label: "יומן פעולות", detail: "מי עשה מה ומתי, בכל הלקוחות" },
+] as const;
+
+export type GrantableAdminPermission = (typeof ADMIN_AREAS)[number]["key"];
+
+/** ניהול הצוות אינו תחום שמעניקים: הוא של מנהל מערכת בלבד. */
+export type AdminPermission = GrantableAdminPermission | "admin.staff";
+
+export function isAdminPermission(permission: string): permission is AdminPermission {
+  return permission.startsWith("admin.");
+}
+
+export function isGrantable(permission: string): permission is GrantableAdminPermission {
+  return ADMIN_AREAS.some((a) => a.key === permission);
+}
+
+/**
+ * מה שהיה למוקד תמיכה לפני ההרשאות האישיות.
+ *
+ * משמש רק כשטבלת ההרשאות עוד לא קיימת, כלומר בין עליית הקוד
+ * להרצת המיגרציה: איש מוקד שכבר עובד לא אמור לאבד בחלון הזה את
+ * מה שהיה לו.
+ */
+export const LEGACY_SUPPORT_GRANTS: readonly GrantableAdminPermission[] = [
+  "admin.customers.view",
+];
 
 const MATRIX: Record<UserRole, ReadonlySet<Permission>> = {
   platform_admin: new Set<Permission>([
@@ -41,6 +88,8 @@ const MATRIX: Record<UserRole, ReadonlySet<Permission>> = {
     "licenses.manage",
     "auditLog.viewAll",
     "auditLog.viewOwn",
+    ...ADMIN_AREAS.map((a) => a.key),
+    "admin.staff",
   ]),
 
   // המוקד רואה הכול ומנפיק קודי הסרה, אך אינו נוגע במדיניות.
@@ -78,6 +127,14 @@ const REQUIRES_FRESH_MFA = new Set<Permission>([
   "policy.lowerFloor",
   "uninstall.issueCode",
   "providers.manage",
+
+  // תחומי הניהול שהנזק מהם קרוב לבלתי הפיך
+  "admin.uninstall",
+  "admin.support",
+  "admin.trustees",
+  "admin.providers",
+  "admin.mail",
+  "admin.staff",
 ]);
 
 /** משך הזמן שבו אימות שני נחשב טרי. */

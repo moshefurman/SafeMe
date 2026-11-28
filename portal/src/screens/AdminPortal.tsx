@@ -4,11 +4,13 @@ import { Logo } from "../components/Logo";
 import { StepUpMfa } from "../components/StepUpMfa";
 import { ROLE_LABEL, type Me } from "../types";
 import { CustomerCard } from "./CustomerCard";
+import { AuditLog } from "./AuditLog";
 import { Customers } from "./Customers";
 import { Mail } from "./Mail";
 import { Plans } from "./Plans";
 import { Providers } from "./Providers";
 import { Security } from "./Security";
+import { Staff } from "./Staff";
 import { UninstallDesk } from "./UninstallDesk";
 
 /**
@@ -23,22 +25,35 @@ import { UninstallDesk } from "./UninstallDesk";
  * בודק כל בקשה מול ההרשאה, בלי קשר למה שהמסך הציג.
  */
 
-type View = "customers" | "plans" | "providers" | "mail" | "uninstall" | "security";
+type View =
+  | "customers" | "uninstall" | "plans" | "providers" | "mail" | "audit" | "staff" | "security";
 
 export function AdminPortal({ me, onSignOut }: { me: Me; onSignOut: () => void }): JSX.Element {
-  const admin = me.role === "platform_admin";
-  const [view, setView] = useState<View>("customers");
-  const [tenantId, setTenantId] = useState<string | null>(null);
+  /*
+   * מה שמוצג נגזר מההרשאות שהשרת שלח. שרת ישן אינו שולח אותן, ואז
+   * מנהל מערכת רואה הכול ואיש צוות אחר רואה את מה שהיה לו תמיד.
+   */
+  const has = (permission: string): boolean =>
+    me.permissions !== undefined
+      ? me.permissions.includes(permission)
+      : me.role === "platform_admin" || permission === "admin.customers.view";
 
   const tabs: Array<{ key: View; label: string; show: boolean }> = [
     // לקוחות ראשונים: זה המסך שנפתח כשרוצים לדעת מה מצב העסק
-    { key: "customers", label: "לקוחות", show: true },
-    { key: "uninstall", label: "קוד הסרה", show: true },
-    { key: "plans", label: "מחירון", show: admin },
-    { key: "providers", label: "ספקי סינון", show: admin },
-    { key: "mail", label: "דואר יוצא", show: admin },
+    { key: "customers", label: "לקוחות", show: has("admin.customers.view") },
+    { key: "uninstall", label: "קוד הסרה", show: has("admin.uninstall") },
+    { key: "plans", label: "מחירון", show: has("admin.plans") },
+    { key: "providers", label: "ספקי סינון", show: has("admin.providers") },
+    { key: "mail", label: "דואר יוצא", show: has("admin.mail") },
+    { key: "audit", label: "יומן פעולות", show: has("admin.audit") },
+    { key: "staff", label: "צוות", show: has("admin.staff") },
     { key: "security", label: "האבטחה שלי", show: true },
   ];
+
+  const first = tabs.find((t) => t.show)?.key ?? "security";
+
+  const [view, setView] = useState<View>(first);
+  const [tenantId, setTenantId] = useState<string | null>(null);
 
   return (
     <>
@@ -78,7 +93,7 @@ export function AdminPortal({ me, onSignOut }: { me: Me; onSignOut: () => void }
       <StepUpMfa />
 
       {view === "customers" && tenantId !== null ? (
-        <CustomerCard id={tenantId} onBack={() => setTenantId(null)} />
+        <CustomerCard id={tenantId} can={has} onBack={() => setTenantId(null)} />
       ) : view === "customers" ? (
         <Customers onOpen={(id) => { setTenantId(id); window.scrollTo({ top: 0 }); }} />
       ) : view === "plans" ? (
@@ -88,6 +103,8 @@ export function AdminPortal({ me, onSignOut }: { me: Me; onSignOut: () => void }
           {view === "uninstall" && <UninstallDesk />}
           {view === "mail" && <Mail />}
           {view === "providers" && <Providers />}
+          {view === "audit" && <AuditLog />}
+          {view === "staff" && <Staff />}
 
           {view === "security" && (
             <>
