@@ -80,6 +80,16 @@ public class BuiltInProviderTests
         Assert.Equal([expected], claimed);
     }
 
+    [Fact]
+    public void Etrog_level_is_not_read()
+    {
+        // הקורא לוקח מארחים גם מהכתובת הראשית, ולכן שניהם ריקים
+        var markers = PolicyBundle.BuiltInProviders().Single(p => p.Id == "etrog").HttpMarkers!;
+
+        Assert.True(string.IsNullOrWhiteSpace(markers.Url));
+        Assert.Empty(markers.LevelHosts);
+    }
+
     /// <summary>אותה הכרעה כמו ב-NetworkIdentityAuditor, על גוף נתון.</summary>
     private static bool Claims(HttpMarkerRule markers, string body)
     {

@@ -177,11 +177,21 @@ public sealed class PolicyBundle
                 Asns = [42925],
                 Cidrs = [.. RimonPrefixes]
             },
+            /*
+             * גשש, בלי כתובת ראשית ובלי מארחי רמה: רמת ההגנה אינה
+             * נקראת מאתרוג. דף החסימה נושא מספר בלי שם, והקשר
+             * ביניהם לא נמדד.
+             */
             HttpMarkers = new HttpMarkerRule
             {
-                Url = "http://xvideo.com/",
-                BodyContains = ["safepage.etrog.net.il"],
-                LevelHosts = ["xvideo.com"]
+                Probes =
+                [
+                    new HttpProbeRule
+                    {
+                        Url = "http://xvideo.com/",
+                        BodyContains = ["safepage.etrog.net.il"]
+                    }
+                ]
             }
         }
     ];

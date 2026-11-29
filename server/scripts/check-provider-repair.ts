@@ -74,8 +74,10 @@ try {
 
   const etrog = (await listProviders(pool)).find((p) => p.key === "etrog")?.detection;
   check("זריעה: אתרוג מזוהה לפי יעד ההפניה",
-    etrog?.httpMarkers?.bodyContains?.includes("safepage.etrog.net.il") === true
+    etrog?.httpMarkers?.probes?.[0]?.bodyContains?.includes("safepage.etrog.net.il") === true
     && (etrog.network?.asns ?? []).includes(42925));
+  check("זריעה: רמת ההגנה אינה נקראת מאתרוג",
+    etrog?.httpMarkers?.url === undefined && (etrog?.httpMarkers?.levelHosts ?? []).length === 0);
 
   const again = await seedProviders(pool);
   check("זריעה חוזרת אינה נוגעת בדבר", again === 0, `נגעה ב-${again}`);
