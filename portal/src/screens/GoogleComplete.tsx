@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
-import { AccountTypePicker, type AccountType } from "../components/AccountTypePicker";
-
 import { api, ApiError, setCsrfToken } from "../api";
+import {
+  CustomerFields,
+  EMPTY_CUSTOMER,
+  customerReady,
+  type CustomerDetails,
+} from "../components/CustomerFields";
 import { Logo } from "../components/Logo";
 
 /**
  * השלמת הרשמה שהתחילה ב-Google.
  *
- * Google מאמת מי המשתמש, ולא יותר מזה. שם החשבון וארבע הספרות של
- * תעודת הזהות הם דברים שהוא אינו יודע — והשניים האלה נחוצים: הספרות
- * הן העוגן היחיד לאימות הסרה בתקופת הניסיון, כי אין כרטיס אשראי.
+ * Google מאמת מי המשתמש, ולא יותר מזה. פרטי הלקוח הם דברים שהוא
+ * אינו יודע: על שם מי החשבון, המספר המזהה והטלפון. המספר נחוץ
+ * לאימות בקשת הסרה, ובעסק גם לחשבונית.
  *
  * לכן זה מסך ולא שאלה שאפשר לדלג עליה. מה שכן נחסך מהמשתמש הוא
  * הסיסמה, אימות המייל, והקלדת הכתובת.
@@ -22,9 +26,8 @@ export function GoogleComplete({
   onCancel: () => void;
 }): JSX.Element {
   const [pending, setPending] = useState<{ email: string; name: string | null } | null>(null);
-  const [accountType, setAccountType] = useState<AccountType>("organization");
-  const [accountName, setAccountName] = useState("");
-  const [idLast4, setIdLast4] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [customer, setCustomer] = useState<CustomerDetails>(EMPTY_CUSTOMER);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [expired, setExpired] = useState(false);
@@ -35,9 +38,8 @@ export function GoogleComplete({
       .then((p) => {
         setPending(p);
 
-        // הצעה לשם החשבון מהשם ב-Google. ניתן לשינוי, אבל חוסך
-        // הקלדה למי שממילא היה כותב את אותו דבר.
-        if (p.name !== null) setAccountName(`משפחת ${p.name.split(" ").at(-1) ?? p.name}`);
+        // השם מ-Google מוצע, וניתן לתיקון
+        if (p.name !== null) setDisplayName(p.name);
       })
       .catch(() => setExpired(true));
   }, []);
@@ -49,7 +51,13 @@ export function GoogleComplete({
     try {
       const result = await api.post<{ csrfToken: string }>(
         "/api/portal/v1/auth/google/complete",
-        { accountType, accountName, idLast4 },
+        {
+          displayName,
+          accountName: customer.legalKind === "person" ? displayName : customer.accountName,
+          legalKind: customer.legalKind,
+          idNumber: customer.idNumber,
+          phone: customer.phone,
+        },
       );
 
       setCsrfToken(result.csrfToken);
@@ -61,7 +69,7 @@ export function GoogleComplete({
     } finally {
       setBusy(false);
     }
-  }, [accountType, accountName, idLast4, onDone]);
+  }, [displayName, customer, onDone]);
 
   if (expired) {
     return (
@@ -88,14 +96,14 @@ export function GoogleComplete({
 
   if (pending === null) return <p className="muted">טוען…</p>;
 
-  const ready = accountName.trim().length >= 2 && /^\d{4}$/.test(idLast4);
+  const ready = displayName.trim().length >= 2 && customerReady(customer);
 
   return (
     <div className="auth-wrap" id="main" role="main" tabIndex={-1}>
       <div className="auth-card" style={{ maxWidth: 440 }}>
         <Logo size={40} />
 
-        <h1>עוד שני פרטים</h1>
+        <h1>פרטי הלקוח</h1>
 
         <p className="sub">
           נכנסת כ-<b dir="ltr">{pending.email}</b>. אין צורך בסיסמה ואין צורך
@@ -105,38 +113,17 @@ export function GoogleComplete({
         {error !== null && <div className="error">{error}</div>}
 
         <div className="field">
-          <label>סוג החשבון</label>
-          <AccountTypePicker value={accountType} onChange={setAccountType} disabled={busy} />
+          <label htmlFor="displayName">שם מלא</label>
+          <input
+            id="displayName"
+            value={displayName}
+            disabled={busy}
+            maxLength={80}
+            onChange={(e) => setDisplayName(e.target.value)}
+          />
         </div>
 
-        <label>
-          שם החשבון
-          <input
-            value={accountName}
-            disabled={busy}
-            maxLength={120}
-            placeholder={accountType === "family" ? "משפחת כהן" : ""}
-            onChange={(e) => setAccountName(e.target.value)}
-          />
-        </label>
-
-        <label>
-          ארבע ספרות אחרונות של תעודת הזהות
-          <input
-            dir="ltr"
-            inputMode="numeric"
-            maxLength={4}
-            value={idLast4}
-            disabled={busy}
-            placeholder="1234"
-            onChange={(e) => setIdLast4(e.target.value.replace(/\D/g, ""))}
-          />
-        </label>
-
-        <p className="muted small">
-          זו הדרך שבה המוקד יוודא שאתה זה אתה כשתבקש קוד הסרה. בתקופת הניסיון
-          אין כרטיס אשראי, ולכן זה העוגן היחיד. נשמר מגובב, לא כטקסט.
-        </p>
+        <CustomerFields value={customer} onChange={setCustomer} disabled={busy} />
 
         <button
           className="primary"

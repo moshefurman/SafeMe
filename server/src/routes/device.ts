@@ -345,6 +345,71 @@ export async function registerDeviceRoutes(
   const { pool, signer, looseningSigner, uninstallSigner, updateSigner, config, deriver } = deps;
   const notify = deps.notify ?? null;
 
+  /**
+   * התראה לבעל החשבון: ניסו להתקין מחשב, ואין רישיון פנוי.
+   *
+   * ההודעה במתקין מגיעה למי שעומד מול המחשב, ובמשרד זה כמעט אף
+   * פעם לא מי שיכול להרחיב את המנוי. בלי ההודעה הזו בעל החשבון
+   * שומע על כך רק כשהעובד מתלונן.
+   *
+   * פעם אחת בשש שעות לחשבון: מתקין שמריצים שוב ושוב לא אמור להציף
+   * תיבה. הרישום ביומן הוא גם המונה וגם התיעוד.
+   */
+  async function warnNoSeat(tenantId: string, limit: number, machine: string | null): Promise<void> {
+    if (notify === null) return;
+
+    try {
+      const to = await withPlatform(pool, SYSTEM_ACTOR, async (tx) => {
+        const recent = await tx.query(
+          `SELECT 1 FROM audit_log
+            WHERE tenant_id = $1 AND action = 'license.exhausted'
+              AND at > now() - interval '6 hours' LIMIT 1`,
+          [tenantId],
+        );
+
+        if (recent.rows.length > 0) return null;
+
+        await tx.query(
+          `INSERT INTO audit_log (actor_type, action, target_type, target_id, tenant_id, payload)
+           VALUES ('system', 'license.exhausted', 'tenant', $1, $1, $2)`,
+          [tenantId, JSON.stringify({ limit, machine })],
+        );
+
+        const t = await tx.query<{ contact_email: string | null }>(
+          "SELECT contact_email::text FROM tenants WHERE id = $1",
+          [tenantId],
+        );
+
+        return t.rows[0]?.contact_email ?? null;
+      });
+
+      if (to === null) return;
+
+      await notify.mailer.send({
+        to,
+        subject: "Filter+: ניסיון התקנה נדחה, אין רישיון פנוי",
+        body: [
+          "שלום,",
+          "",
+          machine
+            ? `ניסו להתקין את Filter+ במחשב "${machine}", וההתקנה נדחתה.`
+            : "ניסו להתקין את Filter+ במחשב נוסף, וההתקנה נדחתה.",
+          `המנוי כולל ${limit} מחשבים, וכולם בשימוש.`,
+          "",
+          "מה אפשר לעשות:",
+          "  להסיר מהחשבון מחשב שאינו בשימוש (הגדרות, הסרת מחשב מהחשבון).",
+          "  לבחור תוכנית עם יותר מחשבים (מנוי ותשלומים).",
+          "",
+          `מרכז הניהול: ${notify.portalUrl}`,
+          "",
+          "— Filter+",
+        ].join("\n"),
+      });
+    } catch (error) {
+      app.log.warn({ err: error, tenantId }, "התראת רישיון חסר נכשלה");
+    }
+  }
+
   /** אימות אסימון מחשב. נכשל בשקט אחיד כדי לא לדלוף מידע לתוקף. */
   async function requireDevice(request: FastifyRequest, reply: FastifyReply): Promise<void> {
     const header = request.headers.authorization;
@@ -422,6 +487,71 @@ export async function registerDeviceRoutes(
     commit: deployedCommit,
     startedUtc,
   }));
+
+  // ---------------------------------------------------------------- בדיקה לפני התקנה
+
+  /*
+   * האם ההתקנה הזו תצליח להירשם, לפני שמתקינים.
+   *
+   * הרישום עצמו קורה אחרי ההתקנה, מתוך השירות וברקע. מי שעמד מול
+   * המתקין ראה "הותקן בהצלחה" גם כשהחשבון מלא, והמחשב נשאר מותקן
+   * ולא רשום, בלי שאיש יודע למה. המתקין שואל כאן לפני שהוא נוגע
+   * במחשב, ומציג את התשובה.
+   *
+   * התשובה היא תמיד 200 עם ok. מתקין שפוגש שרת ישן מקבל 404, מבין
+   * שאין בדיקה, וממשיך כמו קודם.
+   *
+   * זו הערכה ולא הכרעה: הרישום עצמו בודק שוב. מחשב שכבר רשום
+   * ומותקן מחדש אינו תופס רישיון נוסף, וכאן אי אפשר לדעת זאת כי
+   * המתקין אינו יודע את מזהה החומרה. לכן המתקין מזהיר ומאפשר
+   * להמשיך, ואינו חוסם.
+   */
+  app.post("/api/v1/enroll/check", async (request, reply) => {
+    const raw = (request.body as { enrollToken?: unknown } | undefined)?.enrollToken;
+
+    if (typeof raw !== "string" || raw.length === 0 || raw.length > 100) {
+      return reply.code(400).send({ error: "בקשה לא תקינה" });
+    }
+
+    const row = await withPlatform(pool, SYSTEM_ACTOR, async (tx) => {
+      const r = await tx.query<{ tenant_id: string; device_limit: number | null; used: number }>(
+        `SELECT t.tenant_id, s.device_limit,
+                (SELECT count(*) FROM devices d
+                  WHERE d.tenant_id = t.tenant_id AND d.status <> 'uninstalled')::int AS used
+           FROM enroll_tokens t
+           LEFT JOIN subscriptions s
+                  ON s.tenant_id = t.tenant_id AND s.status <> 'canceled'
+          WHERE t.token_hash = $1
+            AND t.revoked_at IS NULL
+            AND t.expires_at > now()
+            AND t.uses < t.max_uses`,
+        [hashEnrollToken(raw)],
+      );
+
+      return r.rows[0] ?? null;
+    });
+
+    if (row === null) {
+      return reply.send({
+        ok: false,
+        reason: "token",
+        message: "קוד ההתקנה אינו תקף, כבר נוצל או שפג תוקפו. יש לבקש קישור התקנה חדש מבעל החשבון.",
+      });
+    }
+
+    if (row.device_limit !== null && row.used >= row.device_limit) {
+      void warnNoSeat(row.tenant_id, row.device_limit, null);
+
+      return reply.send({
+        ok: false,
+        reason: "no-seat",
+        message: `אין רישיון פנוי בחשבון. המנוי כולל ${row.device_limit} מחשבים, וכולם בשימוש. `
+          + "בעל החשבון קיבל על כך הודעה. הוא יכול להסיר מחשב שאינו בשימוש, או להרחיב את המנוי.",
+      });
+    }
+
+    return reply.send({ ok: true });
+  });
 
   // ---------------------------------------------------------------- enroll
 
@@ -591,6 +721,7 @@ export async function registerDeviceRoutes(
         return {
           kind: "device-limit" as const,
           limit: quota.device_limit,
+          tenantId: token.tenant_id,
         };
       }
 
@@ -750,6 +881,9 @@ export async function registerDeviceRoutes(
     }
 
     if (result.kind === "device-limit") {
+      // בעל החשבון צריך לדעת, לא רק מי שעומד מול המתקין
+      void warnNoSeat(result.tenantId, result.limit, body.machineName ?? null);
+
       /*
        * מספר במפורש, ולא "חרגת מהמכסה".
        *

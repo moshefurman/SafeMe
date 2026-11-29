@@ -332,9 +332,19 @@ export function Landing({
           ))}
         </div>
 
-        <button className="lp-btn lp-nav-login" onClick={onLogin}>
-          כניסה
-        </button>
+        {/*
+          שני כפתורים ולא אחד. "כניסה" לבדה לא אמרה למי שעוד אין לו
+          חשבון לאן ללכת, ומי שיש לו חשבון חיפש אותה בין כפתורי הניסיון.
+        */}
+        <div className="lp-nav-actions">
+          <button className="lp-btn lp-nav-login" onClick={onLogin}>
+            אזור אישי
+          </button>
+
+          <button className="lp-btn primary lp-nav-login" onClick={onStart}>
+            פתיחת חשבון
+          </button>
+        </div>
       </nav>
 
       {/* ────────────────────────────────────── סיפון הלוחות */}
@@ -736,7 +746,7 @@ export function Landing({
               </button>
 
               <button className="lp-btn" onClick={onLogin}>
-                כבר יש לי חשבון
+                יש לי חשבון: לאזור האישי
               </button>
             </div>
 

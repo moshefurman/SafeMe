@@ -25,13 +25,11 @@ import {
 export function Dashboard({
   onOpenDevice,
   onOpenGroup,
-  accountType,
   setupId,
   onSetup,
 }: {
   onOpenDevice: (id: string) => void;
   onOpenGroup: (id: string) => void;
-  accountType: string | null;
   /** המחשב שאשף ההגדרה שלו פתוח, אם יש. */
   setupId: string | null;
   onSetup: (id: string | null) => void;
@@ -117,7 +115,7 @@ export function Dashboard({
 
       {error && <div className="error">{error}</div>}
 
-      {(adding || empty) && <AddDevice accountType={accountType} />}
+      {(adding || empty) && <AddDevice />}
 
       {/*
         מחשב חדש שעוד לא הוגדר.

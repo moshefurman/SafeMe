@@ -16,6 +16,8 @@ import { AdminPortal } from "./screens/AdminPortal";
 import { GoogleComplete } from "./screens/GoogleComplete";
 import { Subscription } from "./screens/Subscription";
 import { StepUpMfa } from "./components/StepUpMfa";
+import { StepUpPassword } from "./components/StepUpPassword";
+import { SetupWizard, WAITING_NOTE, loadSetup, type SetupState } from "./screens/SetupWizard";
 import { TrialBanner } from "./components/TrialBanner";
 import { useFleet, type Scope } from "./fleet";
 import { ROLE_LABEL, type Me } from "./types";
@@ -256,7 +258,7 @@ export function App() {
     );
   }
 
-  return <Portal me={me} onSignOut={() => void signOut()} onAccountChanged={() => void loadMe()} />;
+  return <Portal me={me} onSignOut={() => void signOut()} />;
 }
 
 type View = "computers" | "browsing" | "history" | "billing" | "settings";
@@ -275,12 +277,9 @@ type View = "computers" | "browsing" | "history" | "billing" | "settings";
 function Portal({
   me,
   onSignOut,
-  onAccountChanged,
 }: {
   me: Me;
   onSignOut: () => void;
-  /** פרטי החשבון השתנו, ויש לטעון אותם מחדש. */
-  onAccountChanged: () => void;
 }) {
   const [view, setView] = useState<View>("computers");
   const [deviceId, setDeviceId] = useState<string | null>(null);
@@ -292,6 +291,24 @@ function Portal({
 
   const fleet = useFleet();
   const { reload } = fleet;
+
+  /*
+   * אשף הגדרת החשבון.
+   *
+   * חשבון שהאשף שלו עוד פתוח נכנס ישר אליו: זה מה שיש לעשות בחשבון
+   * חדש, ולוח בקרה ריק אינו אומר זאת. מי שסגר אותו באמצע רואה
+   * רצועה שמזכירה כמה נשאר, ואינו נזרק אליו שוב באותו ביקור.
+   */
+  const [setup, setSetup] = useState<SetupState | null>(null);
+  const [wizard, setWizard] = useState(false);
+
+  useEffect(() => {
+    void loadSetup().then((state) => {
+      setSetup(state);
+
+      if (state !== null && state.status === "open") setWizard(true);
+    });
+  }, []);
 
   // מעבר בין לשוניות מרענן את הרשימה: כינוי ששונה במסך אחד צריך להופיע בבורר של הבא
   useEffect(() => { void reload(); }, [view, reload]);
@@ -357,10 +374,44 @@ function Portal({
         </div>
       )}
 
-      {/* מסך האימות החוזר יושב במעטפת, כי כל בקשה עשויה לדרוש אותו. */}
-      <StepUpMfa />
+      {setup !== null && setup.status !== "complete" && !wizard && (
+        <div className="shell" style={{ paddingBottom: 0 }}>
+          <div className={setup.status === "open" ? "setup-strip open" : "setup-strip"} role="status">
+            {setup.status === "open" ? (
+              <span>
+                <b>הגדרת החשבון לא הושלמה.</b>{" "}
+                {setup.untouched === 1 ? "נשאר שלב אחד." : `נשארו ${setup.untouched} שלבים.`}
+              </span>
+            ) : (
+              <span>
+                <b>האשף הושלם, והחשבון עוד לא מוגדר במלואו.</b>{" "}
+                מחכה: {setup.steps.filter((s) => s.state === "waiting").map((s) => WAITING_NOTE[s.key]).join("; ")}.
+              </span>
+            )}
 
-      {view === "billing" ? (
+            <button onClick={() => { setWizard(true); window.scrollTo({ top: 0 }); }}>
+              {setup.status === "open" ? "המשך בהגדרה" : "פתח את האשף"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* מסכי האימות החוזר יושבים במעטפת, כי כל בקשה עשויה לדרוש אותם. */}
+      <StepUpMfa />
+      <StepUpPassword />
+
+      {wizard && setup !== null ? (
+        <main className="shell" id="main" tabIndex={-1}>
+          <SetupWizard
+            initial={setup}
+            onClose={() => {
+              setWizard(false);
+              void loadSetup().then(setSetup);
+              void reload();
+            }}
+          />
+        </main>
+      ) : view === "billing" ? (
         <Subscription />
       ) : (
         <main className="shell" id="main" tabIndex={-1}>
@@ -401,7 +452,6 @@ function Portal({
 
           {view === "computers" && deviceId === null && groupId === null && (
             <Dashboard
-              accountType={me.tenantType ?? null}
               setupId={setupId}
               onSetup={(id) => { setSetupId(id); window.scrollTo({ top: 0 }); }}
               onOpenDevice={(id) => { setDeviceId(id); window.scrollTo({ top: 0 }); }}
@@ -430,7 +480,6 @@ function Portal({
           {view === "settings" && (
             <Settings
               me={me}
-              onAccountChanged={onAccountChanged}
               fleet={fleet}
               topic={settings}
               onTopic={setSettings}

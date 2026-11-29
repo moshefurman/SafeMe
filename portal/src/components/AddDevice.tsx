@@ -25,14 +25,7 @@ interface Issued {
   maxUses: number;
 }
 
-/** פרופיל ההתקנה שמתאים לסוג החשבון. */
-const PROFILE: Record<string, string> = {
-  organization: "organization",
-  individual: "individual",
-  family: "family_child",
-};
-
-export function AddDevice({ accountType }: { accountType: string | null }): JSX.Element {
+export function AddDevice(): JSX.Element {
   const [issued, setIssued] = useState<Issued | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -46,7 +39,6 @@ export function AddDevice({ accountType }: { accountType: string | null }): JSX.
     try {
       setIssued(
         await api.post<Issued>("/api/portal/v1/enroll-tokens", {
-          installProfile: PROFILE[accountType ?? ""] ?? "family_child",
           maxUses: 3,
           expiresInDays: 30,
         }),
@@ -56,7 +48,7 @@ export function AddDevice({ accountType }: { accountType: string | null }): JSX.
     } finally {
       setBusy(false);
     }
-  }, [accountType]);
+  }, []);
 
   /*
    * הקוד יושב בשם הקובץ, ומשם מחלצים אותו.

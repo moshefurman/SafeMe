@@ -27,6 +27,8 @@ import { registerTrusteeRoutes } from "./routes/portal-trustees.ts";
 import { registerPlatformSupportRoutes } from "./routes/platform-support.ts";
 import { registerPlatformStaffRoutes } from "./routes/platform-staff.ts";
 import { initTrusteeGate } from "./auth/trustee.ts";
+import { initEaseGate } from "./auth/ease.ts";
+import { registerSetupRoutes } from "./routes/portal-setup.ts";
 import { setWhitelistServiceUrls } from "./policy/whitelist.ts";
 import { registerPlatformTenantRoutes } from "./routes/platform-tenants.ts";
 import { registerBillingRoutes } from "./routes/portal-billing.ts";
@@ -295,6 +297,7 @@ export async function buildApp(options: BuildOptions = {}): Promise<App> {
   // שער הנאמן משותף לכל המסלולים שמקלים על ההגנה, ולכן הוא מאותחל
   // לפני שהם נרשמים
   initTrusteeGate({ pool, mailer, portalUrl: config.PORTAL_URL, log: fastify.log });
+  initEaseGate(pool);
 
   await registerDeviceRoutes(fastify, {
     pool,
@@ -327,6 +330,7 @@ export async function buildApp(options: BuildOptions = {}): Promise<App> {
   await registerScheduleRoutes(fastify, { pool, config, signer });
   await registerWhitelistRoutes(fastify, { pool, config, signer, fetch: options.whitelistFetch });
   await registerGroupRoutes(fastify, { pool, config, signer, fetch: options.whitelistFetch });
+  await registerSetupRoutes(fastify, { pool, config, mailer });
   await registerExtensionRoutes(fastify);
 
   // הסורק שמזהה מחשבים ששתקו.

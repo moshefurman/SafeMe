@@ -115,6 +115,18 @@ export function setStepUpHandler(handler: StepUp | null): void {
   stepUp = handler;
 }
 
+/**
+ * מה לעשות כשהשרת מבקש את סיסמת החשבון לפני פעולה מקלה.
+ *
+ * אותו מבנה כמו האימות השני: המעטפת רושמת מטפל שמציג מסך, ומחזיר
+ * true כשהסיסמה אושרה. אז הבקשה המקורית נשלחת שוב.
+ */
+let passwordStepUp: StepUp | null = null;
+
+export function setPasswordHandler(handler: StepUp | null): void {
+  passwordStepUp = handler;
+}
+
 async function request<T>(
   method: string,
   path: string,
@@ -177,6 +189,15 @@ async function request<T>(
     }
 
     throw new MfaRequiredError(payload["mfaEnrolled"] === true);
+  }
+
+  if (response.status === 403 && payload["passwordRequired"] === true) {
+    // פעם אחת בלבד, כמו באימות השני: ניסיון חוזר אינסופי הוא לולאה
+    if (passwordStepUp !== null && !retried) {
+      const unlocked = await passwordStepUp();
+
+      if (unlocked) return request<T>(method, path, body, true);
+    }
   }
 
   throw new ApiError(response.status, String(payload["error"] ?? "הפעולה נכשלה"));

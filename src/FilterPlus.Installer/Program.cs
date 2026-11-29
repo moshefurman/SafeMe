@@ -100,6 +100,21 @@ public static class Program
 
         Write($"FilterPlus · חשבון {InstallEngine.Mask(token)} · {server}");
 
+        /*
+         * רישיון פנוי. במסלול השקט רק מדווחים וממשיכים: אין כאן את מי
+         * לשאול, והרישום עצמו ייבדק שוב בשרת.
+         */
+        if (!upgrade && token.Length > 0)
+        {
+            var problem = InstallEngine.CheckLicenseAsync(server, token).GetAwaiter().GetResult();
+
+            if (problem is not null)
+            {
+                Write($"! {problem}");
+                Write("  ההתקנה ממשיכה, אך המחשב לא יירשם בחשבון עד שיתפנה רישיון.");
+            }
+        }
+
         var progress = new Progress<InstallProgress>(p => Write($"  · {p.Message}"));
         var engine = new InstallEngine(progress);
 

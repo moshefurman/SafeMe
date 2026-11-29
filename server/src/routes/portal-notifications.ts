@@ -1,4 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { passwordGate } from "../auth/ease.ts";
 
 import type { FastifyInstance } from "fastify";
 import type pg from "pg";
@@ -197,6 +198,9 @@ export async function registerNotificationRoutes(
 
       if (!tenantId) return reply.code(400).send({ error: "החשבון אינו משויך לדייר" });
 
+      // שינוי שמפחית התראות הוא הקלה, ולכן דורש את סיסמת החשבון
+      if (await passwordGate(request, reply)) return reply;
+
       const parsed = settingsBody.safeParse(request.body ?? {});
 
       if (!parsed.success) return reply.code(400).send({ error: "בקשה לא תקינה" });
@@ -358,6 +362,9 @@ export async function registerNotificationRoutes(
 
       if (!tenantId) return reply.code(400).send({ error: "החשבון אינו משויך לדייר" });
 
+      // שינוי שמפחית התראות הוא הקלה, ולכן דורש את סיסמת החשבון
+      if (await passwordGate(request, reply)) return reply;
+
       const removed = await withTenant(pool, tenantId, async (tx) => {
         const r = await tx.query<{ email: string }>(
           "DELETE FROM notification_recipients WHERE id = $1 AND tenant_id = $2 RETURNING email",
@@ -399,6 +406,9 @@ export async function registerNotificationRoutes(
       const tenantId = session.user.tenantId;
 
       if (!tenantId) return reply.code(400).send({ error: "החשבון אינו משויך לדייר" });
+
+      // שינוי שמפחית התראות הוא הקלה, ולכן דורש את סיסמת החשבון
+      if (await passwordGate(request, reply)) return reply;
 
       const parsed = emailBody.safeParse(request.body);
 

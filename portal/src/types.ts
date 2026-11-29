@@ -35,8 +35,6 @@ export interface Me {
   role: UserRole;
   tenantId: string | null;
   tenantName: string | null;
-  /** משרד, משפחה או אישי. שרת ישן אינו שולח את השדה. */
-  tenantType?: string | null;
   /** תחומי פורטל הניהול שמותרים לאיש צוות. לקוח אינו מקבל את השדה. */
   permissions?: string[];
   displayName: string | null;
@@ -156,12 +154,6 @@ export const HEALTH_LABEL: Record<string, string> = {
   missing: "לא מדווח",
   offline: "מנותק",
   tampered: "חשד לחבלה",
-};
-
-export const PROFILE_LABEL: Record<string, string> = {
-  family_child: "מחשב משפחתי",
-  individual: "אישי",
-  organization: "ארגוני",
 };
 
 /** ניסוח יחסי בעברית, למשל "לפני 4 דקות". */

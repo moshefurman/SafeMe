@@ -68,7 +68,8 @@ const installerBody = z.object({
  * וב-baseline. ארבעה מקומות, תמיד יחד.
  */
 const enrollTokenBody = z.object({
-  installProfile: z.enum(["family_child", "individual", "organization"]),
+  // סוגי החשבון בוטלו. השדה נשאר במסד, והסוכן רק רושם אותו ביומן.
+  installProfile: z.enum(["family_child", "individual", "organization"]).default("organization"),
   enforcementMode: z.enum(["monitor", "warn", "enforce"]).default("monitor"),
   maxUses: z.number().int().min(1).max(100).default(1),
   expiresInDays: z.number().int().min(1).max(30).default(7),

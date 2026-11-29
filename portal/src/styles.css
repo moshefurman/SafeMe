@@ -2319,42 +2319,6 @@ html.a11y-no-motion *::after {
 
 .eg-advanced[open] > summary { margin-bottom: 14px; }
 
-/* ══════════════════════════════════════════════════ סוג החשבון */
-
-.acct-types {
-  display: grid;
-  gap: 6px;
-}
-
-.acct-type {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  padding: 9px 11px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  cursor: pointer;
-}
-
-.acct-type.on {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.acct-type input { width: auto; margin-top: 4px; flex: none; }
-
-.acct-type > span {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 12.5px;
-  color: var(--muted);
-  line-height: 1.5;
-}
-
-.acct-type b { font-size: 14px; color: var(--ink); font-weight: 500; }
-.acct-type .acct-trustee { color: var(--ink-2); margin-top: 3px; }
-
 /* ══════════════════════════════════════════════════ אשף הגדרת מחשב */
 
 .setup-steps {
@@ -2664,3 +2628,174 @@ html.a11y-no-motion *::after {
   .staff-side-note { margin-top: 8px; font-size: 14px; }
   .staff-side-name { font-size: 24px; }
 }
+
+/* ══════════════════════════════════════════════════ פרטי הלקוח בהרשמה */
+
+.kind-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.kind-toggle button[aria-checked="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+.id-number {
+  font-family: var(--mono);
+  letter-spacing: 0.12em;
+}
+
+.field-note {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 5px;
+  line-height: 1.5;
+}
+
+.field-note.bad {
+  color: #f0a49e;
+}
+
+.auth-section {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-2);
+  margin: 20px 0 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+/* ══════════════════════════════════════════════════ אשף הגדרת החשבון */
+
+.setup-state {
+  font-size: 11px;
+  font-weight: 400;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0 7px;
+  color: var(--muted);
+}
+
+.setup-state.done { color: var(--safe); border-color: var(--safe); }
+.setup-state.waiting { color: var(--low); border-color: var(--low); }
+
+.setup-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.setup-how {
+  margin: 0 0 14px;
+  padding-inline-start: 20px;
+  display: grid;
+  gap: 8px;
+  max-width: 62ch;
+  color: var(--ink-2);
+  line-height: 1.6;
+}
+
+.setup-how b { color: var(--ink); font-weight: 500; }
+
+.setup-check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+}
+
+.setup-check input { width: auto; flex: none; }
+
+.setup-plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+}
+
+.setup-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  min-width: 0;
+}
+
+.setup-plan.on { border-color: var(--accent); background: var(--accent-soft); }
+.setup-plan b { font-size: 15px; font-weight: 500; }
+
+.setup-price {
+  font-family: var(--mono);
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+  margin: 8px 0 10px;
+}
+
+.setup-price small { font-family: inherit; font-size: 12px; color: var(--muted); }
+
+.setup-invites {
+  width: 100%;
+  border-collapse: collapse;
+  border-top: 1px solid var(--line-soft);
+  font-size: 13.5px;
+}
+
+.setup-invites th,
+.setup-invites td {
+  text-align: start;
+  padding: 9px 18px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.setup-invites th { font-size: 12px; font-weight: 400; color: var(--muted); }
+
+.setup .panel-head .kind-toggle { min-width: 170px; }
+
+/* רצועת המצב שמחוץ לאשף: כמה נשאר, או מה מחכה */
+.setup-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+
+.setup-strip b { color: var(--ink); font-weight: 500; }
+.setup-strip.open { border-color: var(--accent); background: var(--accent-soft); }
+
+.setup .field input,
+.setup .field textarea {
+  width: 100%;
+}
+
+.setup textarea {
+  font-family: var(--mono);
+  font-size: 13.5px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  border-radius: 8px;
+  padding: 10px 12px;
+  resize: vertical;
+}
+
+/* גוף הלוח מיישר את ילדיו לתחילת השורה; שדות ורשתות באשף צריכים את מלוא הרוחב */
+.setup .panel-body > .field,
+.setup .panel-body > .setup-plans,
+.setup .panel-body > .setup-choices {
+  align-self: stretch;
+  width: 100%;
+}
+
+.setup-strip { margin-bottom: 14px; }

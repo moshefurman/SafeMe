@@ -164,8 +164,9 @@ async function main(): Promise<void> {
       password: "Nisayon-Chinam-2026!",
       displayName: "משה לוי",
       accountName: "משפחת לוי",
-      accountType: "family",
-      idLast4: "4821",
+      legalKind: "person",
+      idNumber: "123456782",
+      phone: "0501234567",
     },
   });
 
@@ -250,7 +251,7 @@ async function main(): Promise<void> {
       password: "Nisayon-Chinam-2026!",
       displayName: "מתחזה",
       accountName: "ניסיון כפול",
-      idLast4: "1234",
+      legalKind: "person", idNumber: "123456782", phone: "0501234567",
     },
   });
 
@@ -264,7 +265,7 @@ async function main(): Promise<void> {
       password: "short",
       displayName: "בדיקה",
       accountName: "בדיקה",
-      idLast4: "1234",
+      legalKind: "person", idNumber: "123456782", phone: "0501234567",
     },
   });
 
@@ -281,7 +282,7 @@ async function main(): Promise<void> {
         password: "Nisayon-Chinam-2026!",
         displayName: "מציף",
         accountName: `הצפה ${i}`,
-        idLast4: "1234",
+        legalKind: "person", idNumber: "123456782", phone: "0501234567",
       },
     });
 

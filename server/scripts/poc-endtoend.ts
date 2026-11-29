@@ -146,8 +146,9 @@ async function main(): Promise<void> {
       password: "Sisma-Chazaka-2026!",
       displayName: "חיים",
       accountName: "משפחת חיים",
-      accountType: "family",
-      idLast4: "4821",
+      legalKind: "person",
+      idNumber: "123456782",
+      phone: "0501234567",
     },
   });
 

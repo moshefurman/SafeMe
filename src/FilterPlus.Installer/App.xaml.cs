@@ -71,8 +71,47 @@ public partial class App : Application
             }
         }
 
+        var server = InstallEngine.FindServer(_args);
+
+        /*
+         * רישיון פנוי, לפני שנוגעים במחשב.
+         *
+         * רק ברישום ראשון עם קוד: שדרוג אינו רישום, והתקנה בלי חשבון
+         * אינה תופסת רישיון. הבדיקה רצה ב-Task.Run כדי לא להיתקע על
+         * הקשר הסנכרון של WPF.
+         *
+         * שאלה ולא עצירה. מחשב שכבר רשום ומותקן מחדש אינו תופס
+         * רישיון נוסף, והשרת אינו יכול לדעת זאת בשלב הזה.
+         */
+        if (!upgrade && token.Length > 0)
+        {
+            var enrollToken = token;
+
+            var problem = Task.Run(() => InstallEngine.CheckLicenseAsync(server, enrollToken))
+                .GetAwaiter().GetResult();
+
+            if (problem is not null)
+            {
+                var answer = MessageBox.Show(
+                    problem + "\n\n"
+                        + "אם ממשיכים, התוכנה תותקן אך המחשב לא יירשם בחשבון עד שיתפנה רישיון."
+                        + "\n\nלהמשיך בהתקנה בכל זאת?",
+                    "Filter+ · לא ניתן לרשום את המחשב",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning,
+                    MessageBoxResult.No,
+                    MessageBoxOptions.RtlReading | MessageBoxOptions.RightAlign);
+
+                if (answer != MessageBoxResult.Yes)
+                {
+                    Shutdown(3);
+                    return;
+                }
+            }
+        }
+
         var window = new InstallWindow(
-            token, InstallEngine.FindServer(_args), upgrade, uninstallPolicy, networkFloor);
+            token, server, upgrade, uninstallPolicy, networkFloor);
 
         window.ShowDialog();
 

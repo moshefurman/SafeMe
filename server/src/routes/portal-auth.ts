@@ -6,6 +6,7 @@ import type pg from "pg";
 import { z } from "zod";
 import { withPlatform } from "../db/client.ts";
 import { hashPassword, verifyPassword } from "../auth/password.ts";
+import { EASE_MINUTES, markEased } from "../auth/ease.ts";
 import { passwordResetMessage, type Mailer } from "../notify/mailer.ts";
 import { buildOtpAuthUri, generateSecret, verifyTotp } from "../auth/totp.ts";
 import {
@@ -826,52 +827,100 @@ export async function registerPortalAuthRoutes(
     },
   );
 
-  // ---------------------------------------------------------------- סוג החשבון
+  // ---------------------------------------------------------------- סיסמה לשינויים
 
   /*
-   * שינוי סוג החשבון אחרי ההרשמה.
+   * הגדרת סיסמה ראשונה, למי שנכנס דרך Google.
    *
-   * הסוג אינו הרשאה ואינו משנה שום הגדרת סינון במחשבים שכבר
-   * רשומים. הוא קובע את הניסוחים במרכז הניהול ואת הפרופיל של
-   * מתקינים שיוכנו מעכשיו. לכן הוא נפתח לבעל החשבון בלי אימות
-   * נוסף: אין כאן הקלה שצריך להגן עליה.
+   * מי שנרשם דרך Google אינו מחזיק סיסמה, ולכן שער הסיסמה (ease.ts)
+   * אינו חל עליו: כל מי שיושב מול המחשב שלו יכול להקל על ההגנה.
+   * הסיסמה שנקבעת כאן היא מה שהשער ידרוש מעכשיו.
+   *
+   * המסלול פתוח רק כשאין סיסמה. מי שכבר מחזיק אחת מחליף אותה
+   * במסלול ההחלפה, שדורש את הנוכחית.
+   *
+   * מגבלה ידועה: מי שיושב מול הפעלה פתוחה לפני שהוגדרה סיסמה יכול
+   * להגדיר אותה בעצמו. לכן האשף מציע זאת מיד אחרי ההרשמה, כשבעל
+   * החשבון עוד מול המסך, וההגדרה נרשמת ביומן.
    */
-  app.patch(
-    "/api/portal/v1/account/type",
+  app.post(
+    "/api/portal/v1/auth/password/set",
     { preHandler: requireSession },
     async (request, reply) => {
       const session = request.portal!.session;
-      const tenantId = session.user.tenantId;
-
-      if (!tenantId || session.user.role !== "tenant_owner") {
-        return reply.code(403).send({ error: "רק בעל החשבון יכול לשנות את סוג החשבון" });
-      }
 
       const parsed = z
-        .object({ accountType: z.enum(["family", "individual", "organization"]) })
+        .object({ next: z.string().min(12, "סיסמה חייבת להכיל לפחות 12 תווים").max(200) })
         .safeParse(request.body);
 
-      if (!parsed.success) return reply.code(400).send({ error: "סוג חשבון לא מוכר" });
+      if (!parsed.success) {
+        return reply.code(400).send({ error: parsed.error.issues[0]?.message ?? "בקשה לא תקינה" });
+      }
 
-      await withPlatform(
-        pool,
-        { userId: session.user.userId, reason: "שינוי סוג חשבון" },
-        async (tx) => {
-          await tx.query(
-            "UPDATE tenants SET type = $2::tenant_type, updated_at = now() WHERE id = $1",
-            [tenantId, parsed.data.accountType],
-          );
+      const hash = await hashPassword(parsed.data.next);
 
-          await tx.query(
-            `INSERT INTO audit_log (actor_type, actor_id, actor_ip, action, tenant_id, payload)
-             VALUES ('tenant_user', $1, $2::inet, 'account.type_changed', $3, $4)`,
-            [session.user.userId, request.ip, tenantId,
-              JSON.stringify({ accountType: parsed.data.accountType })],
-          );
-        },
-      );
+      const changed = await withPlatform(pool, SYSTEM_ACTOR, async (tx) => {
+        const r = await tx.query(
+          "UPDATE users SET password_hash = $2 WHERE id = $1 AND password_hash IS NULL",
+          [session.user.userId, hash],
+        );
 
-      return reply.send({ ok: true, accountType: parsed.data.accountType });
+        return (r.rowCount ?? 0) > 0;
+      });
+
+      if (!changed) {
+        return reply.code(409).send({ error: "לחשבון כבר יש סיסמה. להחלפה: הגדרות, אבטחה." });
+      }
+
+      // מי שהקליד את הסיסמה עכשיו לא יתבקש להקליד אותה שוב מיד
+      await markEased(pool, session.sessionId);
+
+      await audit(pool, {
+        action: "auth.password.set",
+        actorId: session.user.userId,
+        tenantId: session.user.tenantId,
+        ip: request.ip,
+      });
+
+      return reply.send({ ok: true });
+    },
+  );
+
+  /*
+   * פתיחת ההפעלה לפעולות מקלות, בהקלדת סיסמת החשבון.
+   *
+   * כשל נרשם כניסיון כניסה כושל, ולכן ניחושים כאן נספרים באותה
+   * נעילה שמגינה על מסך הכניסה.
+   */
+  app.post(
+    "/api/portal/v1/auth/unlock",
+    { preHandler: requireSession },
+    async (request, reply) => {
+      const session = request.portal!.session;
+      const password = (request.body as { password?: unknown } | undefined)?.password;
+
+      if (typeof password !== "string" || password.length === 0 || password.length > 200) {
+        return reply.code(400).send({ error: "יש להקליד את סיסמת החשבון" });
+      }
+
+      const stored = await withPlatform(pool, SYSTEM_ACTOR, async (tx) => {
+        const r = await tx.query<{ password_hash: string | null }>(
+          "SELECT password_hash FROM users WHERE id = $1",
+          [session.user.userId],
+        );
+
+        return r.rows[0]?.password_hash ?? null;
+      });
+
+      if (stored === null || !(await verifyPassword(password, stored))) {
+        await recordAttempt(pool, session.user.email, request.ip, false, "password");
+
+        return reply.code(403).send({ error: "הסיסמה שגויה" });
+      }
+
+      const until = await markEased(pool, session.sessionId);
+
+      return reply.send({ ok: true, minutes: EASE_MINUTES, until: until.toISOString() });
     },
   );
 
@@ -946,7 +995,6 @@ export async function registerPortalAuthRoutes(
         permissions,
         tenantId: session.user.tenantId,
         tenantName: billing?.name ?? null,
-        tenantType: billing?.type ?? null,
         displayName: session.user.displayName,
         mfaEnrolled: session.user.mfaEnrolled,
         mfaVerifiedAt: session.mfaVerifiedAt?.toISOString() ?? null,

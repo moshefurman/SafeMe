@@ -161,9 +161,9 @@ export function Login({
 
         {stage === "password" && (
           <>
-            <h1>{staff ? "כניסת צוות" : "מרכז הניהול"}</h1>
+            <h1>{staff ? "כניסת צוות" : "אזור אישי"}</h1>
             <p className="sub">
-              {staff ? "פורטל הניהול של Filter+‎. לאנשי הצוות בלבד." : "התחברות לניהול מחשבי Filter+‎"}
+              {staff ? "פורטל הניהול של Filter+‎. לאנשי הצוות בלבד." : "כניסה לחשבון קיים ב-Filter+‎"}
             </p>
 
             {error && <div className="error">{error}</div>}
@@ -216,7 +216,7 @@ export function Login({
 {!staff && (
                 <>
                 <button className="link" onClick={onSignup}>
-                  אין לך חשבון? 30 יום ניסיון חינם
+                  אין לך חשבון? פתיחת חשבון חדש
                 </button>
 
                 <button className="link muted-link" onClick={onBackToSite}>

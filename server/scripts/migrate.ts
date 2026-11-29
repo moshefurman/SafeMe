@@ -137,6 +137,29 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : error);
+  /*
+   * חיבור שנדחה מגיע כ-AggregateError עם הודעה ריקה, והסקריפט יצא
+   * בשורה ריקה: נראה כמו הצלחה שקטה, והיה כישלון. לכן מדפיסים גם את
+   * הקוד ואת היעד, בלי הסיסמה.
+   */
+  const code = (error as { code?: string }).code;
+  const message = error instanceof Error ? error.message : String(error);
+
+  let target = "";
+
+  try {
+    const url = new URL(process.env["DATABASE_URL"] ?? "");
+
+    target = `${url.hostname}:${url.port || "5432"}`;
+  } catch {
+    // כתובת שאינה ניתנת לפענוח. ההודעה תסתדר בלי היעד.
+  }
+
+  console.error(`המיגרציות לא רצו${target ? ` (יעד: ${target})` : ""}: ${message || code || "שגיאה לא ידועה"}`);
+
+  if (code === "ECONNREFUSED") {
+    console.error("המסד ביעד הזה אינו מקבל חיבורים. למסד הייצור יש להגדיר DATABASE_URL בחלון הזה לפני ההרצה.");
+  }
+
   process.exitCode = 1;
 });

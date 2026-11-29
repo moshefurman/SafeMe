@@ -5,7 +5,13 @@ import { z } from "zod";
 
 import { withPlatform } from "../db/client.ts";
 import { CSRF_COOKIE, createSession } from "../auth/session.ts";
-import { hashIdLast4 } from "../billing/identity.ts";
+import {
+  hashIdLast4,
+  hashIdNumber,
+  isValidIdNumber,
+  normalizeIdNumber,
+  normalizePhone,
+} from "../billing/identity.ts";
 import { TRIAL_DAYS } from "../billing/trial.ts";
 import type { Config } from "../config.ts";
 import {
@@ -37,19 +43,11 @@ const FLOW_COOKIE = "filterplus_google_flow";
 const PENDING_COOKIE = "filterplus_google_pending";
 
 const completeBody = z.object({
-  /*
-   * אותם שלושה סוגים כמו בהרשמה בסיסמה.
-   *
-   * עד עכשיו נשלח מכאן "business", ערך שאינו קיים ב-tenant_type:
-   * מי שבחר "ארגון" אחרי כניסה דרך Google קיבל שגיאת מסד במקום
-   * חשבון. הערך הישן עדיין מתקבל, ומתורגם.
-   */
-  accountType: z
-    .enum(["family", "individual", "organization", "business"])
-    .default("family")
-    .transform((v) => (v === "business" ? "organization" : v)),
   accountName: z.string().trim().min(2).max(120),
-  idLast4: z.string().trim().regex(/^\d{4}$/, "נדרשות ארבע ספרות"),
+  legalKind: z.enum(["person", "business"]),
+  idNumber: z.string().refine(isValidIdNumber),
+  phone: z.string().refine((v) => normalizePhone(v) !== null),
+  displayName: z.string().trim().min(2).max(80).optional(),
 });
 
 interface Deps {
@@ -243,7 +241,10 @@ export async function registerGoogleRoutes(
       return reply.code(400).send({ error: "בקשה לא תקינה" });
     }
 
-    const { accountType, accountName, idLast4 } = parsed.data;
+    const { accountName, legalKind } = parsed.data;
+    const idNumber = normalizeIdNumber(parsed.data.idNumber)!;
+    const phone = normalizePhone(parsed.data.phone)!;
+    const idNumberHash = await hashIdNumber(idNumber);
 
     const created = await withPlatform(pool, SYSTEM, async (tx) => {
       // מרוץ: אותו אדם לחץ פעמיים, או נרשם בינתיים בדרך אחרת
@@ -256,11 +257,13 @@ export async function registerGoogleRoutes(
 
       const tenant = await tx.query<{ id: string }>(
         `INSERT INTO tenants
-           (type, name, contact_email, plan, trial_started_at, trial_ends_at, created_via)
-         VALUES ($1::tenant_type, $2, $3, 'trial', now(),
-                 now() + make_interval(days => $4), 'self_signup')
+           (type, name, contact_email, plan, trial_started_at, trial_ends_at, created_via,
+            legal_kind, business_number, contact_phone)
+         VALUES ('organization', $1, $2, 'trial', now(),
+                 now() + make_interval(days => $3), 'self_signup', $4, $5, $6)
          RETURNING id`,
-        [accountType, accountName, pending.email, TRIAL_DAYS],
+        [accountName, pending.email, TRIAL_DAYS, legalKind,
+          legalKind === "business" ? idNumber : null, phone],
       );
 
       const tenantId = tenant.rows[0]!.id;
@@ -278,16 +281,35 @@ export async function registerGoogleRoutes(
             google_sub, google_linked_at, email_verified_at)
          VALUES ($1, $2, $3, 'tenant_owner', 'active', $4, now(), now())
          RETURNING id`,
-        [tenantId, pending.email, pending.name ?? pending.email, pending.sub],
+        [tenantId, pending.email,
+          parsed.data.displayName ?? pending.name ?? pending.email, pending.sub],
       );
 
-      const identity = hashIdLast4(idLast4);
+      const identity = hashIdLast4(idNumber.slice(-4));
 
       await tx.query(
         `INSERT INTO verification_profiles
-           (tenant_id, method, id_last4_hash, id_salt, id_set_at)
-         VALUES ($1, 'id_only', $2, $3, now())`,
-        [tenantId, identity.hash, identity.salt],
+           (tenant_id, method, id_last4_hash, id_salt, id_set_at,
+            id_number_hash, id_number_set_at)
+         VALUES ($1, 'id_only', $2, $3, now(), $4, now())`,
+        [tenantId, identity.hash, identity.salt, idNumberHash],
+      );
+
+      /*
+       * מנוי ניסיון: חמישה מחשבים, עד סוף תקופת הניסיון.
+       *
+       * בלי שורת מנוי מגבלת המחשבים אינה חלה, וחשבון ניסיון היה
+       * רושם בלי גבול. SELECT ולא VALUES: אם תוכנית הניסיון חסרה
+       * (0047 לא רצה) לא נוצר מנוי, וההרשמה אינה נופלת.
+       */
+      await tx.query(
+        `INSERT INTO subscriptions
+           (tenant_id, plan_id, interval_unit, status, price_agorot, device_limit,
+            features, current_period_end)
+         SELECT $1, p.id, 'monthly', 'trialing', 0, p.device_limit, p.features,
+                now() + make_interval(days => $2)
+           FROM plans p WHERE p.code = 'trial-5'`,
+        [tenantId, TRIAL_DAYS],
       );
 
       const enrollToken = `ENR-${randomBytes(12).toString("hex").toUpperCase()}`;
@@ -296,7 +318,7 @@ export async function registerGoogleRoutes(
         `INSERT INTO enroll_tokens
            (tenant_id, token_hash, install_profile, enforcement_mode, policy_floor,
             max_uses, expires_at, created_by)
-         VALUES ($1, $2, 'family_child', 'enforce', $3, 5, now() + interval '30 days', $4)`,
+         VALUES ($1, $2, 'organization', 'enforce', $3, 5, now() + interval '30 days', $4)`,
         [
           tenantId,
           createHash("sha256").update(enrollToken, "utf8").digest(),
@@ -332,7 +354,7 @@ export async function registerGoogleRoutes(
       action: "auth.google.signup",
       actorId: created.userId,
       tenantId: created.tenantId,
-      payload: { accountType },
+      payload: {},
     });
 
     return reply.send({ csrfToken: session.csrfToken, role: "tenant_owner" });

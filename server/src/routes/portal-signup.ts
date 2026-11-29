@@ -4,7 +4,13 @@ import type pg from "pg";
 import { z } from "zod";
 import { withPlatform } from "../db/client.ts";
 import { hashPassword } from "../auth/password.ts";
-import { hashIdLast4 } from "../billing/identity.ts";
+import {
+  hashIdLast4,
+  hashIdNumber,
+  isValidIdNumber,
+  normalizeIdNumber,
+  normalizePhone,
+} from "../billing/identity.ts";
 import { fileNameForToken } from "../installer/filename.ts";
 import { hashEnrollToken } from "../auth/device-token.ts";
 import { createSession } from "../auth/session.ts";
@@ -60,22 +66,31 @@ const signupBody = z.object({
     .min(2, "שם החשבון קצר מדי")
     .max(80, "שם החשבון ארוך מדי"),
 
-  accountType: z
-    .enum(["family", "individual", "organization"], {
-      errorMap: () => ({ message: "סוג חשבון לא מוכר" }),
-    })
-    .default("family"),
+  /*
+   * אדם פרטי או עסק.
+   *
+   * זו ההבחנה היחידה שנשארה מסוגי החשבון, והיא קובעת דבר אחד:
+   * האם המספר שלמטה נשמר גם כטקסט, לחשבונית (עסק), או כגיבוב
+   * בלבד (אדם פרטי). ראו 0046.
+   */
+  legalKind: z.enum(["person", "business"], {
+    errorMap: () => ({ message: "יש לבחור: אדם פרטי או עסק" }),
+  }),
 
   /*
-   * ארבע ספרות אחרונות של תעודת זהות.
+   * מספר זהות או ח.פ. מלא, עם ספרת ביקורת תקינה.
    *
-   * נאסף כאן ולא בזמן ההסרה, כי בזמן ההסרה אין מול מה להשוות —
-   * "אימות" שמבקש להקליד ארבע ספרות כלשהן אינו אימות. ראה 7.1.
-   * נשמר כ-hash עם salt ייעודי, לעולם לא כטקסט. ראה 7.2.
+   * נאסף כאן ולא בזמן ההסרה, כי בזמן ההסרה אין מול מה להשוות.
+   * בדיקת ספרת הביקורת תופסת הקלדה שגויה; היא אינה יודעת אם
+   * המספר שייך למי שהקליד אותו.
    */
-  idLast4: z
-    .string({ required_error: "יש להזין ארבע ספרות אחרונות של תעודת הזהות" })
-    .regex(/^\d{4}$/, "יש להזין בדיוק ארבע ספרות של תעודת הזהות"),
+  idNumber: z
+    .string({ required_error: "יש להזין מספר זהות או ח.פ." })
+    .refine(isValidIdNumber, "מספר הזהות או הח.פ. אינו תקין. בדקו את הספרות."),
+
+  phone: z
+    .string({ required_error: "יש להזין מספר טלפון" })
+    .refine((v) => normalizePhone(v) !== null, "מספר הטלפון אינו תקין"),
 });
 
 export interface SignupDeps {
@@ -100,7 +115,14 @@ export async function registerSignupRoutes(
       });
     }
 
-    const { email, password, displayName, accountName, accountType, idLast4 } = parsed.data;
+    const { email, password, displayName, accountName, legalKind } = parsed.data;
+
+    // שניהם כבר עברו את הסכימה, ולכן אינם null
+    const idNumber = normalizeIdNumber(parsed.data.idNumber)!;
+    const phone = normalizePhone(parsed.data.phone)!;
+
+    // scrypt איטי במכוון, ולכן מחוץ לטרנזקציה
+    const idNumberHash = await hashIdNumber(idNumber);
 
     const tooMany = await withPlatform(pool, SYSTEM, async (tx) => {
       const r = await tx.query<{ n: string }>(
@@ -124,14 +146,16 @@ export async function registerSignupRoutes(
 
       const tenant = await tx.query<{ id: string; trial_ends_at: Date; db_now: Date }>(
         `INSERT INTO tenants
-           (type, name, contact_email, plan, trial_started_at, trial_ends_at, created_via)
-         VALUES ($1::tenant_type, $2, $3, 'trial', now(),
-                 now() + make_interval(days => $4), 'self_signup')
+           (type, name, contact_email, plan, trial_started_at, trial_ends_at, created_via,
+            legal_kind, business_number, contact_phone)
+         VALUES ('organization', $1, $2, 'trial', now(),
+                 now() + make_interval(days => $3), 'self_signup', $4, $5, $6)
          -- now() נשלף יחד עם התאריך, כדי שספירת הימים תתבצע כולה
          -- בשעון אחד. סטייה של שניות בין השרת לבסיס הנתונים מספיקה
          -- כדי להציג 31 ימים במקום 30.
          RETURNING id, trial_ends_at, now() AS db_now`,
-        [accountType, accountName, email, TRIAL_DAYS],
+        [accountName, email, TRIAL_DAYS, legalKind,
+          legalKind === "business" ? idNumber : null, phone],
       );
 
       const tenantId = tenant.rows[0]!.id;
@@ -157,13 +181,32 @@ export async function registerSignupRoutes(
 
       // בניסיון אין אשראי, ולכן העוגן היחיד לאימות הסרה הוא ת"ז.
       // הסימון method='id_only' אומר למסך המוקד מה קיים בפועל.
-      const identity = hashIdLast4(idLast4);
+      // ארבע הספרות נגזרות מהמספר המלא, ונשמרות כמו קודם לצד הגיבוב שלו
+      const identity = hashIdLast4(idNumber.slice(-4));
 
       await tx.query(
         `INSERT INTO verification_profiles
-           (tenant_id, method, id_last4_hash, id_salt, id_set_at)
-         VALUES ($1, 'id_only', $2, $3, now())`,
-        [tenantId, identity.hash, identity.salt],
+           (tenant_id, method, id_last4_hash, id_salt, id_set_at,
+            id_number_hash, id_number_set_at)
+         VALUES ($1, 'id_only', $2, $3, now(), $4, now())`,
+        [tenantId, identity.hash, identity.salt, idNumberHash],
+      );
+
+      /*
+       * מנוי ניסיון: חמישה מחשבים, עד סוף תקופת הניסיון.
+       *
+       * בלי שורת מנוי מגבלת המחשבים אינה חלה, וחשבון ניסיון היה
+       * רושם בלי גבול. SELECT ולא VALUES: אם תוכנית הניסיון חסרה
+       * (0047 לא רצה) לא נוצר מנוי, וההרשמה אינה נופלת.
+       */
+      await tx.query(
+        `INSERT INTO subscriptions
+           (tenant_id, plan_id, interval_unit, status, price_agorot, device_limit,
+            features, current_period_end)
+         SELECT $1, p.id, 'monthly', 'trialing', 0, p.device_limit, p.features,
+                now() + make_interval(days => $2)
+           FROM plans p WHERE p.code = 'trial-5'`,
+        [tenantId, TRIAL_DAYS],
       );
 
       // אסימון התקנה ראשון, כדי שהמסלול מהרשמה עד מחשב מוגן יהיה רצוף
@@ -192,14 +235,11 @@ export async function registerSignupRoutes(
         `INSERT INTO enroll_tokens
            (tenant_id, token_hash, install_profile, enforcement_mode, policy_floor,
             max_uses, expires_at, created_by)
-         VALUES ($1, $2, $3::install_profile, 'enforce', $4, 10,
-                 now() + interval '30 days', $5)`,
+         VALUES ($1, $2, 'organization', 'enforce', $3, 10,
+                 now() + interval '30 days', $4)`,
         [
           tenantId,
           hashEnrollToken(enrollToken),
-          accountType === "organization" ? "organization"
-            : accountType === "individual" ? "individual"
-            : "family_child",
           JSON.stringify({
             mode: "monitor",
             onRedAction: "warn",
@@ -217,7 +257,7 @@ export async function registerSignupRoutes(
         [
           user.rows[0]!.id,
           tenantId,
-          JSON.stringify({ accountType, via: "self_signup", trialDays: TRIAL_DAYS }),
+          JSON.stringify({ via: "self_signup", trialDays: TRIAL_DAYS }),
         ],
       );
 

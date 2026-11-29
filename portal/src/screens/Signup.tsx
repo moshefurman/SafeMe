@@ -1,6 +1,11 @@
 import { useState } from "react";
-import { AccountTypePicker } from "../components/AccountTypePicker";
 import { ApiError, api, setCsrfToken } from "../api";
+import {
+  CustomerFields,
+  EMPTY_CUSTOMER,
+  customerReady,
+  type CustomerDetails,
+} from "../components/CustomerFields";
 import { Logo } from "../components/Logo";
 import { Shield } from "../components/Shield";
 import { GoogleButton } from "../components/GoogleButton";
@@ -34,16 +39,13 @@ export function Signup({
   onBackToSite: () => void;
 }) {
   const [stage, setStage] = useState<Stage>("form");
-  const [accountType, setAccountType] = useState<string>("organization");
   const [displayName, setDisplayName] = useState("");
-  const [accountName, setAccountName] = useState("");
+  const [customer, setCustomer] = useState<CustomerDetails>(EMPTY_CUSTOMER);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [idLast4, setIdLast4] = useState("");
   const [result, setResult] = useState<SignupResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState(false);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -55,9 +57,11 @@ export function Signup({
         email,
         password,
         displayName,
-        accountName,
-        accountType,
-        idLast4,
+        // באדם פרטי אין שם עסק, ושם החשבון הוא שמו
+        accountName: customer.legalKind === "person" ? displayName : customer.accountName,
+        legalKind: customer.legalKind,
+        idNumber: customer.idNumber,
+        phone: customer.phone,
       });
 
       setCsrfToken(created.csrfToken);
@@ -67,18 +71,6 @@ export function Signup({
       setError(caught instanceof ApiError ? caught.message : "פתיחת החשבון נכשלה");
     } finally {
       setBusy(false);
-    }
-  }
-
-  async function copyToken() {
-    if (!result) return;
-
-    try {
-      await navigator.clipboard.writeText(result.enrollToken);
-      setCopied(true);
-    } catch {
-      // לוח ההעתקה עשוי להיות חסום. המשתמש יסמן ידנית.
-      setCopied(false);
     }
   }
 
@@ -93,43 +85,17 @@ export function Signup({
             {result.trial.daysLeft} ימי ניסיון, בלי אשראי ובלי התחייבות.
           </p>
 
+          {/*
+            ההורדה עברה לסוף אשף ההגדרה. מי שמוריד ומתקין לפני שקבע מי
+            מחזיק את המפתח ומה מותר לגלוש מקבל מחשב מותקן וחשבון ריק.
+          */}
           <div className="notice">
-            ההורדה כבר מקושרת לחשבון שלך. אין מה להקליד — הרץ את הקובץ
-            על המחשב שברצונך להגן עליו, וזהו.
+            עכשיו מגדירים את החשבון: שבעה שלבים קצרים, ובסופם ההתקנה. אפשר
+            לעצור באמצע ולהמשיך אחר כך, והמערכת תזכור איפה עצרת.
           </div>
 
-          {/*
-            * הורדה ולא העתקת קוד.
-            *
-            * האסימון נוסע בשם הקובץ, ולכן המתקין יודע לבד לאיזה חשבון
-            * להתחבר. הקוד עצמו נשאר זמין למי שמתקין ממחשב אחר או
-            * מעדיף להקליד — אבל הוא כבר לא הדרך הראשית.
-            */}
-          <a
-            className="btn primary download"
-            href={`/d/${result.installerFileName}`}
-            download={result.installerFileName}
-          >
-            הורדת המתקין ל-Windows
-          </a>
-
-          <details className="manual">
-            <summary>מתקין ממחשב אחר?</summary>
-
-            <p>
-              הורד את המתקין שם, והקלד את הקוד הזה כשתתבקש. הוא מוצג
-              פעם אחת ואינו ניתן לשחזור.
-            </p>
-
-            <div className="secret">{result.enrollToken}</div>
-
-            <button onClick={() => void copyToken()}>
-              {copied ? "הועתק" : "העתק קוד"}
-            </button>
-          </details>
-
           <button className="primary" onClick={onSignedIn} style={{ width: "100%" }}>
-            המשך למרכז הניהול
+            להגדרת החשבון
           </button>
         </div>
       </div>
@@ -166,27 +132,10 @@ export function Signup({
         <GoogleButton label="הרשמה עם Google" />
 
         <form onSubmit={submit}>
-          <div className="field">
-            <label>סוג החשבון</label>
-
-            <AccountTypePicker value={accountType} onChange={setAccountType} />
-          </div>
+          <div className="auth-section">פרטי הלקוח</div>
 
           <div className="field">
-            <label htmlFor="accountName">
-              {accountType === "organization" ? "שם הארגון" : "שם החשבון"}
-            </label>
-            <input
-              id="accountName"
-              value={accountName}
-              onChange={(e) => setAccountName(e.target.value)}
-              placeholder={accountType === "family" ? "משפחת כהן" : ""}
-              required
-            />
-          </div>
-
-          <div className="field">
-            <label htmlFor="displayName">שמך</label>
+            <label htmlFor="displayName">שם מלא</label>
             <input
               id="displayName"
               value={displayName}
@@ -194,6 +143,10 @@ export function Signup({
               required
             />
           </div>
+
+          <CustomerFields value={customer} onChange={setCustomer} disabled={busy} />
+
+          <div className="auth-section">פרטי כניסה</div>
 
           <div className="field">
             <label htmlFor="email">כתובת אימייל</label>
@@ -224,29 +177,10 @@ export function Signup({
             </div>
           </div>
 
-          <div className="field">
-            <label htmlFor="idLast4">4 ספרות אחרונות של תעודת הזהות</label>
-            <input
-              id="idLast4"
-              inputMode="numeric"
-              maxLength={4}
-              dir="ltr"
-              style={{ fontFamily: "var(--mono)", letterSpacing: "0.3em", textAlign: "center" }}
-              value={idLast4}
-              onChange={(e) => setIdLast4(e.target.value.replace(/\D/g, ""))}
-              placeholder="0000"
-              required
-            />
-            <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 5, lineHeight: 1.5 }}>
-              נדרש כדי לאמת בקשת הסרה בעתיד. נשמר מוצפן, ואנחנו לא
-              שומרים את מספר הזהות המלא.
-            </div>
-          </div>
-
           <button
             className="primary"
             type="submit"
-            disabled={busy || idLast4.length !== 4}
+            disabled={busy || !customerReady(customer)}
             style={{ width: "100%" }}
           >
             {busy ? "פותח חשבון..." : "התחל 30 יום ניסיון"}
@@ -261,7 +195,7 @@ export function Signup({
 
         <div className="auth-foot">
           <button className="link" onClick={onBackToLogin}>
-            כבר יש לך חשבון? התחברות
+            כבר יש לך חשבון? לאזור האישי
           </button>
 
           {/*

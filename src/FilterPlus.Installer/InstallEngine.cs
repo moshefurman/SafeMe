@@ -106,6 +106,55 @@ public sealed class InstallEngine
     /// אינו נקרא כאן: המתקין אינו צריך לדעת מי המחשב, רק שהוא כבר
     /// מוכר.
     /// </summary>
+    /// <summary>
+    /// שואל את השרת, לפני ההתקנה, אם המחשב יצליח להירשם.
+    ///
+    /// הרישום עצמו נעשה אחרי ההתקנה, מתוך השירות וברקע. חשבון שאין
+    /// בו רישיון פנוי דוחה אותו שם, והמתקין כבר הציג "הותקן בהצלחה".
+    /// הבדיקה כאן מביאה את התשובה אל מי שעומד מול המסך.
+    ///
+    /// מחזיר את ההודעה להצגה, או null כשאין מניעה. כל תקלה (אין רשת,
+    /// שרת ישן שאינו מכיר את הבדיקה, תשובה לא צפויה) מחזירה null:
+    /// בדיקה שנכשלה אינה סיבה לעצור התקנה.
+    /// </summary>
+    public static async Task<string?> CheckLicenseAsync(string server, string token)
+    {
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
+
+            using var content = new StringContent(
+                System.Text.Json.JsonSerializer.Serialize(new { enrollToken = token }),
+                System.Text.Encoding.UTF8,
+                "application/json");
+
+            using var response = await http.PostAsync(
+                server.TrimEnd('/') + "/api/v1/enroll/check", content);
+
+            if (!response.IsSuccessStatusCode) return null;
+
+            using var doc = System.Text.Json.JsonDocument.Parse(
+                await response.Content.ReadAsStringAsync());
+
+            var root = doc.RootElement;
+
+            if (!root.TryGetProperty("ok", out var ok)
+                || ok.ValueKind != System.Text.Json.JsonValueKind.False)
+            {
+                return null;
+            }
+
+            return root.TryGetProperty("message", out var message)
+                && message.ValueKind == System.Text.Json.JsonValueKind.String
+                ? message.GetString()
+                : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     public static bool IsAlreadyEnrolled()
     {
         try

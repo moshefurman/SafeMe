@@ -4,6 +4,7 @@ import type { FastifyBaseLogger, FastifyReply, FastifyRequest } from "fastify";
 import type pg from "pg";
 
 import { withPlatform } from "../db/client.ts";
+import { passwordGate } from "./ease.ts";
 import type { Mailer, Message } from "../notify/mailer.ts";
 
 /**
@@ -234,6 +235,9 @@ export async function trusteeGate(
   reply: FastifyReply,
   summary: string,
 ): Promise<boolean> {
+  // הסיסמה קודם: אין טעם לשלוח לנאמן בקשה שאולי לא בעל החשבון ביקש
+  if (await passwordGate(request, reply)) return true;
+
   if (deps === null) return false;
 
   const session = request.portal?.session;
