@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 
 import { api } from "../api";
-import { DeviceLogs } from "../components/DeviceLogs";
 import { NetworkHistory } from "../components/NetworkHistory";
 import { ScopePicker, deviceLabel, type Fleet } from "../fleet";
 import { ALERT_LABEL, type AlertRow } from "../types";
@@ -13,9 +12,9 @@ import { ALERT_LABEL, type AlertRow } from "../types";
  * ומתחתן ההיסטוריה של מחשב אחד שבוחרים. המסך הזה הוא קריאה בלבד,
  * ואין בו הגדרה שאפשר לשנות.
  *
- * ציר הדיווחים של המחשב ("מה קרה במחשב") אינו כאן. הוא רשימה של
- * דיווחים, ציונים ופקודות, והיא כלי אבחון: ללקוח היא לא אמרה דבר.
- * היא נמצאת בכרטיס הלקוח שבממשק הניהול.
+ * ציר הדיווחים של המחשב ("מה קרה במחשב") והיומן הטכני לתמיכה אינם
+ * כאן. שניהם כלי אבחון, וללקוח הם לא אמרו דבר. הם נמצאים בכרטיס
+ * הלקוח שבממשק הניהול, מאחורי הכפתור "אבחון".
  */
 
 export function History({
@@ -135,8 +134,6 @@ export function History({
               <NetworkHistory key={`n-${current.id}`} deviceId={current.id} />
             </div>
           </div>
-
-          <DeviceLogs key={`l-${current.id}`} deviceId={current.id} />
         </>
       )}
     </>

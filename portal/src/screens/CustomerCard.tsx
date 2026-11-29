@@ -1,3 +1,4 @@
+import { DeviceLogs } from "../components/DeviceLogs";
 import { DeviceTimeline } from "../components/DeviceTimeline";
 import { useCallback, useEffect, useState } from "react";
 
@@ -307,7 +308,7 @@ export function CustomerCard({
                       <th>ספק סינון</th>
                       <th>גרסה</th>
                       <th>דיווח אחרון</th>
-                      <th><span className="sr-only">ציר דיווחים</span></th>
+                      <th><span className="sr-only">אבחון</span></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -340,7 +341,7 @@ export function CustomerCard({
                             aria-expanded={tracedId === d.id}
                             onClick={() => setTracedId(tracedId === d.id ? null : d.id)}
                           >
-                            {tracedId === d.id ? "סגור" : "מה קרה במחשב"}
+                            {tracedId === d.id ? "סגור" : "אבחון"}
                           </button>
                         </td>
                       </tr>
@@ -352,8 +353,9 @@ export function CustomerCard({
           </div>
 
           {/*
-            ציר הדיווחים של מחשב אחד: דיווחים, ציונים, אירועים ופקודות.
-            כלי אבחון, ולכן כאן ולא במסך ההיסטוריה של הלקוח.
+            אבחון של מחשב אחד: ציר הדיווחים, הציונים, האירועים והפקודות,
+            ומתחתיו היומן הטכני שהמחשב שולח לפי בקשה. כלי אבחון, ולכן
+            כאן ולא במסך ההיסטוריה של הלקוח.
           */}
           {traced !== null && (
             <>
@@ -362,6 +364,7 @@ export function CustomerCard({
               </p>
 
               <DeviceTimeline key={traced.id} deviceId={traced.id} />
+              <DeviceLogs key={`l-${traced.id}`} deviceId={traced.id} />
             </>
           )}
 
