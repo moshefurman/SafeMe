@@ -325,7 +325,14 @@ export async function registerPortalAuthRoutes(
 
       if (typeof origin === "string" && origin !== adminOrigin) {
         await recordAttempt(pool, email, ip, false, "password");
-        await audit(pool, { action: "auth.login.wrong_site", actorId: user.id, ip });
+        // שתי הכתובות נרשמות: בלעדיהן אי אפשר להבחין בין כניסה מהאתר
+        // הלא נכון לבין ADMIN_URL שהוגדר בערך שאינו תואם לכתובת בפועל
+        await audit(pool, {
+          action: "auth.login.wrong_site",
+          actorId: user.id,
+          ip,
+          payload: { origin, expected: adminOrigin },
+        });
 
         return reply.code(401).send({ error: "אימייל או סיסמה שגויים" });
       }
