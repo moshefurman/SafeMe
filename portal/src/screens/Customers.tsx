@@ -279,10 +279,20 @@ export function Customers({ onOpen }: { onOpen: (tenantId: string) => void }): J
               const uncovered = !suspended && t.devices > 0 && t.reporting === 0;
 
               return (
-                <tr key={t.id} style={suspended ? { opacity: 0.55 } : undefined}>
+                /*
+                 * כל השורה פותחת את כרטיס הלקוח, ולא רק השם.
+                 *
+                 * הסמן הופך ליד על כל השורה, ולחיצה במקום שאינו השם
+                 * לא עשתה דבר: זה נראה כמו טבלה שבורה.
+                 */
+                <tr
+                  key={t.id}
+                  style={suspended ? { opacity: 0.55 } : undefined}
+                  onClick={() => onOpen(t.id)}
+                >
                   <td>
                     {/* השם פותח את כרטיס הלקוח: משתמשים, מחשבים, נאמנים ויומן */}
-                    <button className="link" onClick={() => onOpen(t.id)}><b>{t.name}</b></button>
+                    <button className="link" onClick={(e) => { e.stopPropagation(); onOpen(t.id); }}><b>{t.name}</b></button>
                     {t.contactEmail && (
                       <div className="muted small" dir="ltr">{t.contactEmail}</div>
                     )}
@@ -335,7 +345,8 @@ export function Customers({ onOpen }: { onOpen: (tenantId: string) => void }): J
                       : "מעולם"}
                   </td>
 
-                  <td>
+                  {/* כפתורי הפעולה פועלים בעצמם, ואינם פותחים את הכרטיס */}
+                  <td onClick={(e) => e.stopPropagation()} style={{ cursor: "default" }}>
                     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                       {t.plan === "trial" && (
                         <button
