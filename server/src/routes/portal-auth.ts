@@ -406,8 +406,8 @@ export async function registerPortalAuthRoutes(
     const ip = request.ip;
 
     const user = await withPlatform(pool, SYSTEM_ACTOR, async (tx) => {
-      const r = await tx.query<{ id: string; status: string }>(
-        "SELECT id, status::text AS status FROM users WHERE email = $1",
+      const r = await tx.query<{ id: string; status: string; role: string }>(
+        "SELECT id, status::text AS status, role::text AS role FROM users WHERE email = $1",
         [email],
       );
 
@@ -443,7 +443,11 @@ export async function registerPortalAuthRoutes(
         );
       });
 
-      const url = `${config.PORTAL_URL.replace(/\/+$/, "")}/reset?token=${raw}`;
+      // איש צוות מקבל קישור לכתובת הניהול: מהאתר של הלקוחות הכניסה שלו נדחית
+      // כסיסמה שגויה, והוא היה מסיק שהאיפוס לא עבד
+      const staff = user.role === "platform_admin" || user.role === "support_operator";
+      const base = (staff ? config.ADMIN_URL ?? config.PORTAL_URL : config.PORTAL_URL).replace(/\/+$/, "");
+      const url = `${base}/reset?token=${raw}`;
 
       try {
         await mailer.send(passwordResetMessage({ to: email, resetUrl: url, minutes: 60 }));
