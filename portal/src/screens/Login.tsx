@@ -108,8 +108,29 @@ export function Login({
   }
 
   return (
-    <div className="auth-wrap" id="main" role="main" tabIndex={-1}>
-      <div className="auth-card">
+    <div className={staff ? "auth-wrap staff-login" : "auth-wrap"} id="main" role="main" tabIndex={-1}>
+      {/*
+        כניסת הצוות נראית אחרת מכניסת הלקוחות, ובכוונה.
+
+        שני המסכים מבקשים אותם שני שדות, ומי שהגיע לכתובת הלא
+        נכונה לא היה יודע זאת עד שהסיסמה נדחתה. כאן יש לוח צד
+        שאומר באיזה משני המקומות נמצאים, לפני שמקלידים דבר.
+      */}
+      {staff && (
+        <aside className="staff-side" aria-hidden="true">
+          <Logo size={56} />
+          <div className="staff-side-name">Filter+‎</div>
+          <div className="staff-side-mark">פורטל הניהול</div>
+
+          <ul>
+            <li>לאנשי הצוות בלבד</li>
+            <li>אימות דו-שלבי בכל כניסה</li>
+            <li>כל פעולה נרשמת ביומן</li>
+          </ul>
+        </aside>
+      )}
+
+      <div className={staff ? "auth-card staff-card" : "auth-card"}>
         {/*
           יציאה בראש הכרטיס, ולא רק בתחתיתו.
           הטופס ארוך, והקישור התחתון נמצא מתחת לקו הקיפול — כלומר
@@ -121,7 +142,7 @@ export function Login({
           </button>
         )}
 
-        <Logo size={40} />
+        {!staff && <Logo size={40} />}
 
         {/*
           הסלוגן, זהה לזה שבדף הנחיתה.

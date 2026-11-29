@@ -2572,3 +2572,108 @@ html.a11y-no-motion *::after {
 
 .audit-search { display: flex; gap: 8px; }
 .audit-search input { min-width: 240px; }
+
+/* ══════════════════════════════════════════════════ כניסת צוות */
+
+/*
+ * מסך מפוצל: לוח צד בצבע הניהול, והטופס לידו. הכתום הוא אותו כתום
+ * של הפס והתווית שבראש פורטל הניהול, כך שהכניסה והפורטל נראים
+ * כאותו מקום, ושניהם שונים מהאתר של הלקוחות.
+ */
+.auth-wrap.staff-login {
+  display: grid;
+  grid-template-columns: minmax(280px, 42%) 1fr;
+  place-items: stretch;
+  padding: 0;
+  border-top: 3px solid var(--low);
+}
+
+.staff-side {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  padding: 48px clamp(28px, 6vw, 72px);
+  border-inline-end: 1px solid var(--line);
+  background:
+    linear-gradient(160deg, rgba(214, 142, 12, 0.16), rgba(214, 142, 12, 0.03) 55%),
+    repeating-linear-gradient(0deg, transparent 0 31px, rgba(255, 255, 255, 0.025) 31px 32px),
+    repeating-linear-gradient(90deg, transparent 0 31px, rgba(255, 255, 255, 0.025) 31px 32px),
+    var(--panel);
+}
+
+.staff-side-name {
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin-top: 6px;
+}
+
+.staff-side-mark {
+  align-self: flex-start;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--low);
+  border: 1px solid var(--low);
+  border-radius: 999px;
+  padding: 3px 14px;
+}
+
+.staff-side ul {
+  list-style: none;
+  margin: 26px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.staff-side li::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--low);
+  margin-inline-end: 10px;
+  vertical-align: middle;
+}
+
+/* הטופס בלי כרטיס: הוא חצי המסך כולו */
+.auth-card.staff-card {
+  align-self: center;
+  justify-self: center;
+  max-width: 360px;
+  background: transparent;
+  border: 0;
+  padding: 32px 24px;
+}
+
+.auth-card.staff-card h1 { font-size: 26px; margin-top: 0; }
+
+.auth-card.staff-card button.primary {
+  background: var(--low);
+  border-color: var(--low);
+  color: #1a1204;
+}
+
+.auth-card.staff-card button.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--low) 88%, white);
+}
+
+.auth-card.staff-card input:focus-visible { outline-color: var(--low); }
+
+@media (max-width: 760px) {
+  .auth-wrap.staff-login { grid-template-columns: 1fr; }
+
+  .staff-side {
+    padding: 22px 24px;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .staff-side ul { display: none; }
+  .staff-side-name { font-size: 24px; }
+}
