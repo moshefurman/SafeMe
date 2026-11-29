@@ -95,7 +95,7 @@ export function AdminPortal({ me, onSignOut }: { me: Me; onSignOut: () => void }
       {view === "customers" && tenantId !== null ? (
         <CustomerCard id={tenantId} can={has} onBack={() => setTenantId(null)} />
       ) : view === "customers" ? (
-        <Customers onOpen={(id) => { setTenantId(id); window.scrollTo({ top: 0 }); }} />
+        <Customers can={has} onOpen={(id) => { setTenantId(id); window.scrollTo({ top: 0 }); }} />
       ) : view === "plans" ? (
         <Plans />
       ) : (

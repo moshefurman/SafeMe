@@ -65,7 +65,20 @@ function days(from: string | null): number | null {
   return Math.round((new Date(from).getTime() - Date.now()) / 86_400_000);
 }
 
-export function Customers({ onOpen }: { onOpen: (tenantId: string) => void }): JSX.Element {
+export function Customers({
+  onOpen,
+  can,
+}: {
+  onOpen: (tenantId: string) => void;
+  /** האם לאיש הצוות המחובר יש את התחום. כפתור שאינו מותר אינו מוצג. */
+  can: (permission: string) => boolean;
+}): JSX.Element {
+  const manage = can("admin.customers.manage");
+  const billing = can("admin.billing");
+
+  // בלי אף פעולה מותרת העמודה כולה נעלמת, ולא נשארת ריקה
+  const actions = manage || billing;
+
   const [tenants, setTenants] = useState<Tenant[] | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -268,7 +281,7 @@ export function Customers({ onOpen }: { onOpen: (tenantId: string) => void }): J
               <th>כיסוי</th>
               <th>קרדיט</th>
               <th>פעילות אחרונה</th>
-              <th>פעולות</th>
+              {actions && <th>פעולות</th>}
             </tr>
           </thead>
 
@@ -346,9 +359,9 @@ export function Customers({ onOpen }: { onOpen: (tenantId: string) => void }): J
                   </td>
 
                   {/* כפתורי הפעולה פועלים בעצמם, ואינם פותחים את הכרטיס */}
-                  <td onClick={(e) => e.stopPropagation()} style={{ cursor: "default" }}>
+                  {actions && <td onClick={(e) => e.stopPropagation()} style={{ cursor: "default" }}>
                     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                      {t.plan === "trial" && (
+                      {manage && t.plan === "trial" && (
                         <button
                           className="ghost"
                           disabled={busy === t.id}
@@ -358,29 +371,29 @@ export function Customers({ onOpen }: { onOpen: (tenantId: string) => void }): J
                         </button>
                       )}
 
-                      <button
+                      {billing && <button
                         className="ghost"
                         disabled={busy === t.id}
                         onClick={() => void markPaid(t, 365)}
                       >
                         שולם · שנה
-                      </button>
+                      </button>}
 
-                      <button
+                      {billing && <button
                         className="ghost"
                         disabled={busy === t.id}
                         onClick={() => void markPaid(t, 30)}
                       >
                         שולם · חודש
-                      </button>
+                      </button>}
 
-                      <button
+                      {manage && <button
                         className="ghost"
                         disabled={busy === t.id}
                         onClick={() => void addCredit(t)}
                       >
                         ‎+5 קרדיט
-                      </button>
+                      </button>}
 
                       {/*
                         אופן ההסרה, עם המצב הנוכחי בכפתור.
@@ -389,7 +402,7 @@ export function Customers({ onOpen }: { onOpen: (tenantId: string) => void }): J
                         המוקד לזכור מה המצב, ובשיחה זה בדיוק מה
                         שנשכח.
                       */}
-                      <button
+                      {manage && <button
                         className="ghost"
                         disabled={busy === t.id}
                         onClick={() => void setUninstallPolicy(
@@ -400,9 +413,9 @@ export function Customers({ onOpen }: { onOpen: (tenantId: string) => void }): J
                         {t.uninstallPolicy === "self_service"
                           ? "הסרה → מוקד"
                           : "הסרה → עצמית"}
-                      </button>
+                      </button>}
 
-                      {suspended ? (
+                      {!manage ? null : suspended ? (
                         <button
                           className="ghost"
                           disabled={busy === t.id}
@@ -420,7 +433,7 @@ export function Customers({ onOpen }: { onOpen: (tenantId: string) => void }): J
                         </button>
                       )}
                     </div>
-                  </td>
+                  </td>}
                 </tr>
               );
             })}

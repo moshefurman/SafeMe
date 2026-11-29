@@ -340,6 +340,18 @@ export async function registerPortalAuthRoutes(
 
     await recordAttempt(pool, email, ip, true, "password");
 
+    /*
+     * הפעלה אחת לאיש צוות, כשכתובת הניהול מוגדרת.
+     *
+     * הבדיקה למעלה חלה על הכניסה בלבד. הפעלה שנפתחה באתר של
+     * הלקוחות לפני שהכתובת הוגדרה הייתה ממשיכה לעבוד עד שתפוג,
+     * וכך גם הפעלה שנשארה פתוחה בדפדפן אחר. כניסה חדשה מנתקת את
+     * כולן, ומה שנשאר הוא ההפעלה שנפתחה עכשיו בכתובת הניהול.
+     */
+    if (config.ADMIN_URL && (user.role === "platform_admin" || user.role === "support_operator")) {
+      await revokeAllForUser(pool, user.id);
+    }
+
     const session = await createSession(
       pool,
       { id: user.id, tenantId: user.tenant_id },
