@@ -2619,27 +2619,14 @@ html.a11y-no-motion *::after {
   padding: 3px 14px;
 }
 
-.staff-side ul {
-  list-style: none;
+.staff-side-note {
   margin: 26px 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
   color: var(--ink-2);
-  font-size: 14px;
+  font-size: 15px;
+  line-height: 1.7;
 }
 
-.staff-side li::before {
-  content: "";
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--low);
-  margin-inline-end: 10px;
-  vertical-align: middle;
-}
+.staff-side-note a { color: var(--low); font-weight: 700; }
 
 /* הטופס בלי כרטיס: הוא חצי המסך כולו */
 .auth-card.staff-card {
@@ -2674,6 +2661,6 @@ html.a11y-no-motion *::after {
     border-bottom: 1px solid var(--line);
   }
 
-  .staff-side ul { display: none; }
+  .staff-side-note { margin-top: 8px; font-size: 14px; }
   .staff-side-name { font-size: 24px; }
 }

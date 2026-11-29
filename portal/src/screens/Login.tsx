@@ -117,16 +117,21 @@ export function Login({
         שאומר באיזה משני המקומות נמצאים, לפני שמקלידים דבר.
       */}
       {staff && (
-        <aside className="staff-side" aria-hidden="true">
+        <aside className="staff-side">
           <Logo size={56} />
           <div className="staff-side-name">Filter+‎</div>
           <div className="staff-side-mark">פורטל הניהול</div>
 
-          <ul>
-            <li>לאנשי הצוות בלבד</li>
-            <li>אימות דו-שלבי בכל כניסה</li>
-            <li>כל פעולה נרשמת ביומן</li>
-          </ul>
+          {/*
+            לקוח שהגיע לכאן בטעות צריך דרך החוצה, ולא רק הסבר.
+            הקישור נגזר מהכתובת הנוכחית, כדי שיעבוד גם בסביבה שאינה הייצור.
+          */}
+          <p className="staff-side-note">
+            כניסה לממשק ניהול.
+            <br />
+            לכניסה רגילה לחץ{" "}
+            <a href={`https://${window.location.hostname.replace(/^admin\./, "www.")}/login`}>כאן</a>.
+          </p>
         </aside>
       )}
 

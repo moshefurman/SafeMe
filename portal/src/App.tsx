@@ -133,6 +133,13 @@ export function App() {
       window.history.replaceState({}, "", "/");
     }
 
+    // קישור ישיר למסך הכניסה, למי שהופנה מכתובת הניהול
+    if (window.location.pathname.startsWith("/login")) {
+      setGate("login");
+
+      window.history.replaceState({}, "", "/");
+    }
+
     void loadMe();
   }, [loadMe]);
 
