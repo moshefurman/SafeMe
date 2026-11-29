@@ -58,7 +58,7 @@
     <Window.ContextMenu>
         <ContextMenu FlowDirection="RightToLeft">
             <MenuItem Header="הצג פרטים" Click="OnShowDetails" />
-            <MenuItem Header="רענן מצב" Click="OnRunCheck" />
+            <MenuItem Header="סנכרן עכשיו" Click="OnRunCheck" />
             <Separator />
             <MenuItem x:Name="CollapseItem" Header="כווץ" Click="OnToggleCollapse" />
             <MenuItem Header="העבר לפינה הנגדית" Click="OnFlipSide" />

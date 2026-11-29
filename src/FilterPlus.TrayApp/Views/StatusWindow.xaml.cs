@@ -222,7 +222,7 @@ public partial class StatusWindow : Window
 
         _checking = true;
         CheckButton.IsEnabled = false;
-        FooterText.Text = "בודק…";
+        FooterText.Text = "מסנכרן…";
 
         _log.Clear();
         LogPanel.Visibility = Visibility.Visible;
@@ -231,11 +231,11 @@ public partial class StatusWindow : Window
         {
             var ran = await _poller.RunFullCheckAsync(AddLogLine);
 
-            if (!ran) AddLogLine("בדיקה אחרת כבר רצה. יש לחכות שתסתיים.");
+            if (!ran) AddLogLine("סנכרון אחר כבר רץ. יש לחכות שיסתיים.");
         }
         catch (Exception)
         {
-            AddLogLine("הבדיקה נקטעה בגלל תקלה.");
+            AddLogLine("הסנכרון נקטע בגלל תקלה.");
         }
         finally
         {

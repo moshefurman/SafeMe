@@ -22,7 +22,7 @@
         רשימת כשלים ארוכה במיוחד לא יגלשו מחוץ למסך — ורק אז, כמוצא
         אחרון, הגלילה חוזרת.
 
-        הכפתורים מחוץ לאזור הגליל במכוון: "רענן מצב" ו"סגור"
+        הכפתורים מחוץ לאזור הגליל במכוון: "סנכרן עכשיו" ו"סגור"
         צריכים להיות במקום קבוע.
     -->
     <Grid Margin="18">
@@ -142,7 +142,7 @@
                 Background="{StaticResource BgPanel}" CornerRadius="10" Padding="16">
             <StackPanel>
                 <TextBlock Style="{StaticResource H1}" FontSize="14"
-                           Text="מה נעשה ברענון" Margin="0,0,0,10" />
+                           Text="מה נעשה בסנכרון" Margin="0,0,0,10" />
 
                 <ItemsControl x:Name="LogList">
                     <ItemsControl.ItemTemplate>
@@ -181,10 +181,10 @@
                 ולכן הם נאמרים כאן, תמיד.
             -->
             <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"
-                       Text="הכפתור &quot;רענן מצב&quot; מביא מהשרת את ההגדרות העדכניות של החשבון, ואז בודק מחדש אם המחשב מחובר דרך אינטרנט מסונן. כדאי ללחוץ אחרי שינוי בפורטל, או כשהמצב שמוצג כאן לא נראה נכון." />
+                       Text="הסנכרון מביא מהשרת את ההגדרות העדכניות של החשבון, ואז בודק מחדש אם המחשב מחובר דרך אינטרנט מסונן. כדאי לסנכרן אחרי שינוי בפורטל, או כשהמצב שמוצג כאן לא נראה נכון." />
 
           <StackPanel Orientation="Horizontal">
-            <Button x:Name="CheckButton" Content="רענן מצב" Click="OnCheckClick" />
+            <Button x:Name="CheckButton" Content="סנכרן עכשיו" Click="OnCheckClick" />
             <Button Content="סגור" Margin="8,0,0,0" Click="OnCloseClick" />
 
             <TextBlock x:Name="FooterText" Style="{StaticResource Muted}"

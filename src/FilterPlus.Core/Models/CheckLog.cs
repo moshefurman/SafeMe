@@ -3,7 +3,7 @@ namespace FilterPlus.Core.Models;
 /// <summary>
 /// הניסוח של יומן הבדיקה שבחלון המצב.
 ///
-/// הכפתור "רענן מצב" עושה שני דברים ברצף: מושך הגדרות
+/// הכפתור "סנכרן עכשיו" עושה שני דברים ברצף: מושך הגדרות
 /// מהשרת, ובודק דרך איזה סינון המחשב מחובר. היו להם שני כפתורים,
 /// ואיש לא ידע מה ההבדל ביניהם ובאיזה סדר ללחוץ. היומן הוא מה
 /// שמחליף את הידיעה הזו: הוא אומר מה נעשה ומה יצא.
@@ -15,7 +15,7 @@ namespace FilterPlus.Core.Models;
 public static class CheckLog
 {
     public const string ContactingService = "פונה לשירות FilterPlus במחשב…";
-    public const string ServiceSilent = "שירות FilterPlus במחשב לא מגיב. הבדיקה לא בוצעה.";
+    public const string ServiceSilent = "שירות FilterPlus במחשב לא מגיב. הסנכרון לא בוצע.";
     public const string AskingServer = "מבקש מהשרת הגדרות עדכניות…";
     public const string Auditing = "בודק דרך איזה סינון המחשב מחובר…";
     public const string AuditFailed = "בדיקת החיבור לא הושלמה: השירות לא החזיר תשובה.";
