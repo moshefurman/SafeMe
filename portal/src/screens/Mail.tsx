@@ -71,9 +71,6 @@ export function Mail(): JSX.Element {
     <>
       <h1>דואר יוצא</h1>
 
-      {error !== null && <p className="error">{error}</p>}
-      {note !== null && <p className="ok">{note}</p>}
-
       <section className="panel">
         <div className="panel-head">
           <h2>מצב</h2>
@@ -192,7 +189,13 @@ export function Mail(): JSX.Element {
             שלא יעבור דרך הדפדפן, יומני השרת והגיבויים.
           </p>
 
+          {/* ספק שנבחר ועוד לא נשמר: בלי השורה הזו הבדיקה נכשלת בלי שברור למה */}
+          {provider !== state.provider && (
+            <p className="warn-text">הבחירה בספק עוד לא נשמרה. יש ללחוץ "שמור".</p>
+          )}
+
           <button
+            className="primary"
             disabled={busy}
             onClick={() => {
               void (async () => {
@@ -233,6 +236,13 @@ export function Mail(): JSX.Element {
             הדרך היחידה לדעת שההגדרה נכונה בלי לחכות שהתראה אמיתית לא תגיע.
           </p>
 
+          {state.provider !== "resend" && (
+            <p className="warn-text">
+              אי אפשר לשלוח בדיקה: הספק השמור הוא "{PROVIDERS.find((x) => x.value === state.provider)?.label}".
+              יש לבחור Resend למעלה ולשמור.
+            </p>
+          )}
+
           <div style={{ display: "flex", gap: 8 }}>
             <input
               type="email"
@@ -242,7 +252,7 @@ export function Mail(): JSX.Element {
               onChange={(e) => setTestTo(e.target.value)}
             />
             <button
-              disabled={busy || testTo.trim() === ""}
+              disabled={busy || testTo.trim() === "" || state.provider !== "resend"}
               onClick={() => {
                 void (async () => {
                   setBusy(true);
@@ -270,6 +280,11 @@ export function Mail(): JSX.Element {
           </div>
         </div>
       </section>
+
+      <div aria-live="polite" style={{ marginTop: 12 }}>
+        {error !== null && <p className="error">{error}</p>}
+        {note !== null && <p className="ok">{note}</p>}
+      </div>
     </>
   );
 }
