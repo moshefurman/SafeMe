@@ -452,6 +452,10 @@ function Portal({
 
           {view === "computers" && deviceId === null && groupId === null && (
             <Dashboard
+              trial={me.trial}
+              showBilling={me.tenantId !== null}
+              onAlerts={() => go("history")}
+              onBilling={() => go("billing")}
               setupId={setupId}
               onSetup={(id) => { setSetupId(id); window.scrollTo({ top: 0 }); }}
               onOpenDevice={(id) => { setDeviceId(id); window.scrollTo({ top: 0 }); }}

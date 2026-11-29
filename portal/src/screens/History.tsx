@@ -7,7 +7,9 @@ import { STATUS_COLOR } from "../components/Shield";
 import { ScopePicker, deviceLabel, type Fleet } from "../fleet";
 import { toPlain, type PlainEntry } from "../timeline-plain";
 import {
+  ALERT_LABEL,
   STATUS_LABEL,
+  type AlertRow,
   type SecurityStatus,
   type Timeline,
   type TimelineEntry,
@@ -20,23 +22,6 @@ import {
  * ומתחתן ההיסטוריה של מחשב אחד שבוחרים. המסך הזה הוא קריאה בלבד,
  * ואין בו הגדרה שאפשר לשנות.
  */
-
-interface AlertRow {
-  id: string;
-  kind: string;
-  state: string;
-  first_seen_at: string;
-  device_id?: string;
-  display_name: string | null;
-  machine_name?: string | null;
-}
-
-const ALERT: Record<string, { label: string; bad: boolean }> = {
-  "device.silent": { label: "הפסיק לדווח", bad: true },
-  "device.unfiltered": { label: "מחובר בלי סינון", bad: true },
-  "device.tamper": { label: "חשד לחבלה", bad: true },
-  "device.lockout": { label: "הגלישה חסומה", bad: false },
-};
 
 const COMMAND_LABEL: Record<string, string> = {
   lockout: "חסימת גלישה נדרשה",
@@ -135,7 +120,7 @@ export function History({
             </thead>
             <tbody>
               {alerts.map((a) => {
-                const info = ALERT[a.kind] ?? { label: a.kind, bad: true };
+                const info = ALERT_LABEL[a.kind] ?? { label: a.kind, bad: true };
 
                 return (
                   <tr

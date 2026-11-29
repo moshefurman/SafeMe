@@ -109,6 +109,24 @@ export interface Summary {
   offline: number;
 }
 
+/** התראה פתוחה, כפי שהשרת מחזיר ב-/alerts. */
+export interface AlertRow {
+  id: string;
+  kind: string;
+  state: string;
+  first_seen_at: string;
+  device_id?: string;
+  display_name: string | null;
+  machine_name?: string | null;
+}
+
+export const ALERT_LABEL: Record<string, { label: string; bad: boolean }> = {
+  "device.silent": { label: "הפסיק לדווח", bad: true },
+  "device.unfiltered": { label: "מחובר בלי סינון", bad: true },
+  "device.tamper": { label: "חשד לחבלה", bad: true },
+  "device.lockout": { label: "הגלישה חסומה", bad: false },
+};
+
 export interface TimelineEntry {
   kind: "event" | "heartbeat" | "command";
   id: string;

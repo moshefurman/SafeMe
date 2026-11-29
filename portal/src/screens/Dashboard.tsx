@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
 import { AddDevice } from "../components/AddDevice";
 import { DeviceSetup } from "../components/DeviceSetup";
+import { Overview } from "../components/Overview";
 import { StatusChip } from "../components/StatusChip";
 import { deviceLabel } from "../fleet";
 import { Groups } from "./Groups";
@@ -10,14 +11,15 @@ import {
   relativeTime,
   type DeviceRow,
   type Summary,
+  type TrialInfo,
 } from "../types";
 
 /**
- * המחשבים שלי.
+ * המסך הראשי.
  *
- * רשימת המחשבים היא הדבר הראשון במסך, לפני כל דבר אחר. מי שנכנס
- * בבוקר רוצה לראות את המחשבים שלו, ולא לגלול מעבר לטופס הוספה
- * ולשורת מספרים כדי להגיע אליהם.
+ * בראשו לוח בקרה: כמה מחשבים ומה מצבם, ההתראות הפתוחות, ומצב
+ * המנוי. מתחתיו הפירוט, לפי אותו סדר — רשימת המחשבים, מחשבים
+ * ששתקו, והקבוצות — וכל כרטיס בלוח מוביל לפירוט שלו.
  *
  * המיון בשרת מביא קודם את מה שדורש טיפול: לא מסונן, אחר כך חסום,
  * ורק אחר כך תקין.
@@ -27,9 +29,17 @@ export function Dashboard({
   onOpenGroup,
   setupId,
   onSetup,
+  trial,
+  showBilling,
+  onAlerts,
+  onBilling,
 }: {
   onOpenDevice: (id: string) => void;
   onOpenGroup: (id: string) => void;
+  trial: TrialInfo | null;
+  showBilling: boolean;
+  onAlerts: () => void;
+  onBilling: () => void;
   /** המחשב שאשף ההגדרה שלו פתוח, אם יש. */
   setupId: string | null;
   onSetup: (id: string | null) => void;
@@ -98,7 +108,7 @@ export function Dashboard({
   return (
     <>
       <div className="page-head">
-        <h1>ראשי</h1>
+        <h1>לוח בקרה</h1>
 
         <div className="spacer" />
 
@@ -114,6 +124,21 @@ export function Dashboard({
       </div>
 
       {error && <div className="error">{error}</div>}
+
+      <Overview
+        summary={summary}
+        trial={trial}
+        showBilling={showBilling}
+        onOpenDevice={onOpenDevice}
+        onAlerts={onAlerts}
+        onBilling={onBilling}
+        onComputers={() => {
+          // בחשבון בלי מחשבים אין רשימה; הטופס להוספה הוא מה שיש שם
+          document.getElementById("computers")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }}
+      />
+
+      <div id="computers" className="scroll-anchor" />
 
       {(adding || empty) && <AddDevice />}
 
@@ -231,37 +256,6 @@ export function Dashboard({
               </li>
             ))}
           </ul>
-        </div>
-      )}
-
-      {summary && !empty && (
-        <div className="tiles compact">
-          <div className="tile safe">
-            <div className="n">{summary.safe}</div>
-            <div className="l">מוגנים</div>
-          </div>
-          <div className="tile low">
-            <div className="n">{summary.lowFilter}</div>
-            <div className="l">סינון חלקי</div>
-          </div>
-          <div className="tile bad">
-            <div className="n">{summary.unfiltered}</div>
-            <div className="l">אינם מסוננים</div>
-          </div>
-          <div className="tile blocked">
-            <div className="n">{summary.blocked}</div>
-            <div className="l">חסומים</div>
-          </div>
-          {(summary.whitelist ?? 0) > 0 && (
-            <div className="tile whitelist">
-              <div className="n">{summary.whitelist}</div>
-              <div className="l">רשימה לבנה</div>
-            </div>
-          )}
-          <div className="tile offline">
-            <div className="n">{summary.offline}</div>
-            <div className="l">מנותקים</div>
-          </div>
         </div>
       )}
 
