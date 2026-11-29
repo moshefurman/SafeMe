@@ -286,7 +286,7 @@ function Portal({
   const [groupId, setGroupId] = useState<string | null>(null);
   const [setupId, setSetupId] = useState<string | null>(null);
   const [scope, setScope] = useState<Scope>({ kind: "account" });
-  const [browsing, setBrowsing] = useState<BrowsingTopic>("whitelist");
+  const [browsing, setBrowsing] = useState<BrowsingTopic>("networks");
   const [settings, setSettings] = useState<SettingsTopic>("notifications");
 
   const fleet = useFleet();

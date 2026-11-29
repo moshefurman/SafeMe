@@ -24,9 +24,9 @@ export type BrowsingTopic =
   | "whitelist" | "schedules" | "networks" | "content" | "bypass" | "floor";
 
 const TOPICS: ReadonlyArray<{ key: BrowsingTopic; label: string }> = [
+  { key: "networks", label: "רשתות" },
   { key: "whitelist", label: "רשימה לבנה" },
   { key: "schedules", label: "זמני גלישה" },
-  { key: "networks", label: "רשתות" },
   { key: "content", label: "יוטיוב ומנועי AI" },
   { key: "bypass", label: "חסימת עקיפות" },
   { key: "floor", label: "הגנת מינימום" },
