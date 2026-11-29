@@ -1,3 +1,4 @@
+import { DeviceTimeline } from "../components/DeviceTimeline";
 import { useCallback, useEffect, useState } from "react";
 
 import { ApiError, api } from "../api";
@@ -158,6 +159,9 @@ export function CustomerCard({
     }
   }, [id]);
 
+  /** המחשב שציר הדיווחים שלו פתוח, אם יש. */
+  const [tracedId, setTracedId] = useState<string | null>(null);
+
   useEffect(() => { void load(); }, [load]);
 
   /**
@@ -205,6 +209,7 @@ export function CustomerCard({
 
   const t = card.tenant;
   const active = card.devices.filter((d) => d.status !== "uninstalled");
+  const traced = active.find((d) => d.id === tracedId) ?? null;
   const removed = card.devices.length - active.length;
   const openRequests = card.trustees.requests.filter((r) => r.status === "pending");
 
@@ -302,6 +307,7 @@ export function CustomerCard({
                       <th>ספק סינון</th>
                       <th>גרסה</th>
                       <th>דיווח אחרון</th>
+                      <th><span className="sr-only">ציר דיווחים</span></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -327,6 +333,16 @@ export function CustomerCard({
                         <td>{d.detected_provider ?? <span className="muted">לא זוהה</span>}</td>
                         <td className="num">{d.agent_version ?? "—"}</td>
                         <td style={{ color: "var(--muted)", fontSize: 13 }}>{relativeTime(d.last_seen_at)}</td>
+                        <td style={{ textAlign: "left" }}>
+                          <button
+                            className="ghost"
+                            style={{ whiteSpace: "nowrap" }}
+                            aria-expanded={tracedId === d.id}
+                            onClick={() => setTracedId(tracedId === d.id ? null : d.id)}
+                          >
+                            {tracedId === d.id ? "סגור" : "מה קרה במחשב"}
+                          </button>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -334,6 +350,20 @@ export function CustomerCard({
               </div>
             )}
           </div>
+
+          {/*
+            ציר הדיווחים של מחשב אחד: דיווחים, ציונים, אירועים ופקודות.
+            כלי אבחון, ולכן כאן ולא במסך ההיסטוריה של הלקוח.
+          */}
+          {traced !== null && (
+            <>
+              <p className="muted small" style={{ margin: "0 0 8px" }}>
+                {traced.display_name?.trim() || traced.machine_name || "מחשב ללא כינוי"}
+              </p>
+
+              <DeviceTimeline key={traced.id} deviceId={traced.id} />
+            </>
+          )}
 
           {/* ─────────────────────────────── נאמנים */}
 
