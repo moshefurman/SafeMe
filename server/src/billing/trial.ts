@@ -8,7 +8,7 @@
 
 export const TRIAL_DAYS = 30;
 
-/** ימי חסד אחרי סוף הניסיון. ההגנה ממשיכה לפעול לאורכם. */
+/** ימי חסד אחרי סוף הניסיון או המנוי. לאורכם שום דבר אינו משתנה במחשבים. */
 export const GRACE_DAYS = 7;
 
 /** מתי מתחילים להזכיר ללקוח שהניסיון נגמר. */
@@ -107,13 +107,49 @@ export function evaluateTrial(tenant: TenantBilling, now: Date): TrialState {
     // ההבחנה חשובה: הנוסח ללקוח שונה לגמרי.
     const expired = tenant.paidUntil !== null && tenant.paidUntil <= now;
 
+    if (expired) {
+      /*
+       * גם למנוי בתשלום יש חסד.
+       *
+       * עד שסוף המנוי התחיל לחסום מחשבים, לא היה בו צורך: שום דבר
+       * לא קרה ביום שהתשלום נכשל. מעכשיו יום כזה מסתיים בחסימה,
+       * וכרטיס שפג תוקפו לא אמור להשבית משרד בבוקר שלמחרת.
+       */
+      const graceDays = tenant.graceDays ?? GRACE_DAYS;
+      const graceEnds = new Date(tenant.paidUntil!.getTime() + graceDays * 86_400_000);
+      const graceLeft = daysBetween(now, graceEnds, graceDays);
+
+      if (graceLeft > 0) {
+        return {
+          phase: "grace",
+          daysLeft: graceLeft,
+          endsAt: graceEnds,
+          showBanner: true,
+          headline:
+            graceLeft === 1
+              ? "התשלום לא עבר. יום אחרון לחידוש"
+              : `התשלום לא עבר. נותרו ${graceLeft} ימים לחידוש`,
+          needsAttention: true,
+        };
+      }
+
+      return {
+        phase: "trial_expired",
+        daysLeft: 0,
+        endsAt: graceEnds,
+        showBanner: true,
+        headline: "התשלום לא עבר, והמנוי הסתיים",
+        needsAttention: true,
+      };
+    }
+
     return {
-      phase: expired ? "trial_expired" : "paid",
+      phase: "paid",
       daysLeft: tenant.paidUntil ? Math.max(0, daysBetween(now, tenant.paidUntil)) : 0,
       endsAt: tenant.paidUntil,
-      showBanner: expired,
-      headline: expired ? "התשלום לא עבר" : "מנוי פעיל",
-      needsAttention: expired,
+      showBanner: false,
+      headline: "מנוי פעיל",
+      needsAttention: false,
     };
   }
 
@@ -147,7 +183,7 @@ export function evaluateTrial(tenant: TenantBilling, now: Date): TrialState {
         showBanner: true,
         headline:
           graceLeft === 1
-            ? "יום אחרון לחידוש. ההגנה ממשיכה לפעול"
+            ? "תקופת הניסיון הסתיימה. יום אחרון לחידוש"
             : `תקופת הניסיון הסתיימה. נותרו ${graceLeft} ימים לחידוש`,
         needsAttention: true,
       };
@@ -186,11 +222,13 @@ export function canEnrollDevice(state: TrialState): boolean {
 /**
  * האם ההגנה על המחשבים ממשיכה לפעול.
  *
- * התשובה היא כן בכל מצב, וזו החלטת מוצר מכוונת: הגנה שנעלמת בשקט
- * כשתשלום נכשל היא גרועה משתי סיבות. הורה ששכח לשלם מאבד הגנה בלי
- * לדעת, וילד שמבין את המנגנון פשוט ממתין שהניסיון ייגמר.
+ * התשובה היא כן בכל מצב: השרת אינו מפרק הגנה בגלל חיוב. הגנה
+ * שנעלמת בשקט כשתשלום נכשל משאירה מחשב פתוח בלי שאיש יודע, ומי
+ * שמבין את המנגנון פשוט ממתין שהמנוי ייגמר.
  *
- * מה שכן משתנה אחרי החסד: הפורטל נעול לפעולות, ונתיב ההסרה נפתח.
+ * מה שמשתנה אחרי החסד (מאז 30.11.2026, ראו lock.ts): הפורטל עובר
+ * לקריאה בלבד, קוד הסרה נשאר זמין, והמחשבים נחסמים לגלישה. כלומר
+ * ההגנה אינה מתפרקת אלא מחמירה.
  */
 export function enforcementContinues(_state: TrialState): boolean {
   return true;

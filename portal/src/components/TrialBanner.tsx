@@ -1,23 +1,51 @@
-import type { TrialInfo } from "../types";
+import type { BillingInfo, TrialInfo } from "../types";
 
 /**
- * באנר מצב הניסיון.
+ * רצועת מצב המנוי.
  *
- * מוצג רק כשיש מה לומר. הצבע מתחזק ככל שמתקרב הסוף, כדי שהתזכורת
+ * מוצגת רק כשיש מה לומר. הצבע מתחזק ככל שמתקרב הסוף, כדי שהתזכורת
  * לא תיראה זהה ביום הראשון וביום האחרון.
+ *
+ * מהרגע שהמנוי נגמר הרצועה אומרת שלושה דברים, כי כל אחד מהם משנה
+ * מה הלקוח יכול לעשות: החשבון בקריאה בלבד, המחשבים נחסמים או
+ * עומדים להיחסם, וקוד הסרה נשאר זמין. עד כאן נכתב כאן "ההגנה על
+ * המחשבים ממשיכה לפעול", וזה כבר אינו מה שקורה.
  */
-export function TrialBanner({ trial }: { trial: TrialInfo }) {
+export function TrialBanner({
+  trial,
+  billing,
+}: {
+  trial: TrialInfo;
+  billing: BillingInfo | null;
+}) {
   if (trial.phase === "paid") return null;
 
-  const tone =
-    trial.phase === "trial_expired" || trial.phase === "canceled"
-      ? { border: "var(--bad)", text: "#f0a49e", bg: "rgba(206,56,46,0.12)" }
-      : trial.phase === "trial_ending" || trial.phase === "grace"
-        ? { border: "var(--low)", text: "#e8bd6b", bg: "rgba(214,142,12,0.12)" }
-        : { border: "var(--accent)", text: "#a9d0ee", bg: "var(--accent-soft)" };
+  const over = trial.phase === "trial_expired" || trial.phase === "canceled";
+
+  const tone = over
+    ? { border: "var(--bad)", text: "#f0a49e", bg: "rgba(206,56,46,0.12)" }
+    : trial.phase === "trial_ending" || trial.phase === "grace"
+      ? { border: "var(--low)", text: "#e8bd6b", bg: "rgba(214,142,12,0.12)" }
+      : { border: "var(--accent)", text: "#a9d0ee", bg: "var(--accent-soft)" };
+
+  const blockDate = billing?.blockAt
+    ? new Date(billing.blockAt).toLocaleDateString("he-IL")
+    : null;
+
+  // מה שיקרה, או קרה, למחשבים. ריק כשאין מה להוסיף על הכותרת.
+  let consequence: string | null = null;
+
+  if (over) {
+    consequence = billing?.blocked
+      ? "החשבון בקריאה בלבד, והגלישה במחשבים חסומה. קוד הסרה אפשר להנפיק בהגדרות."
+      : "החשבון בקריאה בלבד. קוד הסרה אפשר להנפיק בהגדרות.";
+  } else if (billing?.blocksComputers && trial.needsAttention && blockDate !== null) {
+    consequence = `בלי חידוש, ב-${blockDate} הגלישה במחשבים תיחסם לגמרי והחשבון יעבור לקריאה בלבד.`;
+  }
 
   return (
     <div
+      role="status"
       style={{
         display: "flex",
         alignItems: "center",
@@ -34,18 +62,14 @@ export function TrialBanner({ trial }: { trial: TrialInfo }) {
     >
       <span style={{ fontWeight: 500 }}>{trial.headline}</span>
 
-      {trial.phase !== "trial_expired" && trial.endsAt && (
+      {!over && trial.endsAt && (
         <span style={{ color: "var(--muted)" }}>
           עד {new Date(trial.endsAt).toLocaleDateString("he-IL")}
         </span>
       )}
 
-      <span style={{ flex: 1 }} />
-
-      {trial.needsAttention && (
-        <span style={{ color: "var(--muted)", fontSize: 12.5 }}>
-          ההגנה על המחשבים ממשיכה לפעול
-        </span>
+      {consequence !== null && (
+        <span style={{ color: "var(--ink-2)", flexBasis: "100%" }}>{consequence}</span>
       )}
     </div>
   );

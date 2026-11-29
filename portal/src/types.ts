@@ -41,6 +41,20 @@ export interface Me {
   mfaEnrolled: boolean;
   mfaVerifiedAt: string | null;
   trial: TrialInfo | null;
+
+  /** מה קורה כשהמנוי נגמר. null למשתמש פלטפורמה, ובשרת שעוד לא שולח זאת. */
+  billing?: BillingInfo | null;
+}
+
+export interface BillingInfo {
+  /** החשבון בקריאה בלבד: המנוי והחסד נגמרו. */
+  readOnly: boolean;
+  /** המחשבים חסומים לגלישה. */
+  blocked: boolean;
+  /** האם סוף המנוי חוסם מחשבים בכלל. כבוי עד שהמתג בשרת מודלק. */
+  blocksComputers: boolean;
+  blockAt: string | null;
+  daysToBlock: number | null;
 }
 
 export interface GroupRow {

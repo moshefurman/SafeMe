@@ -59,6 +59,7 @@ public partial class App : Application
         // ב-Windows 11 הוא מוסתר כברירת מחדל מאחורי חץ.
         _badge = new StatusBadge(_poller);
         BadgeActions.ShowStatusWindow = () => _tray?.ShowStatusWindow();
+        BadgeActions.RunCheck = () => _tray?.RunCheck();
         _badge.Show();
 
         /*

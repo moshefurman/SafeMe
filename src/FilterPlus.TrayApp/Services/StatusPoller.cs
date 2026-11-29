@@ -64,6 +64,101 @@ public sealed class StatusPoller : IDisposable
         }
     }
 
+    /// <summary>כמה זמן מחכים לתשובת השרת לפני שממשיכים בלעדיה.</summary>
+    private static readonly TimeSpan ServerWait = TimeSpan.FromSeconds(12);
+
+    private int _checking;
+
+    /// <summary>
+    /// הבדיקה המלאה שמאחורי הכפתור היחיד: הגדרות מהשרת, ואז בדיקת
+    /// החיבור. כל שלב מדווח ליומן מה נעשה ומה יצא.
+    ///
+    /// הסדר אינו שרירותי. כללי זיהוי הספק מגיעים עם ההגדרות, ולכן
+    /// בדיקה שרצה לפני הרענון הייתה בודקת לפי הכללים הישנים.
+    ///
+    /// כשהשרת אינו עונה הבדיקה ממשיכה: בדיקת החיבור אינה תלויה בו,
+    /// והיא מה שהמשתמש רואה.
+    ///
+    /// מחזיר false כשבדיקה אחרת כבר רצה, ואז היומן אינו נכתב.
+    /// </summary>
+    public async Task<bool> RunFullCheckAsync(Action<string> log)
+    {
+        if (Interlocked.Exchange(ref _checking, 1) == 1) return false;
+
+        try
+        {
+            log(CheckLog.ContactingService);
+
+            await PollOnceAsync(_cts.Token);
+
+            var before = Current;
+
+            if (!ServiceReachable || !await RequestRefreshAsync())
+            {
+                log(CheckLog.ServiceSilent);
+                return true;
+            }
+
+            log(CheckLog.AskingServer);
+
+            var after = await WaitForHeartbeatAsync(before);
+
+            foreach (var line in CheckLog.ServerStep(before, after)) log(line);
+
+            log(CheckLog.Auditing);
+
+            var report = await RequestAuditAsync();
+
+            await PollOnceAsync(_cts.Token);
+
+            if (report is null)
+            {
+                log(CheckLog.AuditFailed);
+                return true;
+            }
+
+            foreach (var line in CheckLog.AuditStep(report)) log(line);
+
+            log(CheckLog.Summary(Current));
+
+            return true;
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _checking, 0);
+        }
+    }
+
+    /// <summary>
+    /// מחכה שהפעימה שביקשנו תחזור מהשרת.
+    ///
+    /// קודם הייתה כאן המתנה קבועה של שנייה וחצי ואחריה "עודכן
+    /// מהשרת" — בלי לבדוק אם השרת ענה. על קו איטי ההודעה הופיעה
+    /// לפני שהפעימה חזרה, וכשהשרת לא היה זמין היא הופיעה בכל זאת.
+    /// </summary>
+    private async Task<StatusSnapshot> WaitForHeartbeatAsync(StatusSnapshot before)
+    {
+        var deadline = DateTime.UtcNow + ServerWait;
+
+        while (DateTime.UtcNow < deadline)
+        {
+            try
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(500), _cts.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+
+            await PollOnceAsync(_cts.Token);
+
+            if (CheckLog.HeartbeatLanded(before, Current)) break;
+        }
+
+        return Current;
+    }
+
     private async Task PollLoopAsync(CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)

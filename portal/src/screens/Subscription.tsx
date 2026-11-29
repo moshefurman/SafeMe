@@ -75,7 +75,7 @@ const STATUS: Record<string, { label: string; detail: string; bad: boolean }> = 
   },
   unpaid: {
     label: "המנוי אינו בתוקף",
-    detail: "המחשבים ממשיכים להיות מוגנים, אך אי אפשר לנהל אותם או להוסיף חדשים.",
+    detail: "החשבון בקריאה בלבד, ואי אפשר להוסיף מחשבים. קוד הסרה נשאר זמין בהגדרות.",
     bad: true,
   },
 };

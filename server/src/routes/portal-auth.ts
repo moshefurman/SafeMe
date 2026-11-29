@@ -22,6 +22,7 @@ import {
 import { authorize, isPlatformRole, type Permission } from "../auth/rbac.ts";
 import { createGuards } from "../auth/guards.ts";
 import { evaluateTrial, type BillingPlan } from "../billing/trial.ts";
+import { billingLock } from "../billing/lock.ts";
 import type { Config } from "../config.ts";
 
 /**
@@ -942,11 +943,12 @@ export async function registerPortalAuthRoutes(
               paid_until: Date | null;
               name: string;
               type: string;
+              grace_days: number;
               db_now: Date;
             }>(
               // now() נשלף יחד עם התאריכים, כדי שהחישוב יתבצע כולו
               // בשעון אחד ולא יושפע מסטייה בין השרת לבסיס הנתונים
-              "SELECT plan, trial_ends_at, paid_until, name, type::text AS type, now() AS db_now FROM tenants WHERE id = $1",
+              "SELECT plan, trial_ends_at, paid_until, name, type::text AS type, grace_days, now() AS db_now FROM tenants WHERE id = $1",
               [session.user.tenantId],
             );
 
@@ -960,10 +962,15 @@ export async function registerPortalAuthRoutes(
               plan: billing.plan,
               trialEndsAt: billing.trial_ends_at,
               paidUntil: billing.paid_until,
+              graceDays: billing.grace_days,
             },
             billing.db_now,
           )
         : null;
+
+      // מה קורה לחשבון כשהמנוי נגמר: קריאה בלבד, ומועד חסימת המחשבים
+      const blockEnabled = config.BILLING_BLOCK_EXPIRED === "true";
+      const lock = await billingLock(pool, session.user.tenantId, blockEnabled);
 
       /*
        * קריאה בלבד. אין כאן סיבוב אסימון CSRF, ובמכוון.
@@ -1006,6 +1013,16 @@ export async function registerPortalAuthRoutes(
               endsAt: trial.endsAt?.toISOString() ?? null,
               headline: trial.headline,
               needsAttention: trial.needsAttention,
+            }
+          : null,
+        billing: lock
+          ? {
+              readOnly: lock.readOnly,
+              blocked: lock.blocked,
+              // האם סוף המנוי חוסם מחשבים בכלל. כבוי עד שהמתג מודלק.
+              blocksComputers: blockEnabled,
+              blockAt: lock.blockAt?.toISOString() ?? null,
+              daysToBlock: lock.daysToBlock,
             }
           : null,
       });

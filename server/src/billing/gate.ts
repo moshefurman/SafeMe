@@ -14,14 +14,16 @@ import { evaluateTrial, type BillingPlan } from "./trial.ts";
  *
  * מה שנחסם ומה שלא, וזו ההחלטה המרכזית כאן.
  *
- * **ההגנה על מחשבים קיימים אינה נפסקת לעולם.** ילד שההגנה נעלמה
- * ממנו כי אבא שכח לשלם הוא בדיוק הכישלון שהמוצר קיים כדי למנוע,
- * והוא גם מה שיגרום לכך שאיש לא יסמוך עליו. השרת אינו מפרק הגנה
- * מרחוק בשום מצב.
+ * **ההגנה על מחשבים קיימים אינה מתפרקת לעולם.** מחשב שההגנה
+ * נעלמה ממנו כי מישהו שכח לשלם הוא בדיוק הכישלון שהמוצר קיים כדי
+ * למנוע. השרת אינו מפרק הגנה מרחוק בשום מצב.
  *
- * מה שכן נחסם הוא **הרחבה**: רישום מחשבים חדשים וקישורי התקנה
- * חדשים. זה מספיק כדי שהמנוי יהיה שווה משהו, ואינו פוגע באיש
- * שכבר מוגן.
+ * הקובץ הזה אחראי על **הרחבה**: רישום מחשבים חדשים נחסם כשהמנוי
+ * נגמר.
+ *
+ * מאז 30.11.2026 זה אינו הדבר היחיד שקורה. חשבון שהמנוי והחסד שלו
+ * נגמרו עובר לקריאה בלבד, והמחשבים שלו נחסמים לגלישה. שני אלה
+ * יושבים ב-lock.ts, ולא כאן.
  *
  * וקריאה נשארת פתוחה תמיד. חשבון שאינו יכול לראות את מצבו אינו
  * יכול גם להבין למה לשלם.
@@ -56,8 +58,9 @@ export async function billingVerdict(
         plan: BillingPlan;
         trial_ends_at: Date | null;
         paid_until: Date | null;
+        grace_days: number;
       }>(
-        "SELECT plan, trial_ends_at, paid_until FROM tenants WHERE id = $1",
+        "SELECT plan, trial_ends_at, paid_until, grace_days FROM tenants WHERE id = $1",
         [tenantId],
       );
 
@@ -75,7 +78,12 @@ export async function billingVerdict(
   if (row === null) return ALLOWED;
 
   const trial = evaluateTrial(
-    { plan: row.plan, trialEndsAt: row.trial_ends_at, paidUntil: row.paid_until },
+    {
+      plan: row.plan,
+      trialEndsAt: row.trial_ends_at,
+      paidUntil: row.paid_until,
+      graceDays: row.grace_days,
+    },
     now,
   );
 
@@ -88,16 +96,14 @@ export async function billingVerdict(
   if (trial.phase === "trial_expired") {
     return {
       mayExpand: false,
-      reason: "תקופת הניסיון הסתיימה. המחשבים ממשיכים להיות מוגנים, "
-        + "אך אי אפשר להוסיף מחשבים חדשים עד חידוש המנוי.",
+      reason: "המנוי של החשבון הסתיים. אי אפשר להוסיף מחשבים חדשים עד לחידושו.",
     };
   }
 
   if (trial.phase === "canceled") {
     return {
       mayExpand: false,
-      reason: "המנוי בוטל. המחשבים ממשיכים להיות מוגנים, "
-        + "אך אי אפשר להוסיף מחשבים חדשים.",
+      reason: "המנוי של החשבון בוטל. אי אפשר להוסיף מחשבים חדשים.",
     };
   }
 

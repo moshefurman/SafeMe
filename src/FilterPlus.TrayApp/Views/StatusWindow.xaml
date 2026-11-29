@@ -22,7 +22,7 @@
         רשימת כשלים ארוכה במיוחד לא יגלשו מחוץ למסך — ורק אז, כמוצא
         אחרון, הגלילה חוזרת.
 
-        הכפתורים מחוץ לאזור הגליל במכוון: "בדוק עכשיו" ו"סגור"
+        הכפתורים מחוץ לאזור הגליל במכוון: "בדוק ועדכן עכשיו" ו"סגור"
         צריכים להיות במקום קבוע.
     -->
     <Grid Margin="18">
@@ -130,13 +130,50 @@
             </DockPanel>
         </Border>
 
+        <!--
+            יומן הבדיקה האחרונה.
+
+            מוסתר עד הלחיצה הראשונה. הכפתור עושה שני דברים — מושך
+            הגדרות מהשרת ובודק את החיבור — והיומן הוא מה שאומר מה
+            מהם קרה ומה יצא, במקום שני כפתורים שצריך לדעת להבדיל
+            ביניהם.
+        -->
+        <Border x:Name="LogPanel" Margin="0,12,0,0" Visibility="Collapsed"
+                Background="{StaticResource BgPanel}" CornerRadius="10" Padding="16">
+            <StackPanel>
+                <TextBlock Style="{StaticResource H1}" FontSize="14"
+                           Text="מה נעשה בבדיקה" Margin="0,0,0,10" />
+
+                <ItemsControl x:Name="LogList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="62" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <TextBlock Grid.Column="0" Text="{Binding Time}"
+                                           Foreground="#FF95A1B2" FontSize="12"
+                                           FontFamily="Consolas" FlowDirection="LeftToRight"
+                                           HorizontalAlignment="Left" />
+                                <TextBlock Grid.Column="1" Text="{Binding Text}"
+                                           Foreground="#FFEDF1F7" FontSize="12"
+                                           TextWrapping="Wrap" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+
           </StackPanel>
         </ScrollViewer>
 
         <!-- פעולות. מחוץ לגלילה, כדי שלא ייעלמו למטה. -->
         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,14,0,0">
-            <Button x:Name="AuditButton" Content="בדוק עכשיו" Click="OnAuditClick" />
-            <Button x:Name="RefreshButton" Content="רענן מהשרת" Margin="8,0,0,0" Click="OnRefreshClick" />
+            <Button x:Name="CheckButton" Content="בדוק ועדכן עכשיו" Click="OnCheckClick"
+                    ToolTip="מושך הגדרות עדכניות מהשרת ובודק דרך איזה סינון המחשב מחובר" />
             <Button Content="סגור" Margin="8,0,0,0" Click="OnCloseClick" />
 
             <TextBlock x:Name="FooterText" Style="{StaticResource Muted}"

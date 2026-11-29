@@ -17,6 +17,15 @@ const schema = z.object({
   DEVICE_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(7),
 
   /**
+   * האם לחסום לגלישה את המחשבים של חשבון שהמנוי שלו נגמר.
+   *
+   * כבוי כברירת מחדל, ובכוונה: פריסה של הקוד אינה אמורה לחסום
+   * מחשב. מדליקים אחרי ש-0048 רצה ואחרי שבודקים אילו חשבונות
+   * ייחסמו. הקריאה בלבד בפורטל אינה תלויה במתג. ראו billing/lock.ts.
+   */
+  BILLING_BLOCK_EXPIRED: z.enum(["true", "false"]).default("false"),
+
+  /**
    * ספק החתימה.
    *   local — מפתח בקובץ. לפיתוח ולבדיקות בלבד.
    *   aws   — AWS KMS

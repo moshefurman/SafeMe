@@ -26,6 +26,9 @@ public sealed partial class TrayIconHost : IDisposable
     private StatusWindow? _window;
     private SecurityStatus _lastStatus = SecurityStatus.Unknown;
 
+    /// <summary>היום שבו הוצגה לאחרונה אזהרה על חסימה מתקרבת. פעם ביום לכל היותר.</summary>
+    private DateTime _lastLicenseWarning = DateTime.MinValue;
+
     public TrayIconHost(StatusPoller poller)
     {
         _poller = poller;
@@ -80,8 +83,7 @@ public sealed partial class TrayIconHost : IDisposable
         };
 
         menu.Items.Add("הצג מצב חיבור", null, (_, _) => ShowStatusWindow());
-        menu.Items.Add("בדוק עכשיו", null, async (_, _) => await RunAuditAsync());
-        menu.Items.Add("רענן מהשרת", null, async (_, _) => await RefreshFromServerAsync());
+        menu.Items.Add("בדוק ועדכן עכשיו", null, (_, _) => RunCheck());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("אודות FilterPlus", null, (_, _) => ShowAbout());
 
@@ -99,6 +101,22 @@ public sealed partial class TrayIconHost : IDisposable
             }
 
             BringToFront(_window);
+        });
+    }
+
+    /// <summary>
+    /// פותח את חלון המצב ומריץ בו את הבדיקה המלאה.
+    ///
+    /// הבדיקה רצה בחלון ולא בבלון: היא מדווחת כמה שורות על מה
+    /// שנעשה, ובלון מציג אחת ונעלם.
+    /// </summary>
+    public void RunCheck()
+    {
+        ShowStatusWindow();
+
+        Application.Current.Dispatcher.BeginInvoke(async () =>
+        {
+            if (_window is { IsLoaded: true } window) await window.RunCheckAsync();
         });
     }
 
@@ -131,42 +149,6 @@ public sealed partial class TrayIconHost : IDisposable
 
         window.Activate();
         window.Focus();
-    }
-
-    private async Task RunAuditAsync()
-    {
-        _icon.ShowBalloonTip(3000, "FilterPlus", "בודק את החיבור…", ToolTipIcon.Info);
-
-        var report = await _poller.RequestAuditAsync();
-
-        if (report is null)
-        {
-            _icon.ShowBalloonTip(4000, "FilterPlus", "אי אפשר לבדוק עכשיו — השירות לא מגיב.", ToolTipIcon.Warning);
-            return;
-        }
-
-        await _poller.PollOnceAsync(CancellationToken.None);
-
-        _icon.ShowBalloonTip(4000, "FilterPlus", report.Headline, ToolTipIcon.Info);
-    }
-
-    private async Task RefreshFromServerAsync()
-    {
-        _icon.ShowBalloonTip(3000, "FilterPlus", "מרענן מול השרת…", ToolTipIcon.Info);
-
-        var ok = await _poller.RequestRefreshAsync();
-
-        if (!ok)
-        {
-            _icon.ShowBalloonTip(4000, "FilterPlus", "אי אפשר לרענן עכשיו — השירות לא מגיב.", ToolTipIcon.Warning);
-            return;
-        }
-
-        // נותנים לפעימה לצאת ולחזור, ואז מרעננים את התצוגה.
-        await Task.Delay(TimeSpan.FromSeconds(1.5));
-        await _poller.PollOnceAsync(CancellationToken.None);
-
-        _icon.ShowBalloonTip(4000, "FilterPlus", "עודכן מהשרת.", ToolTipIcon.Info);
     }
 
     private void ShowAbout() =>
@@ -209,6 +191,8 @@ public sealed partial class TrayIconHost : IDisposable
                 NotifyStatusChange(snapshot);
                 _lastStatus = snapshot.Status;
             }
+
+            NotifyUpcomingBlock(snapshot);
         }
         catch (Exception)
         {
@@ -242,6 +226,40 @@ public sealed partial class TrayIconHost : IDisposable
         {
             TrayDiagnostics.Warn("icon-revive-failed", $"בניית אייקון המגש מחדש נכשלה: {ex.Message}");
         }
+    }
+
+    /// <summary>
+    /// מזהיר את מי שיושב מול המחשב שהגלישה עומדת להיחסם.
+    ///
+    /// כשהמנוי של החשבון נגמר, השרת חוסם את המחשב לגלישה בסוף תקופת
+    /// החסד, ושולח את המועד בכל פעימה. בעל החשבון מקבל על כך דוא"ל,
+    /// אבל מי שנפגע מהחסימה הוא מי שעובד על המחשב, ולרוב זה אדם אחר.
+    /// בלי האזהרה הזו הוא היה מגלה אותה כשהדפדפן מפסיק לעבוד.
+    ///
+    /// שבוע לפני, ופעם ביום: הודעה שקופצת בכל פעימה מלמדת להתעלם.
+    /// אחרי שהחסימה חלה אין מה להזהיר; הודעת הנעילה הרגילה מציגה
+    /// את הסיבה.
+    /// </summary>
+    private void NotifyUpcomingBlock(StatusSnapshot snapshot)
+    {
+        if (!snapshot.LicenseValid || snapshot.LicenseExpiresUtc is not { } blockAt) return;
+
+        var left = blockAt - DateTimeOffset.UtcNow;
+
+        if (left <= TimeSpan.Zero || left > TimeSpan.FromDays(7)) return;
+        if (_lastLicenseWarning.Date == DateTime.Today) return;
+
+        _lastLicenseWarning = DateTime.Today;
+
+        var days = (int)Math.Ceiling(left.TotalDays);
+
+        var when = days <= 1 ? "מחר" : $"בעוד {days} ימים";
+
+        _icon.ShowBalloonTip(
+            10000,
+            "FilterPlus — המנוי הסתיים",
+            $"{when} הגלישה במחשב הזה תיחסם לגמרי, עד לחידוש המנוי. יש לפנות למנהל החשבון.",
+            ToolTipIcon.Warning);
     }
 
     /// <summary>

@@ -28,6 +28,7 @@ import { registerPlatformSupportRoutes } from "./routes/platform-support.ts";
 import { registerPlatformStaffRoutes } from "./routes/platform-staff.ts";
 import { initTrusteeGate } from "./auth/trustee.ts";
 import { initEaseGate } from "./auth/ease.ts";
+import { startBillingNoticeWorker } from "./workers/billing-notice-worker.ts";
 import { registerSetupRoutes } from "./routes/portal-setup.ts";
 import { setWhitelistServiceUrls } from "./policy/whitelist.ts";
 import { registerPlatformTenantRoutes } from "./routes/platform-tenants.ts";
@@ -361,6 +362,16 @@ export async function buildApp(options: BuildOptions = {}): Promise<App> {
     ? () => {}
     : startEmailChangeWorker(pool, fastify.log);
 
+  /*
+   * התראות לפני חסימת מחשבים, לחשבונות שהמנוי שלהם נגמר.
+   *
+   * רק כשהמתג דולק: בלעדיו המחשבים אינם נחסמים, ודוא"ל שמבטיח
+   * חסימה היה שקר.
+   */
+  const stopBillingNotices = options.skipKeyRegistration || config.BILLING_BLOCK_EXPIRED !== "true"
+    ? () => {}
+    : startBillingNoticeWorker(pool, mailer, config.PORTAL_URL, fastify.log);
+
   return {
     fastify,
     pool,
@@ -373,6 +384,7 @@ export async function buildApp(options: BuildOptions = {}): Promise<App> {
       stopDeadMan();
       stopDigest();
       stopEmailChange();
+      stopBillingNotices();
       await fastify.close();
       if (!options.pool) await pool.end();
     },

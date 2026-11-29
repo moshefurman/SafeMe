@@ -1,4 +1,5 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { billingLock, openWhenReadOnly } from "../billing/lock.ts";
 import type pg from "pg";
 import { CSRF_HEADER, SESSION_COOKIE, csrfMatches, resolveSession } from "./session.ts";
 import {
@@ -92,6 +93,30 @@ export function createGuards(pool: pg.Pool, _config: Config): Guards {
     }
 
     request.portal = { session };
+
+    /*
+     * חשבון שהמנוי שלו נגמר נמצא בקריאה בלבד.
+     *
+     * כאן, ולא בכל מסלול בנפרד: מסלול כתיבה חדש שיישכח להוסיף לו
+     * את הבדיקה היה פתוח בשקט. כל מסלולי הפורטל עוברים בשער הזה,
+     * ורשימת החריגים קצרה ומפורשת: התחברות, חידוש, והסרה.
+     *
+     * רק בקשות כתיבה, ורק משתמשי דייר. קריאה נשארת פתוחה תמיד,
+     * כי חשבון שאינו רואה את מצבו אינו יכול להבין למה לחדש.
+     */
+    if (mutating && session.user.tenantId !== null && !isPlatformRole(session.user.role)
+      && !openWhenReadOnly(request.url.split("?")[0]!)) {
+      const lock = await billingLock(pool, session.user.tenantId, false);
+
+      if (lock?.readOnly) {
+        await reply.code(402).send({
+          error: lock.phase === "canceled"
+            ? "המנוי בוטל, והחשבון בקריאה בלבד. אפשר להנפיק קוד הסרה, או לחדש את המנוי."
+            : "המנוי הסתיים, והחשבון בקריאה בלבד. אפשר לחדש את המנוי, או להנפיק קוד הסרה.",
+          readOnly: true,
+        });
+      }
+    }
   }
 
   async function requirePlatformMfa(request: FastifyRequest, reply: FastifyReply): Promise<void> {

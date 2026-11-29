@@ -350,30 +350,8 @@ public partial class StatusBadge : Window
 
     private void ShowDetails() => BadgeActions.ShowStatusWindow?.Invoke();
 
-    private async void OnRunAudit(object sender, RoutedEventArgs e)
-    {
-        DetailText.Text = "מבצע בדיקה...";
-
-        await _poller.RequestAuditAsync();
-        await _poller.PollOnceAsync(CancellationToken.None);
-    }
-
-    private async void OnRefreshFromServer(object sender, RoutedEventArgs e)
-    {
-        DetailText.Text = "מרענן מול השרת...";
-
-        var ok = await _poller.RequestRefreshAsync();
-
-        if (!ok)
-        {
-            DetailText.Text = "השירות לא מגיב.";
-            return;
-        }
-
-        // נותנים לפעימה לצאת ולחזור, ואז מרעננים את התצוגה.
-        await Task.Delay(TimeSpan.FromSeconds(1.5));
-        await _poller.PollOnceAsync(CancellationToken.None);
-    }
+    // הבדיקה רצה בחלון המצב, כי שם יש מקום ליומן שלה
+    private void OnRunCheck(object sender, RoutedEventArgs e) => BadgeActions.RunCheck?.Invoke();
 
     private void OnToggleCollapse(object sender, RoutedEventArgs e)
     {
@@ -470,6 +448,9 @@ public partial class StatusBadge : Window
 public static class BadgeActions
 {
     public static Action? ShowStatusWindow { get; set; }
+
+    /// <summary>פותח את חלון המצב ומריץ בו את הבדיקה המלאה.</summary>
+    public static Action? RunCheck { get; set; }
 }
 
 internal static partial class NativeMethods

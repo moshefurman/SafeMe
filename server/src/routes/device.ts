@@ -14,6 +14,7 @@ import { buildUpdateOffer } from "../updates/offer.ts";
 import { isAtLeastAsStrict, type PolicyFloor } from "../policy/floor.ts";
 import { hwidHashHex } from "../crypto/challenge.ts";
 import { billingVerdict } from "../billing/gate.ts";
+import { billingLock } from "../billing/lock.ts";
 import { markGrantsApplied, pendingLooseningGrant } from "../policy/loosening.ts";
 import { compareVersions, parseVersion } from "../updates/decide.ts";
 import type { DeviceSecretDeriver } from "../crypto/device-secret.ts";
@@ -1498,11 +1499,71 @@ export async function registerDeviceRoutes(
       );
     }
 
+    /*
+     * מנוי שנגמר חוסם את המחשב לגלישה.
+     *
+     * החסימה נשלחת כהכרעה על הרשת, ולא כפקודה חדשה: זה ערוץ שכל
+     * גרסת סוכן כבר אוכפת, בכל מצב אכיפה, והוא משאיר את השרת ואת
+     * הפורטל פתוחים. משם מחדשים ומשם מנפיקים קוד הסרה. פקודת
+     * נעילה, לעומתו, מוגבלת בזמן ופגה מעצמה.
+     *
+     * ההכרעה האמיתית על הרשת נדרסת כל עוד החסימה בתוקף. אחרי
+     * חידוש היא חוזרת, ואם באותה פעימה אין הכרעה (אין מתאם מזוהה)
+     * נשלח שחרור מפורש, פעם אחת, רק למחשב שסומן כחסום.
+     *
+     * הכול מאחורי BILLING_BLOCK_EXPIRED. כשהוא כבוי המסלול אינו
+     * נוגע בעמודה מ-0048, ולכן אינו תלוי בכך שהמיגרציה רצה.
+     */
+    let network = outcome.network;
+    let licenseValid = true;
+    let licenseExpiresUtc: string | undefined;
+
+    if (config.BILLING_BLOCK_EXPIRED === "true") {
+      const lock = await billingLock(pool, device.tenantId, true);
+
+      if (lock !== null) {
+        licenseValid = !lock.blocked;
+        licenseExpiresUtc = lock.blockAt?.toISOString();
+
+        if (lock.blocked) {
+          network = {
+            action: "block",
+            reason: lock.reason,
+            ssid: outcome.network?.ssid ?? null,
+            isNew: false,
+          } as typeof outcome.network;
+
+          await withTenant(pool, device.tenantId, async (tx) => {
+            await tx.query(
+              "UPDATE devices SET billing_blocked_at = now() WHERE id = $1 AND billing_blocked_at IS NULL",
+              [device.deviceId],
+            );
+          });
+        } else {
+          const released = await withTenant(pool, device.tenantId, async (tx) => {
+            const r = await tx.query(
+              "UPDATE devices SET billing_blocked_at = NULL WHERE id = $1 AND billing_blocked_at IS NOT NULL",
+              [device.deviceId],
+            );
+
+            return (r.rowCount ?? 0) > 0;
+          });
+
+          if (released && network === null) {
+            network = { action: "allow", reason: "", ssid: null, isNew: false } as typeof outcome.network;
+          }
+        }
+      }
+    }
+
     return reply.send({
       ok: true,
       serverUtc: new Date().toISOString(),
       policyEtag: outcome.policyEtag,
-      licenseValid: true,
+      licenseValid,
+
+      // מועד החסימה הצפוי. הסוכן מזהיר לפיו את מי שיושב מול המחשב.
+      ...(licenseExpiresUtc ? { licenseExpiresUtc } : {}),
 
       /*
        * נשלח פעם אחת, ורק בשדרוג. פעימה רגילה אינה נושאת סוד —
@@ -1523,7 +1584,7 @@ export async function registerDeviceRoutes(
       looseningGrant: outcome.grant,
 
       // ההכרעה על הרשת הנוכחית. null כשאין מתאם מזוהה.
-      network: outcome.network,
+      network,
       commands: outcome.commands.map((c) => ({
         id: c.id,
         // הסוכן מצפה ל-PascalCase, בסיס הנתונים שומר snake_case

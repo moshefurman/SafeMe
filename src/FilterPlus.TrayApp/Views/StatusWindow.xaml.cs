@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -15,9 +16,17 @@ public partial class StatusWindow : Window
 {
     private readonly StatusPoller _poller;
 
+    /// <summary>שורות היומן של הבדיקה האחרונה. מתנקה בכל בדיקה חדשה.</summary>
+    private readonly ObservableCollection<LogLine> _log = new();
+
+    /// <summary>בזמן בדיקה שורת התחתית שייכת לה, ולא לדגימה השוטפת.</summary>
+    private bool _checking;
+
     public StatusWindow(StatusPoller poller)
     {
         InitializeComponent();
+
+        LogList.ItemsSource = _log;
 
         _poller = poller;
         _poller.StatusChanged += OnStatusChanged;
@@ -51,6 +60,9 @@ public partial class StatusWindow : Window
         RenderScore(snapshot, color);
         RenderDetails(snapshot);
         RenderFailures(snapshot);
+
+        // הדגימה השוטפת רצה כל חמש שניות, וגם באמצע בדיקה
+        if (_checking) return;
 
         FooterText.Text = snapshot.LastAuditUtc is { } audited
             ? $"נבדק לאחרונה: {audited.ToLocalTime():HH:mm}"
@@ -196,46 +208,53 @@ public partial class StatusWindow : Window
         _ => (Brush)FindResource("StatusGray")
     };
 
-    private async void OnAuditClick(object sender, RoutedEventArgs e)
+    private async void OnCheckClick(object sender, RoutedEventArgs e) => await RunCheckAsync();
+
+    /// <summary>
+    /// מריץ את הבדיקה המלאה ומציג את היומן שלה.
+    ///
+    /// נקרא גם מתפריט המגש ומתפריט התג: שם אין מקום ליומן, ולכן
+    /// הם פותחים את החלון הזה ומפעילים את הבדיקה בו.
+    /// </summary>
+    public async Task RunCheckAsync()
     {
-        AuditButton.IsEnabled = false;
+        if (_checking) return;
+
+        _checking = true;
+        CheckButton.IsEnabled = false;
         FooterText.Text = "בודק…";
+
+        _log.Clear();
+        LogPanel.Visibility = Visibility.Visible;
 
         try
         {
-            await _poller.RequestAuditAsync();
-            await _poller.PollOnceAsync(CancellationToken.None);
+            var ran = await _poller.RunFullCheckAsync(AddLogLine);
+
+            if (!ran) AddLogLine("בדיקה אחרת כבר רצה. יש לחכות שתסתיים.");
+        }
+        catch (Exception)
+        {
+            AddLogLine("הבדיקה נקטעה בגלל תקלה.");
         }
         finally
         {
-            AuditButton.IsEnabled = true;
+            _checking = false;
+            CheckButton.IsEnabled = true;
+
+            Render(_poller.Current);
         }
     }
 
-    private async void OnRefreshClick(object sender, RoutedEventArgs e)
+    private void AddLogLine(string text)
     {
-        RefreshButton.IsEnabled = false;
-        FooterText.Text = "מרענן מול השרת…";
-
-        try
+        if (!Dispatcher.CheckAccess())
         {
-            var ok = await _poller.RequestRefreshAsync();
-
-            if (!ok)
-            {
-                FooterText.Text = "אי אפשר לרענן עכשיו — השירות לא מגיב.";
-                return;
-            }
-
-            // נותנים לפעימה לצאת ולחזור, ואז מרעננים את התצוגה.
-            await Task.Delay(TimeSpan.FromSeconds(1.5));
-            await _poller.PollOnceAsync(CancellationToken.None);
-            FooterText.Text = "עודכן מהשרת.";
+            Dispatcher.Invoke(() => AddLogLine(text));
+            return;
         }
-        finally
-        {
-            RefreshButton.IsEnabled = true;
-        }
+
+        _log.Add(new LogLine(DateTime.Now.ToString("HH:mm:ss"), text));
     }
 
     private void OnCloseClick(object sender, RoutedEventArgs e) => Close();
@@ -246,3 +265,6 @@ public partial class StatusWindow : Window
         base.OnClosed(e);
     }
 }
+
+/// <summary>שורה ביומן הבדיקה: שעה, ומה נעשה או מה יצא.</summary>
+public sealed record LogLine(string Time, string Text);

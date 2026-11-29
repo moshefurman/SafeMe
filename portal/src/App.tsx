@@ -370,7 +370,7 @@ function Portal({
 
       {me.trial && (
         <div className="shell" style={{ paddingBottom: 0 }}>
-          <TrialBanner trial={me.trial} />
+          <TrialBanner trial={me.trial} billing={me.billing ?? null} />
         </div>
       )}
 
