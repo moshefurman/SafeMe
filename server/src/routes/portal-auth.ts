@@ -306,6 +306,32 @@ export async function registerPortalAuthRoutes(
       });
     }
 
+    /*
+     * כניסת צוות רק מכתובת הניהול, כשהיא מוגדרת.
+     *
+     * נבדק אחרי שהסיסמה אומתה, כדי שהתשובה לא תסגיר למי שמנחש
+     * אילו כתובות שייכות לצוות. הבדיקה נשענת על הכותרת Origin,
+     * שהדפדפן שולח בכל בקשת POST ושדף באתר אחר אינו יכול לזייף.
+     *
+     * בקשה בלי הכותרת עוברת. היא אינה מגיעה מדפדפן, ודחייה שלה
+     * הייתה נועלת את הצוות בחוץ ברגע שמתווך כלשהו בדרך יפסיק
+     * להעביר אותה. ההגנה כאן היא מפני כניסת צוות מהאתר של
+     * הלקוחות, ולא מפני מי שכבר מחזיק סיסמה וקוד.
+     */
+    if (config.ADMIN_URL && (user.role === "platform_admin" || user.role === "support_operator")) {
+      const origin = request.headers.origin;
+      const adminOrigin = new URL(config.ADMIN_URL).origin;
+
+      if (typeof origin === "string" && origin !== adminOrigin) {
+        await audit(pool, { action: "auth.login.wrong_site", actorId: user.id, ip });
+
+        return reply.code(403).send({
+          error: `כניסת צוות נעשית בכתובת ${adminOrigin}`,
+          adminUrl: adminOrigin,
+        });
+      }
+    }
+
     await recordAttempt(pool, email, ip, true, "password");
 
     const session = await createSession(
