@@ -83,7 +83,7 @@ public sealed partial class TrayIconHost : IDisposable
         };
 
         menu.Items.Add("הצג מצב חיבור", null, (_, _) => ShowStatusWindow());
-        menu.Items.Add("בדוק ועדכן עכשיו", null, (_, _) => RunCheck());
+        menu.Items.Add("רענן מצב", null, (_, _) => RunCheck());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("אודות FilterPlus", null, (_, _) => ShowAbout());
 
