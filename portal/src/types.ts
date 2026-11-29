@@ -246,7 +246,21 @@ export interface NetworkSessionRow {
   ssid: string | null;
   approval: NetworkApproval;
   hotspot_confidence: HotspotConfidence;
+
+  /** ספק הסינון שזוהה בחיבור. null = לא ידוע, ולא "לא היה סינון". */
+  filter_provider?: string | null;
+
+  /** רמת הסינון כפי שהספק מדווח: שם דרגה או מספר. null = לא דווחה. */
+  filter_level?: string | null;
 }
+
+/** שמות הספקים לתצוגה. מזהה שאינו כאן מוצג כפי שהוא. */
+export const PROVIDER_LABEL: Record<string, string> = {
+  netfree: "נטפרי",
+  rimon: "רימון",
+  etrog: "אתרוג",
+  nativ: "נתיב",
+};
 
 export type EgressMode = "ispLevel" | "proxyEndpoint";
 

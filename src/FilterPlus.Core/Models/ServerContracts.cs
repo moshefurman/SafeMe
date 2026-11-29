@@ -149,6 +149,15 @@ public sealed class HeartbeatRequest
 
     /// <summary>שם הספק, לתצוגה בלבד. אין השוואה מולו.</summary>
     public string? IspName { get; set; }
+
+    /// <summary>
+    /// רמת הסינון כפי שהספק מדווח: שם הדרגה, או המספר כשהשם לא נקרא.
+    ///
+    /// נשלחת כדי שהיסטוריית החיבורים בפורטל תראה באיזו רמה המחשב
+    /// גלש בכל רשת. null כשהרמה לא נקראה, וגם אצל ספק שאינו מדווח
+    /// רמה — נטפרי ואתרוג.
+    /// </summary>
+    public string? FilterLevel { get; set; }
     public List<string> FailedProbes { get; set; } = new();
     public List<TamperEvent> TamperEvents { get; set; } = new();
     public int WfpFilterCount { get; set; }

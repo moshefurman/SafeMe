@@ -133,6 +133,18 @@ public static class TrayText
     /// המספר לבדו אינו מובן, וזה חסרון אמיתי — אבל הוא נכון. עד
     /// שיהיה מיפוי לשמות שהספק מציג, זה מה שאפשר לומר בלי לשקר.
     /// </summary>
+    /// <summary>
+    /// הרמה כפי שהיא נשלחת לשרת: שם הדרגה, ובהיעדרו המספר לבדו.
+    ///
+    /// בלי ניסוח. השרת שומר את הערך ומשווה אותו בין פעימות, ולכן
+    /// הוא חייב להיות יציב; את המילים שסביבו מוסיף הפורטל.
+    /// </summary>
+    public static string? LevelForServer(Policy.FilterLevel? level) =>
+        level is null ? null
+            : !string.IsNullOrWhiteSpace(level.Name) ? level.Name.Trim()
+            : level.Account is { } n ? n.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            : null;
+
     public static string LevelAsReported(Policy.FilterLevel level) =>
         level.Name ?? (level.Account is { } n ? $"{n} (כפי שהספק מדווח)" : "לא נקראה");
 }

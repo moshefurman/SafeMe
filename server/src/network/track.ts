@@ -89,6 +89,13 @@ export async function trackNetwork(
    * "נחסם" הוא דיווח על מה שלא קרה.
    */
   enforcementMode: string = "enforce",
+  /*
+   * רמת הסינון כפי שהספק מדווח, כשהסוכן קרא אותה.
+   *
+   * נרשמת בחיבור יחד עם הספק שזוהה, כדי שההיסטוריה תענה גם על
+   * "דרך איזה סינון הוא גלש שם". סוכן ישן אינו שולח אותה.
+   */
+  filterLevel: string | null = null,
 ): Promise<NetworkOutcome | null> {
   const adapter = primaryAdapter(adapters);
 
@@ -285,7 +292,8 @@ export async function trackNetwork(
   const networkId = upserted.rows[0]!.id;
 
   await manageSession(
-    tx, device, networkId, firstEver ? "allow" : decision.action, enforcementMode, isp);
+    tx, device, networkId, firstEver ? "allow" : decision.action, enforcementMode, isp,
+    { provider: detectedProvider, level: filterLevel });
 
   return {
     action: firstEver ? "allow" : decision.action,
@@ -329,9 +337,20 @@ async function manageSession(
   action: NetworkAction,
   enforcementMode: string,
   isp: { key: string | null; name: string | null },
+  filter: { provider: string | null; level: string | null },
 ): Promise<void> {
-  const open = await tx.query<{ id: string; network_id: string; isp_key: string | null }>(
-    `SELECT id, network_id, isp_key FROM network_sessions
+  const withFilter = await filterColumnsReady(tx);
+
+  const open = await tx.query<{
+    id: string;
+    network_id: string;
+    isp_key: string | null;
+    filter_provider: string | null;
+    filter_level: string | null;
+  }>(
+    `SELECT id, network_id, isp_key,
+            ${withFilter ? "filter_provider, filter_level" : "NULL AS filter_provider, NULL AS filter_level"}
+       FROM network_sessions
       WHERE device_id = $1 AND ended_at IS NULL
       ORDER BY started_at DESC LIMIT 1`,
     [device.deviceId],
@@ -354,7 +373,20 @@ async function manageSession(
   const ispSwitched =
     isp.key !== null && current?.isp_key != null && current.isp_key !== isp.key;
 
-  if (sameNetwork && !ispSwitched) {
+  /*
+   * גם החלפת סינון באותה רשת פותחת שורה חדשה, מאותה סיבה.
+   *
+   * ספק אחר, או רמה אחרת אצל אותו ספק, הם בדיוק מה שההיסטוריה
+   * אמורה להראות: מתי הסינון הוחלש. ושוב רק כשהערך נקרא בשני
+   * הצדדים — זיהוי שנכשל בפעימה אחת אינו החלפה.
+   */
+  const filterSwitched = withFilter && (
+    (filter.provider !== null && current?.filter_provider != null
+      && current.filter_provider !== filter.provider)
+    || (filter.level !== null && current?.filter_level != null
+      && current.filter_level !== filter.level));
+
+  if (sameNetwork && !ispSwitched && !filterSwitched) {
     // אותה רשת. התוצאה עשויה להשתנות — הורה שאישר באמצע הסשן.
     await tx.query(
       `UPDATE network_sessions
@@ -366,6 +398,16 @@ async function manageSession(
       [current.id, outcomeOf(action, enforcementMode), isp.key, isp.name],
     );
 
+    if (withFilter && (filter.provider !== null || filter.level !== null)) {
+      await tx.query(
+        `UPDATE network_sessions
+            SET filter_provider = COALESCE(filter_provider, $2),
+                filter_level    = COALESCE(filter_level,    $3)
+          WHERE id = $1`,
+        [current.id, filter.provider, filter.level],
+      );
+    }
+
     return;
   }
 
@@ -373,9 +415,10 @@ async function manageSession(
     await tx.query("UPDATE network_sessions SET ended_at = now() WHERE id = $1", [current.id]);
   }
 
-  await tx.query(
+  const inserted = await tx.query<{ id: string }>(
     `INSERT INTO network_sessions (device_id, tenant_id, network_id, outcome, isp_key, isp_name)
-     VALUES ($1, $2, $3, $4, $5, $6)`,
+     VALUES ($1, $2, $3, $4, $5, $6)
+     RETURNING id`,
     [
       device.deviceId,
       device.tenantId,
@@ -385,6 +428,40 @@ async function manageSession(
       isp.name,
     ],
   );
+
+  if (withFilter && (filter.provider !== null || filter.level !== null)) {
+    await tx.query(
+      "UPDATE network_sessions SET filter_provider = $2, filter_level = $3 WHERE id = $1",
+      [inserted.rows[0]!.id, filter.provider, filter.level],
+    );
+  }
+}
+
+/*
+ * האם מיגרציה 0049 כבר רצה.
+ *
+ * המיגרציות בייצור מורצות ביד, והקוד עולה לבד. שאילתה שמזכירה
+ * עמודה שעוד לא קיימת מפילה את כל הפעימה — כך קרה עם 0023 — ולכן
+ * העמודות נבדקות לפני השימוש. תשובה חיובית נשמרת לתמיד; שלילית
+ * נבדקת שוב אחרי דקה, כדי שהמיגרציה תיתפס בלי הפעלה מחדש.
+ */
+let filterColumns: { ready: boolean; checkedAt: number } = { ready: false, checkedAt: 0 };
+
+export async function filterColumnsReady(
+  tx: { query: pg.ClientBase["query"] },
+): Promise<boolean> {
+  if (filterColumns.ready) return true;
+  if (Date.now() - filterColumns.checkedAt < 60_000) return false;
+
+  const r = await tx.query<{ n: string }>(
+    `SELECT count(*) AS n FROM information_schema.columns
+      WHERE table_name = 'network_sessions'
+        AND column_name IN ('filter_provider', 'filter_level')`,
+  );
+
+  filterColumns = { ready: Number(r.rows[0]?.n ?? 0) === 2, checkedAt: Date.now() };
+
+  return filterColumns.ready;
 }
 
 /**

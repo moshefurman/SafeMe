@@ -65,4 +65,16 @@ public sealed class TrayTooltipTests
         Assert.True(TrayText.Tooltip(long_).Length <= 62);
     }
 
+    /// <summary>
+    /// הרמה שנשלחת לשרת מושווית שם בין פעימות, ולכן היא ערך יציב
+    /// בלי ניסוח: שם הדרגה, או המספר לבדו.
+    /// </summary>
+    [Fact]
+    public void The_level_sent_to_the_server_is_a_bare_value()
+    {
+        Assert.Equal("בסיסית", TrayText.LevelForServer(new FilterPlus.Core.Policy.FilterLevel { Name = "בסיסית", Account = -30 }));
+        Assert.Equal("-30", TrayText.LevelForServer(new FilterPlus.Core.Policy.FilterLevel { Account = -30 }));
+        Assert.Null(TrayText.LevelForServer(new FilterPlus.Core.Policy.FilterLevel { Required = -35 }));
+        Assert.Null(TrayText.LevelForServer(null));
+    }
 }

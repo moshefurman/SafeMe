@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { api, ApiError } from "../api";
-import type { NetworkSessionRow } from "../types";
+import { PROVIDER_LABEL, type NetworkSessionRow } from "../types";
 
 /**
  * היסטוריית החיבורים של מחשב.
@@ -48,6 +48,7 @@ export function NetworkHistory({ deviceId }: { deviceId: string }): JSX.Element 
         <thead>
           <tr>
             <th>רשת</th>
+            <th>סינון</th>
             <th>מתי</th>
             <th>משך</th>
             <th>תוצאה</th>
@@ -65,6 +66,7 @@ export function NetworkHistory({ deviceId }: { deviceId: string }): JSX.Element 
                     <span className="tag warn">שיתוף מטלפון</span>
                   )}
                 </td>
+                <td>{filterText(s) ?? <span className="muted">לא ידוע</span>}</td>
                 <td>{formatRange(s.started_at, s.ended_at)}</td>
                 <td className="nums">{formatSpan(s.started_at, s.ended_at)}</td>
                 <td>
@@ -77,6 +79,28 @@ export function NetworkHistory({ deviceId }: { deviceId: string }): JSX.Element 
       </table>
     </div>
   );
+}
+
+/**
+ * הסינון שהיה בתוקף בחיבור: הספק, ואחריו הרמה כשהספק מדווח אותה.
+ *
+ * הרמה מוצגת כפי שהספק כתב אותה. כשנקרא רק מספר הוא מוצג כמספר,
+ * בלי תרגום למילים: תרגום כזה היה כאן פעם, והציג חשבון "בסיסי"
+ * כ"מחמיר".
+ *
+ * null כשהספק לא נרשם — חיבור ישן, או חיבור שבו הוא לא זוהה. זה
+ * "לא ידוע", ולא "לא היה סינון".
+ */
+function filterText(s: NetworkSessionRow): string | null {
+  const provider = s.filter_provider?.trim() || null;
+  const level = s.filter_level?.trim() || null;
+
+  if (provider === null && level === null) return null;
+
+  const name = provider === null ? null : PROVIDER_LABEL[provider] ?? provider;
+  const shown = level === null ? null : /^-?\d+$/.test(level) ? `רמה ${level}\u200E` : level;
+
+  return [name, shown].filter((x) => x !== null).join(" · ");
 }
 
 const OUTCOMES: Record<string, string> = {

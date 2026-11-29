@@ -489,6 +489,7 @@ public sealed class HeartbeatWorker : BackgroundService
             DetectedProvider = snapshot.ProviderId,
             IspKey = isp.Key,
             IspName = isp.Name,
+            FilterLevel = TrayText.LevelForServer(snapshot.FilterLevel),
             FailedProbes = snapshot.FailedProbes.Select(p => p.Id).ToList(),
             TamperEvents = pending,
             WfpFilterCount = snapshot.WfpFilterCount,

@@ -104,6 +104,12 @@ const heartbeatBody = z.object({
    */
   ispKey: z.string().max(128).nullish(),
   ispName: z.string().max(256).nullish(),
+
+  /*
+   * רמת הסינון כפי שהספק מדווח: שם דרגה, או מספר כשהשם לא נקרא.
+   * סוכן ישן אינו שולח אותה, וספק שאינו מדווח רמה משאיר אותה ריקה.
+   */
+  filterLevel: z.string().trim().max(64).nullish(),
   failedProbes: z.array(z.string().max(64)).max(64).default([]),
 
   /*
@@ -1288,6 +1294,7 @@ export async function registerDeviceRoutes(
         body.detectedProvider ?? null,
         { key: body.ispKey ?? null, name: body.ispName ?? null },
         mode.rows[0]?.enforcement_mode ?? "monitor",
+        body.filterLevel?.trim() || null,
       );
 
       // ---- התראות להורה ----

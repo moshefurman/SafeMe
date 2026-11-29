@@ -1,3 +1,4 @@
+import { filterColumnsReady } from "../network/track.ts";
 import type { FastifyInstance } from "fastify";
 import { targetLabel, trusteeGate } from "../auth/trustee.ts";
 import type pg from "pg";
@@ -169,8 +170,13 @@ export async function registerNetworkRoutes(
       if (!tenantId) return reply.send({ sessions: [] });
 
       const sessions = await withTenant(pool, tenantId, async (tx) => {
+        // לפני מיגרציה 0049 העמודות אינן קיימות, והמסך מציג "לא ידוע"
+        const filter = (await filterColumnsReady(tx))
+          ? "s.filter_provider, s.filter_level"
+          : "NULL AS filter_provider, NULL AS filter_level";
+
         const r = await tx.query(
-          `SELECT s.id, s.started_at, s.ended_at, s.outcome,
+          `SELECT s.id, s.started_at, s.ended_at, s.outcome, ${filter},
                   n.ssid, n.approval, n.hotspot_confidence
              FROM network_sessions s
              JOIN known_networks n ON n.id = s.network_id
