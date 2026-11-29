@@ -51,7 +51,7 @@ export function NetworkHistory({ deviceId }: { deviceId: string }): JSX.Element 
             <th>סינון</th>
             <th>מתי</th>
             <th>משך</th>
-            <th>תוצאה</th>
+            <th>סטטוס הרשת</th>
           </tr>
         </thead>
         <tbody>
@@ -104,18 +104,18 @@ function filterText(s: NetworkSessionRow): string | null {
 }
 
 const OUTCOMES: Record<string, string> = {
-  allowed: "מותר",
-  blocked: "נחסם",
-  pending: "המתין לאישור",
+  allowed: "מותרת",
+  blocked: "נחסמה",
+  pending: "המתינה לאישור",
 
   /*
-   * "היה נחסם" ולא "נחסם".
+   * "הייתה נחסמת" ולא "נחסמה".
    *
    * במצב תצפית ההכרעה הייתה לחסום, והאכיפה לא חסמה דבר. הצגת
    * כוונה כעובדה היא מה שגרם למסך לומר "חסום" בזמן שהגלישה עבדה —
    * ומוצר שמדווח על חסימה שלא קרתה מלמד שאי אפשר להאמין למה שכתוב.
    */
-  observed: "היה נחסם · תצפית",
+  observed: "הייתה נחסמת · תצפית",
 };
 
 /**
