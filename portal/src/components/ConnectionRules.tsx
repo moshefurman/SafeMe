@@ -366,7 +366,7 @@ export function ConnectionRules({ scope }: { scope: RuleScope }): JSX.Element {
 
                         <span className="muted small">
                           {!on
-                            ? "לא מותר"
+                            ? "חסום"
                             : permit.levels === null
                               ? provider.levels.length > 0 ? "כל רמה" : "מותר"
                               : `רק: ${permit.levels.join(", ")}`}
