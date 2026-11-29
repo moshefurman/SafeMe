@@ -26,7 +26,17 @@ param(
     # יסרב לחסום מחשב — וזה נכון, כי חסימה בלי מפתח היא לצמיתות.
     #
     # להשגתו: node server/scripts/export-uninstall-key.ts
-    [string] $UninstallKeyPem = ""
+    [string] $UninstallKeyPem = "",
+
+    # טביעת האצבע של תעודת חתימת הקוד, כפי שהיא מופיעה במאגר התעודות
+    # של Windows. תעודה על התקן חומרה מופיעה שם כשההתקן מחובר.
+    #
+    # בלעדיה האריזה עובדת כרגיל והקובץ יוצא לא חתום. איתה, כשל
+    # בחתימה עוצר את האריזה: מתקין שחלקו חתום וחלקו לא אינו יוצא.
+    [string] $SignThumbprint = "",
+
+    # חותמת הזמן היא שמשאירה את החתימה תקפה אחרי שהתעודה פגה
+    [string] $TimestampUrl = "http://timestamp.digicert.com"
 )
 
 $ErrorActionPreference = 'Stop'
@@ -37,6 +47,44 @@ $Payload  = Join-Path $Staging 'payload'
 $Installer = Join-Path $RepoRoot 'src\FilterPlus.Installer'
 
 if (-not $OutputPath) { $OutputPath = Join-Path $RepoRoot 'artifacts\release' }
+
+# ---------------------------------------------------------------- חתימת קוד
+
+$SignCert = $null
+
+if ($SignThumbprint) {
+    $thumb = ($SignThumbprint -replace '[^0-9A-Fa-f]', '').ToUpperInvariant()
+
+    $SignCert = Get-ChildItem Cert:\CurrentUser\My, Cert:\LocalMachine\My -CodeSigningCert |
+        Where-Object { $_.Thumbprint -eq $thumb } |
+        Select-Object -First 1
+
+    if (-not $SignCert) {
+        throw "תעודת חתימת קוד עם טביעת האצבע $thumb לא נמצאה במאגר. אם היא על התקן חומרה, יש לוודא שהוא מחובר."
+    }
+
+    if ($SignCert.NotAfter -lt (Get-Date)) {
+        throw "תעודת החתימה פגה ב-$($SignCert.NotAfter.ToString('yyyy-MM-dd'))."
+    }
+}
+
+function Add-CodeSignature {
+    param([string[]] $Files)
+
+    foreach ($file in $Files) {
+        $result = Set-AuthenticodeSignature -FilePath $file -Certificate $SignCert `
+            -HashAlgorithm SHA256 -TimestampServer $TimestampUrl -IncludeChain NotRoot
+
+        if ($result.Status -ne 'Valid') {
+            throw "חתימת $(Split-Path $file -Leaf) נכשלה: $($result.StatusMessage)"
+        }
+
+        # חתימה בלי חותמת זמן מפסיקה להיות תקפה ביום שהתעודה פגה
+        if (-not $result.TimeStamperCertificate) {
+            throw "$(Split-Path $file -Leaf) נחתם בלי חותמת זמן. שרת החותמת: $TimestampUrl"
+        }
+    }
+}
 
 Write-Host ""
 Write-Host "  אריזת FilterPlus $Version" -ForegroundColor Cyan
@@ -178,6 +226,17 @@ else {
     Write-Host "  · ללא מפתח הסרה מוטבע. התקנה ללא חשבון תסורב." -ForegroundColor Yellow
 }
 
+# הקבצים שבמטען נחתמים לפני הדחיסה. אלה הקבצים שרצים במחשב אחרי
+# ההתקנה, ואנטי-וירוס בוחן אותם בנפרד מהמתקין.
+if ($SignCert) {
+    $own = @(Get-ChildItem $Payload -File -Recurse |
+        Where-Object { $_.Name -like 'FilterPlus*' -and $_.Extension -in '.exe', '.dll' })
+
+    Add-CodeSignature -Files $own.FullName
+
+    Write-Host "  · $($own.Count) קבצים במטען נחתמו" -ForegroundColor Green
+}
+
 $fileCount = (Get-ChildItem $Payload -File -Recurse).Count
 $rawSize   = (Get-ChildItem $Payload -File -Recurse | Measure-Object Length -Sum).Sum
 
@@ -216,6 +275,12 @@ $exe = Join-Path $OutputPath 'FilterPlus-Setup.exe'
 
 if (-not (Test-Path $exe)) { throw "לא נוצר קובץ מתקין." }
 
+# לפני חישוב הגודל והגיבוב: החתימה משנה את הקובץ
+if ($SignCert) {
+    Add-CodeSignature -Files $exe
+    Write-Host "  · המתקין נחתם: $($SignCert.Subject)" -ForegroundColor Green
+}
+
 $size = (Get-Item $exe).Length
 $hash = (Get-FileHash $exe -Algorithm SHA256).Hash
 
@@ -227,7 +292,9 @@ Write-Host "    גודל  : $([Math]::Round($size / 1MB, 1)) מגה"
 Write-Host "    SHA256: $hash"
 Write-Host ""
 Write-Host "  הערכים האלה נכנסים ל-agent_releases בשרת." -ForegroundColor DarkGray
-Write-Host "  הקובץ אינו חתום — Windows SmartScreen יזהיר בהתקנה." -ForegroundColor DarkYellow
+if (-not $SignCert) {
+    Write-Host "  הקובץ אינו חתום — Windows SmartScreen יזהיר בהתקנה." -ForegroundColor DarkYellow
+}
 Write-Host ""
 
 # פלט מכונה, לשימוש בשחרור אוטומטי
