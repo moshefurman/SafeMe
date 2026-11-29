@@ -386,10 +386,6 @@ export function Landing({
               </p>
 
               <div className="lp-cta-row">
-                <button className="lp-btn primary" onClick={onStart}>
-                  התחל 30 יום ניסיון
-                </button>
-
                 {/* קישור עוגן היה גורר את הדף במאונך. כאן זה מעבר לוח. */}
                 <button className="lp-btn" onClick={() => goTo(2)}>
                   מה מקבלים
