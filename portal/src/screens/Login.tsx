@@ -26,7 +26,10 @@ export function Login({
   onBackToSite,
   onForgot,
   staff = false,
+  notice = null,
 }: {
+  /** הודעה מעל הטופס, למשל אחרי ניתוק בגלל חוסר פעילות. */
+  notice?: string | null;
   onSignedIn: () => void;
   onSignup: () => void;
   onBackToSite: () => void;
@@ -166,6 +169,7 @@ export function Login({
               {staff ? "פורטל הניהול של Filter+‎. לאנשי הצוות בלבד." : "כניסה לחשבון קיים ב-Filter+‎"}
             </p>
 
+            {notice !== null && !error && <div className="notice">{notice}</div>}
             {error && <div className="error">{error}</div>}
 
             {!staff && <GoogleButton label="התחברות עם Google" />}

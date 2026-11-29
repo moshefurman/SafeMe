@@ -1,7 +1,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { billingLock, openWhenReadOnly } from "../billing/lock.ts";
 import type pg from "pg";
-import { CSRF_HEADER, SESSION_COOKIE, csrfMatches, resolveSession } from "./session.ts";
+import { ACTIVE_HEADER, CSRF_HEADER, SESSION_COOKIE, csrfMatches, resolveSession } from "./session.ts";
 import {
   FRESH_MFA_WINDOW_MS,
   LEGACY_SUPPORT_GRANTS,
@@ -76,7 +76,8 @@ export async function staffGrants(pool: pg.Pool, userId: string): Promise<Set<st
 export function createGuards(pool: pg.Pool, _config: Config): Guards {
   async function requireSession(request: FastifyRequest, reply: FastifyReply): Promise<void> {
     const token = readCookie(request, SESSION_COOKIE);
-    const session = token ? await resolveSession(pool, token) : null;
+    const active = request.headers[ACTIVE_HEADER] === "1";
+    const session = token ? await resolveSession(pool, token, active) : null;
 
     if (!session) {
       await reply.code(401).send({ error: "נדרשת התחברות" });

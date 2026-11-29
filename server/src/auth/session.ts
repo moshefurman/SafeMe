@@ -11,7 +11,29 @@ import type { UserRole } from "./rbac.ts";
  * לדלף מסד נתונים.
  */
 
-const SESSION_TTL_HOURS = 12;
+/*
+ * שני גבולות להפעלה, ושניהם קצרים בכוונה.
+ *
+ * הפורטל שולט בהגדרות שמקלות על ההגנה, ודפדפן שנשאר מחובר הוא הדרך
+ * הקלה ביותר להגיע אליהן. לכן הפעלה אינה חיה יום שלם.
+ *
+ *   SESSION_TTL_HOURS     הגבול העליון. אחריו מתחברים שוב גם באמצע עבודה.
+ *   SESSION_IDLE_MINUTES  כמה זמן בלי פעילות של אדם מנתק את ההפעלה.
+ *
+ * "פעילות של אדם", ולא "בקשה". לוח הבקרה מרענן את עצמו כל חצי דקה,
+ * ולכן ספירה לפי בקשות הייתה משאירה מחוברת לנצח לשונית שאיש אינו
+ * יושב מולה. הפורטל מסמן בכותרת בקשות שנשלחו בזמן שמישהו השתמש
+ * בעכבר או במקלדת, ורק הן מאריכות את ההפעלה.
+ *
+ * הסימון בא מהדפדפן, ולכן אינו הגנה מפני מי שגנב את העוגייה: הוא
+ * יכול לשלוח את הכותרת בעצמו. הוא מגן מפני המצב הנפוץ, מחשב שנשאר
+ * פתוח, ומפני גניבה מגן הגבול העליון.
+ */
+const SESSION_TTL_HOURS = 8;
+export const SESSION_IDLE_MINUTES = 30;
+
+/** הכותרת שבה הפורטל מסמן בקשה שנשלחה בזמן פעילות של אדם. */
+export const ACTIVE_HEADER = "x-filterplus-active";
 const TOKEN_BYTES = 32;
 
 /**
@@ -102,7 +124,12 @@ export async function createSession(
  * מאתר הפעלה פעילה. מחזיר null לכל תקלה — אסימון שגוי, פג תוקף,
  * נשלל, או משתמש שהושבת — בלי להסגיר במה מדובר.
  */
-export async function resolveSession(pool: pg.Pool, token: string): Promise<ActiveSession | null> {
+export async function resolveSession(
+  pool: pg.Pool,
+  token: string,
+  /** הבקשה נשלחה בזמן פעילות של אדם, ולכן מאריכה את ההפעלה. */
+  active = false,
+): Promise<ActiveSession | null> {
   if (!token) return null;
 
   return withPlatform(pool, AUTH_ACTOR, async (tx) => {
@@ -126,16 +153,21 @@ export async function resolveSession(pool: pg.Pool, token: string): Promise<Acti
        JOIN users u ON u.id = s.user_id
        WHERE s.token_hash = $1
          AND s.revoked_at IS NULL
-         AND s.expires_at > now()`,
-      [hash(token)],
+         AND s.expires_at > now()
+         -- הפעלה שאיש לא נגע בה מעבר לחלון נחשבת מנותקת
+         AND s.last_seen_at > now() - make_interval(mins => $2)`,
+      [hash(token), SESSION_IDLE_MINUTES],
     );
 
     const row = r.rows[0];
 
     if (!row || (row.status !== "active" && row.status !== "invited")) return null;
 
-    // עדכון "נראה לאחרונה" בכתיבה נפרדת, כדי שכשל בו לא יפיל אימות
-    await tx.query("UPDATE sessions SET last_seen_at = now() WHERE id = $1", [row.id]);
+    // רק בקשה שנשלחה בזמן פעילות מאריכה את ההפעלה. רענון אוטומטי
+    // של המסך אינו פעילות, ואינו נוגע ב"נראה לאחרונה".
+    if (active) {
+      await tx.query("UPDATE sessions SET last_seen_at = now() WHERE id = $1", [row.id]);
+    }
 
     return {
       sessionId: row.id,

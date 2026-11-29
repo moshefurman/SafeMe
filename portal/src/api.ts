@@ -10,6 +10,55 @@ const CSRF_HEADER = "x-filterplus-csrf";
 
 let csrfToken: string | null = null;
 
+/*
+ * פעילות של אדם, ולא של המסך.
+ *
+ * השרת מנתק הפעלה אחרי חצי שעה בלי פעילות. לוח הבקרה מרענן את
+ * עצמו כל חצי דקה, ולכן "בקשה אחרונה" אינה מודדת דבר: לשונית
+ * פתוחה שאיש אינו יושב מולה הייתה נשארת מחוברת לתמיד. כאן נרשם
+ * מתי נגעו לאחרונה בעכבר או במקלדת, ורק בקשה שיוצאת סמוך לכך
+ * מסומנת בכותרת שמאריכה את ההפעלה.
+ */
+const ACTIVE_HEADER = "x-filterplus-active";
+const ACTIVE_WINDOW_MS = 2 * 60 * 1000;
+const TOUCH_EVERY_MS = 5 * 60 * 1000;
+
+// טעינת הדף היא פעילות: מישהו פתח אותו עכשיו
+let lastActivity = Date.now();
+let lastMarkedRequest = 0;
+
+for (const type of ["pointerdown", "keydown", "wheel", "touchstart"]) {
+  window.addEventListener(type, () => { lastActivity = Date.now(); }, { passive: true, capture: true });
+}
+
+function userIsActive(): boolean {
+  return Date.now() - lastActivity < ACTIVE_WINDOW_MS;
+}
+
+/*
+ * מי שעובד במסך שאינו שולח בקשות (טופס ארוך, קריאה וגלילה) פעיל
+ * ואינו מאריך דבר. פעם בכמה דקות, אם הוא פעיל ולא יצאה בקשה
+ * מסומנת, נשלחת אחת. רק כשיש חיבור: בלי אסימון אין את מי להאריך.
+ */
+window.setInterval(() => {
+  if (!userIsActive() || Date.now() - lastMarkedRequest < TOUCH_EVERY_MS) return;
+  if ((csrfToken ?? readCsrfCookie()) === null) return;
+
+  void request("POST", "/api/portal/v1/auth/touch", {}).catch(() => undefined);
+}, 60 * 1000);
+
+/**
+ * מה לעשות כשהשרת אומר שההפעלה אינה בתוקף, באמצע העבודה.
+ *
+ * נרשם על ידי המעטפת. בלעדיו כל מסך היה מציג "נדרשת התחברות"
+ * כשגיאה משלו, והמשתמש היה נשאר מול פורטל שכל כפתור בו נכשל.
+ */
+let sessionExpired: (() => void) | null = null;
+
+export function setSessionExpiredHandler(handler: (() => void) | null): void {
+  sessionExpired = handler;
+}
+
 export function setCsrfToken(token: string | null): void {
   csrfToken = token;
 
@@ -147,6 +196,11 @@ async function request<T>(
 
   if (token) headers[CSRF_HEADER] = token;
 
+  if (userIsActive()) {
+    headers[ACTIVE_HEADER] = "1";
+    lastMarkedRequest = Date.now();
+  }
+
   const response = await fetch(path, {
     method,
     headers,
@@ -162,6 +216,9 @@ async function request<T>(
   if (response.ok) return payload as T;
 
   if (response.status === 401) {
+    // מסלולי הכניסה עצמם מחזירים 401 על סיסמה שגויה, וזה אינו ניתוק
+    if (!path.includes("/auth/login") && !path.includes("/auth/mfa/")) sessionExpired?.();
+
     throw new UnauthorizedError(
       typeof payload["error"] === "string" ? payload["error"] : undefined);
   }

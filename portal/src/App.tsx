@@ -1,5 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
-import { MfaRequiredError, UnauthorizedError, api, restoreCsrfToken, setCsrfToken } from "./api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  MfaRequiredError,
+  UnauthorizedError,
+  api,
+  restoreCsrfToken,
+  setCsrfToken,
+  setSessionExpiredHandler,
+} from "./api";
 import { Logo } from "./components/Logo";
 import { Landing } from "./screens/Landing";
 import { Login } from "./screens/Login";
@@ -65,6 +72,33 @@ export function App() {
    * מהכתובת, כמו אסימון איפוס הסיסמה.
    */
   const [trustee, setTrustee] = useState<{ token: string; by: string | null } | null>(null);
+
+  /*
+   * ההפעלה נותקה באמצע העבודה: חצי שעה בלי פעילות, או שמונה שעות
+   * מאז הכניסה. חוזרים למסך הכניסה עם הסבר, במקום להשאיר את
+   * המשתמש מול פורטל שכל כפתור בו נכשל.
+   *
+   * רק כשמישהו היה מחובר. 401 בטעינה הראשונה פירושו "עוד לא
+   * התחבר", והוא מטופל ב-loadMe בלי הודעה.
+   */
+  const [expiredNotice, setExpiredNotice] = useState<string | null>(null);
+  const signedIn = useRef(false);
+
+  useEffect(() => { signedIn.current = me !== null; }, [me]);
+
+  useEffect(() => {
+    setSessionExpiredHandler(() => {
+      if (!signedIn.current) return;
+
+      signedIn.current = false;
+      setCsrfToken(null);
+      setMe(null);
+      setGate("login");
+      setExpiredNotice("החיבור נותק אחרי זמן בלי פעילות. יש להתחבר שוב.");
+    });
+
+    return () => setSessionExpiredHandler(null);
+  }, []);
 
   const loadMe = useCallback(async () => {
     try {
@@ -223,7 +257,8 @@ export function App() {
     return (
       <Login
         staff={ADMIN_HOST}
-        onSignedIn={() => void loadMe()}
+        notice={expiredNotice}
+        onSignedIn={() => { setExpiredNotice(null); void loadMe(); }}
         onSignup={() => setGate("signup")}
         onBackToSite={() => setGate("landing")}
         onForgot={() => { setResetToken(null); setGate("reset"); }}
