@@ -56,6 +56,45 @@ public class BuiltInProviderTests
         Assert.Contains(rule.TlsIssuer!.Patterns, pattern => Wildcard.IsMatch(issuer, pattern));
     }
 
+    /// <summary>
+    /// אתרוג יושבת על הרשת של רימון, עם אותה תעודה ואותה כותרת.
+    /// מה שמבדיל הוא יעד ההפניה בדף החסימה בלבד.
+    ///
+    /// הגופים כאן הם מה שנמדד: הראשון מקו של אתרוג ב-29.11.2026,
+    /// השני הצורה שנמדדה מקו של רימון ב-3.9.2026.
+    /// </summary>
+    [Theory]
+    [InlineData(
+        "window.location=\"https://safepage.etrog.net.il/?a=block/block1&level=5&url=http%3A%2F%2Fxvideo.com%2F&cause=url_level&urllevel=-40\"",
+        "etrog")]
+    [InlineData(
+        "window.location=\"https://safepage.neto.net.il/?level=-30&cause=url_level&urllevel=-35\"",
+        "rimon")]
+    public void A_block_page_is_claimed_by_one_provider_only(string body, string expected)
+    {
+        var claimed = PolicyBundle.BuiltInProviders()
+            .Where(p => p.HttpMarkers is not null && Claims(p.HttpMarkers!, body))
+            .Select(p => p.Id)
+            .ToList();
+
+        Assert.Equal([expected], claimed);
+    }
+
+    /// <summary>אותה הכרעה כמו ב-NetworkIdentityAuditor, על גוף נתון.</summary>
+    private static bool Claims(HttpMarkerRule markers, string body)
+    {
+        // כותרת עם כוכבית מתאימה לכל דף חסימה מהרשת הזו, ולכן אסורה
+        Assert.Empty(markers.Headers);
+
+        bool Has(string marker) => body.Contains(marker, StringComparison.OrdinalIgnoreCase);
+
+        if (!string.IsNullOrWhiteSpace(markers.Url) && markers.BodyContains.Any(Has)) return true;
+
+        return markers.Probes.Any(probe =>
+            !probe.BodyNotContains.Any(Has) &&
+            probe.BodyContains.Count > 0 && probe.BodyContains.Any(Has));
+    }
+
     [Fact]
     public void A_stranger_is_not_matched()
     {

@@ -44,7 +44,13 @@ async function rimon() {
 
   return r.detection as {
     network?: { cidrs?: string[]; asns?: number[] };
-    httpMarkers?: { url?: string; bodyContains?: string[] };
+    httpMarkers?: {
+      url?: string;
+      headers?: Record<string, string>;
+      bodyContains?: string[];
+      probes?: Array<{ url: string; bodyContains?: string[]; bodyNotContains?: string[] }>;
+      levelHosts?: string[];
+    };
     tlsIssuer?: { patterns?: string[] };
     repairVersion?: number;
   };
@@ -58,8 +64,18 @@ try {
   check("זריעה: כל טווחי AS42925", RIMON_PREFIXES.every((c) => seeded.network?.cidrs?.includes(c)),
     `${seeded.network?.cidrs?.length ?? 0} טווחים`);
   check("זריעה: ASN 42925", (seeded.network?.asns ?? []).includes(42925));
-  check("זריעה: דף חסימה ב-HTTP רגיל", seeded.httpMarkers?.url === "http://xvideo.com/",
-    seeded.httpMarkers?.url ?? "ריק");
+  check("זריעה: דף חסימה ב-HTTP רגיל, כגשש",
+    seeded.httpMarkers?.probes?.[0]?.url === "http://xvideo.com/",
+    seeded.httpMarkers?.probes?.[0]?.url ?? "ריק");
+  check("זריעה: רימון אינה תובעת דף של אתרוג",
+    seeded.httpMarkers?.probes?.[0]?.bodyNotContains?.includes("safepage.etrog.net.il") === true
+    && seeded.httpMarkers?.url === undefined
+    && Object.keys(seeded.httpMarkers?.headers ?? {}).length === 0);
+
+  const etrog = (await listProviders(pool)).find((p) => p.key === "etrog")?.detection;
+  check("זריעה: אתרוג מזוהה לפי יעד ההפניה",
+    etrog?.httpMarkers?.bodyContains?.includes("safepage.etrog.net.il") === true
+    && (etrog.network?.asns ?? []).includes(42925));
 
   const again = await seedProviders(pool);
   check("זריעה חוזרת אינה נוגעת בדבר", again === 0, `נגעה ב-${again}`);
@@ -76,7 +92,12 @@ try {
     ...seeded,
     repairVersion: undefined,
     network: { cidrs: ["213.151.48.0/20"], reverseDnsPatterns: ["*rimon*"] },
-    httpMarkers: { ...seeded.httpMarkers, url: "https://www.bet365.com", bodyContains: ["cause=url_level"] },
+    httpMarkers: {
+      url: "https://www.bet365.com",
+      headers: { Rimon: "*" },
+      bodyContains: ["cause=url_level"],
+      levelHosts: ["xvideo.com"],
+    },
     tlsIssuer: { patterns: ["*netspark*", "*edited-by-a-person*"], probes: ["www.bet365.com"] },
   };
 
@@ -93,13 +114,20 @@ try {
   check("תיקון: טווחי AS42925 נוספו", RIMON_PREFIXES.every((c) => repaired.network?.cidrs?.includes(c)),
     `${repaired.network?.cidrs?.length ?? 0} טווחים`);
   check("תיקון: ASN נוסף", (repaired.network?.asns ?? []).includes(42925));
-  check("תיקון: הכתובת הוחלפה", repaired.httpMarkers?.url === "http://xvideo.com/");
+  const probe = repaired.httpMarkers?.probes?.[0];
+
+  check("תיקון: הכתובת הוחלפה ועברה לגשש",
+    probe?.url === "http://xvideo.com/" && repaired.httpMarkers?.url === undefined);
   check("תיקון: סימן הגוף נוסף, הישן נשאר",
-    repaired.httpMarkers?.bodyContains?.includes("safepage.neto.net.il") === true
-    && repaired.httpMarkers?.bodyContains?.includes("cause=url_level") === true);
+    probe?.bodyContains?.includes("safepage.neto.net.il") === true
+    && probe.bodyContains.includes("cause=url_level"));
+  check("תיקון: הכותרת ירדה ודף של אתרוג נשלל",
+    Object.keys(repaired.httpMarkers?.headers ?? {}).length === 0
+    && probe?.bodyNotContains?.includes("safepage.etrog.net.il") === true);
+  check("תיקון: מארח הרמה נשמר", repaired.httpMarkers?.levelHosts?.includes("xvideo.com") === true);
   check("תיקון: עריכת האדם נשמרה",
     repaired.tlsIssuer?.patterns?.includes("*edited-by-a-person*") === true);
-  check("תיקון: גרסת תיקון נרשמה", repaired.repairVersion === 1);
+  check("תיקון: גרסת תיקון נרשמה", repaired.repairVersion === 2);
 
   const third = await seedProviders(pool);
   check("תיקון אינו חוזר", third === 0, `נגע ב-${third}`);

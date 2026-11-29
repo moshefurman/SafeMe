@@ -340,9 +340,28 @@ const SEED: ProviderRow[] = [
          * הבקשה יוצאת רק אחרי שהקו הוכח כשלה (ראה HasAnySignal
          * בסוכן), ולכן מה שמתקבל הוא תמיד דף החסימה, לא האתר.
          */
-        url: "http://xvideo.com/",
-        headers: { Rimon: "*" },
-        bodyContains: ["safepage.neto.net.il", "cause=url_level", "urllevel="],
+        /*
+         * גשש עם שלילה, ולא כותרת.
+         *
+         * נמדד ב-29.11.2026 על קו של אתרוג: אתרוג יושבת על הרשת של
+         * רימון, ודף החסימה שלה נושא את אותה כותרת Rimon: RWC_BLOCK,
+         * את אותו urllevel= ואת אותה תעודת Netspark. מה שמבדיל הוא
+         * יעד ההפניה בלבד: safepage.etrog.net.il במקום
+         * safepage.neto.net.il.
+         *
+         * הכותרת תפסה את שתיהן, ולכן ירדה. רימון אינה תובעת דף
+         * שמפנה לאתרוג, ואז על קו של אתרוג יש לאתרוג וקטור אחד
+         * יותר והיא הנבחרת.
+         */
+        headers: {},
+        bodyContains: [],
+        probes: [
+          {
+            url: "http://xvideo.com/",
+            bodyContains: ["safepage.neto.net.il", "cause=url_level", "urllevel="],
+            bodyNotContains: ["safepage.etrog.net.il"],
+          },
+        ],
         levelHosts: ["xvideo.com"],
 
         /*
@@ -358,10 +377,67 @@ const SEED: ProviderRow[] = [
       dataStatus: "verified",
     },
   },
+  {
+    key: "etrog",
+    displayName: "אתרוג",
+    trustLevel: "high",
+    enabled: true,
+    sortOrder: 30,
+    detection: {
+      /*
+       * אתרוג יושבת על הרשת של רימון.
+       *
+       * נמדד ב-29.11.2026 מקו של אתרוג: הכתובת הציבורית
+       * 213.151.47.19, AS42925 (Internet Rimon LTD). אין לה רשת
+       * משלה, ולכן הקו לבדו אינו מבדיל בינה לבין רימון.
+       */
+      network: {
+        cidrs: [...RIMON_PREFIXES],
+        asns: [42925],
+        reverseDnsPatterns: [],
+      },
+
+      /*
+       * אותה תעודה כמו ברימון, ונמדדה באותה בדיקה:
+       * E=support@netspark.com, CN=www.netspark.com, OU=Netspark R170
+       * על bet365 ועל facebook. גם היא אינה מבדילה.
+       */
+      tlsIssuer: {
+        patterns: ["*netspark*"],
+        probes: ["www.bet365.com"],
+      },
+
+      /*
+       * מה שמבדיל: יעד ההפניה בדף החסימה.
+       *
+       *   אתרוג   https://safepage.etrog.net.il/?a=block/block1&level=5&...
+       *   רימון   safepage.neto.net.il
+       *
+       * נמדד על xvideo, bet365, facebook, tiktok ו-reddit: כולם
+       * מפנים ל-safepage.etrog.net.il. הכותרת Rimon: RWC_BLOCK
+       * מופיעה גם כאן, ולכן אינה חלק מהכלל.
+       */
+      httpMarkers: {
+        url: "http://xvideo.com/",
+        headers: {},
+        bodyContains: ["safepage.etrog.net.il"],
+        levelHosts: ["xvideo.com"],
+
+        /*
+         * שמות הדרגות לא נמדדו. דף ההגנה של אתרוג נבנה בדפדפן
+         * (React), ושם הדרגה אינו בגוף שהשרת מחזיר. המספר level=
+         * נקרא מההפניה; שם לא.
+         */
+        levelNames: [],
+      },
+
+      dataStatus: "verified",
+    },
+  },
   /*
-   * אלה נשארים שלד, ובמכוון: אין לי עליהם נתונים מאומתים.
-   * הם אינם מופיעים ב-SEED כדי שהזריעה לא תדרוס את מה שכבר
-   * במיגרציה, והממשק מסמן אותם כשלד.
+   * נתיב נשארת שלד, ובמכוון: אין עליה נתונים מאומתים. היא אינה
+   * ב-SEED כדי שהזריעה לא תדרוס את מה שכבר במיגרציה, והממשק
+   * מסמן אותה כשלד.
    */
 ];
 
@@ -425,7 +501,7 @@ export async function seedProviders(pool: pg.Pool): Promise<number> {
  * מה שהאדם כתב נשאר. מספר הגרסה בתוך התוכן מונע חזרה על התיקון,
  * ורק שינוי אמיתי נספר — כלומר מפרסם מדיניות מחדש.
  */
-const REPAIR_VERSION = 1;
+const REPAIR_VERSION = 2;
 
 async function repairEditedRows(tx: TxClient): Promise<number> {
   const r = await tx.query<{ detection: Detection & { repairVersion?: number } }>(
@@ -443,6 +519,26 @@ async function repairEditedRows(tx: TxClient): Promise<number> {
   const union = (a: readonly string[] | undefined, b: readonly string[]): string[] =>
     [...new Set([...(a ?? []), ...b])];
 
+  /*
+   * תיקון 2: רימון אינה תובעת דף חסימה של אתרוג.
+   *
+   * הבדיקה הראשית — כתובת, כותרת Rimon וסימני גוף — תפסה גם את
+   * דף החסימה של אתרוג, שיושבת על אותה רשת. היא עוברת לגשש עם
+   * שלילה, וסימני הגוף שהאדם הוסיף עוברים איתה. הכתובת הראשית
+   * והכותרת יורדות; מארח הרמה נשמר, כי ממנו נקראת רמת הסינון.
+   */
+  const { url: _url, headers: _headers, ...rest } = markers;
+
+  const probeUrl = markers.url === undefined || markers.url === "https://www.bet365.com"
+    ? "http://xvideo.com/"
+    : markers.url;
+
+  const moved = {
+    url: probeUrl,
+    bodyContains: union(markers.bodyContains, ["safepage.neto.net.il"]),
+    bodyNotContains: ["safepage.etrog.net.il"],
+  };
+
   const repaired: Detection & { repairVersion: number } = {
     ...d,
     repairVersion: REPAIR_VERSION,
@@ -452,9 +548,11 @@ async function repairEditedRows(tx: TxClient): Promise<number> {
       asns: [...new Set([...(network.asns ?? []), 42925])],
     },
     httpMarkers: {
-      ...markers,
-      ...(markers.url === "https://www.bet365.com" ? { url: "http://xvideo.com/" } : {}),
-      bodyContains: union(markers.bodyContains, ["safepage.neto.net.il"]),
+      ...rest,
+      headers: {},
+      bodyContains: [],
+      probes: [...(markers.probes ?? []).filter((p) => p.url !== probeUrl), moved],
+      levelHosts: union(markers.levelHosts, [new URL(probeUrl).hostname]),
     },
   };
 
@@ -463,7 +561,7 @@ async function repairEditedRows(tx: TxClient): Promise<number> {
     [JSON.stringify(repaired)],
   );
 
-  console.log("  · רימון תוקנה: טווחי AS42925, ASN, ודף החסימה ב-HTTP רגיל.");
+  console.log("  · רימון תוקנה: טווחי AS42925, ASN, ודף חסימה שאינו של אתרוג.");
 
   return 1;
 }

@@ -130,11 +130,57 @@ public sealed class PolicyBundle
              * שמפנה ל-safepage.neto.net.il עם level= של החשבון.
              * הבקשה יוצאת רק אחרי שהקו הוכח כשלה — ראה HasAnySignal.
              */
+            /*
+             * גשש עם שלילה, ולא כותרת: דף החסימה של אתרוג נושא את
+             * אותה כותרת Rimon ואת אותו urllevel=. רימון אינה תובעת
+             * דף שמפנה לאתרוג. ראה הכלל של אתרוג למטה.
+             */
+            HttpMarkers = new HttpMarkerRule
+            {
+                Probes =
+                [
+                    new HttpProbeRule
+                    {
+                        Url = "http://xvideo.com/",
+                        BodyContains = ["safepage.neto.net.il", "cause=url_level", "urllevel="],
+                        BodyNotContains = ["safepage.etrog.net.il"]
+                    }
+                ],
+                LevelHosts = ["xvideo.com"]
+            }
+        },
+        new ProviderRule
+        {
+            Id = "etrog",
+            DisplayName = "אתרוג",
+            TrustLevel = TrustLevel.High,
+
+            /*
+             * אתרוג יושבת על הרשת של רימון.
+             *
+             * נמדד ב-29.11.2026 מקו של אתרוג: הכתובת 213.151.47.19
+             * ב-AS42925, ותעודת Netspark על אתרים חסומים — בדיוק
+             * כמו רימון. הקו והתעודה אינם מבדילים בין השתיים.
+             *
+             * מה שמבדיל הוא יעד ההפניה בדף החסימה:
+             * safepage.etrog.net.il. על קו של אתרוג הוא נותן לה
+             * וקטור אחד יותר מלרימון, והיא הנבחרת; על קו של רימון
+             * הוא חסר, ורימון נבחרת.
+             */
+            TlsIssuer = new TlsIssuerRule
+            {
+                Patterns = ["*Netspark*"],
+                Probes = ["www.bet365.com"]
+            },
+            Network = new NetworkIdentityRule
+            {
+                Asns = [42925],
+                Cidrs = [.. RimonPrefixes]
+            },
             HttpMarkers = new HttpMarkerRule
             {
                 Url = "http://xvideo.com/",
-                Headers = new Dictionary<string, string> { ["Rimon"] = "*" },
-                BodyContains = ["safepage.neto.net.il", "cause=url_level", "urllevel="],
+                BodyContains = ["safepage.etrog.net.il"],
                 LevelHosts = ["xvideo.com"]
             }
         }
