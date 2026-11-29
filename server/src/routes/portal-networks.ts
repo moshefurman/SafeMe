@@ -528,6 +528,26 @@ export async function registerNetworkRoutes(
       // היה מציג את הערך החדש עד לרענון, והמשתמש היה חושב שהגדיר.
       if (changed === 0) return reply.code(404).send({ error: "הדייר אינו קיים" });
 
+      /*
+       * בחירה באחת משלוש הרמות מבטלת הגדרה ידנית של החשבון.
+       *
+       * השורה הידנית ב-connection_rules גוברת על העמודה, ולכן בלי
+       * המחיקה הבחירה כאן נשמרת, מוצגת, ואינה משפיעה על דבר. טבלה
+       * חסרה (לפני 0049) אינה שגיאה.
+       */
+      await withPlatform(
+        pool,
+        { userId: session.user.userId, reason: "ביטול הגדרת חיבור ידנית" },
+        async (tx) => {
+          await tx.query(
+            "DELETE FROM connection_rules WHERE tenant_id = $1 AND group_id IS NULL AND device_id IS NULL",
+            [tenantId],
+          );
+        },
+      ).catch((error: unknown) => {
+        if ((error as { code?: string }).code !== "42P01") throw error;
+      });
+
       await audit(pool, session, {
         action: "settings.networkPolicy",
         tenantId,

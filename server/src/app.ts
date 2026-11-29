@@ -30,6 +30,7 @@ import { initTrusteeGate } from "./auth/trustee.ts";
 import { initEaseGate } from "./auth/ease.ts";
 import { startBillingNoticeWorker } from "./workers/billing-notice-worker.ts";
 import { registerSetupRoutes } from "./routes/portal-setup.ts";
+import { registerConnectionRuleRoutes } from "./routes/portal-connection-rules.ts";
 import { setWhitelistServiceUrls } from "./policy/whitelist.ts";
 import { registerPlatformTenantRoutes } from "./routes/platform-tenants.ts";
 import { registerBillingRoutes } from "./routes/portal-billing.ts";
@@ -332,6 +333,7 @@ export async function buildApp(options: BuildOptions = {}): Promise<App> {
   await registerWhitelistRoutes(fastify, { pool, config, signer, fetch: options.whitelistFetch });
   await registerGroupRoutes(fastify, { pool, config, signer, fetch: options.whitelistFetch });
   await registerSetupRoutes(fastify, { pool, config, mailer });
+  await registerConnectionRuleRoutes(fastify, { pool, config, signer });
   await registerExtensionRoutes(fastify);
 
   // הסורק שמזהה מחשבים ששתקו.

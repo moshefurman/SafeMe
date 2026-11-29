@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 
 import { api, ApiError } from "../api";
 import { BlockRules } from "../components/BlockRules";
+import { ConnectionRules } from "../components/ConnectionRules";
 import type {
   NetworkApproval,
-  NetworkPolicy,
   NetworkRow,
   NetworksResponse,
 } from "../types";
@@ -19,22 +19,6 @@ import type {
  * "רשת לא מוכרת" מאשר מתוך עייפות. הורה שרואה "שער בטווח של שיתוף
  * אינטרנט מאייפון" מחליט.
  */
-
-const POLICY_LABELS: Record<NetworkPolicy, { title: string; detail: string }> = {
-  strict: {
-    title: "מחמיר",
-    detail: "כל רשת חדשה נחסמת עד שתאושר כאן, גם אם היא מסוננת.",
-  },
-  balanced: {
-    title: "מאוזן",
-    detail:
-      "רשת חדשה שכבר עוברת דרך ספק סינון מאושר מותרת אוטומטית. כל השאר ממתין לאישורך.",
-  },
-  lenient: {
-    title: "מקל",
-    detail: "כל רשת חדשה מותרת, ונשלחת התראה. מתאים למעקב בלבד, לא לחסימה.",
-  },
-};
 
 const APPROVAL_LABELS: Record<NetworkApproval, string> = {
   pending: "ממתינה לאישור",
@@ -113,22 +97,6 @@ export function Networks(): JSX.Element {
     [load],
   );
 
-  const setPolicy = useCallback(
-    async (networkPolicy: NetworkPolicy) => {
-      setBusy("policy");
-
-      try {
-        await api.post("/api/portal/v1/settings/network-policy", { networkPolicy });
-        await load();
-      } catch (e) {
-        setError(e instanceof ApiError ? e.message : "שינוי ההגדרה נכשל");
-      } finally {
-        setBusy(null);
-      }
-    },
-    [load],
-  );
-
   if (error && data === null) return <p className="error">{error}</p>;
   if (data === null) return <p className="muted">טוען…</p>;
 
@@ -174,33 +142,11 @@ export function Networks(): JSX.Element {
         </section>
       )}
 
-      <section className="policy-block">
-        <h3>מה לעשות כשמחשב מתחבר לרשת חדשה</h3>
-
-        <div className="policy-options">
-          {(Object.keys(POLICY_LABELS) as NetworkPolicy[]).map((key) => (
-            <label
-              key={key}
-              className={`policy-option${data.policy === key ? " selected" : ""}`}
-            >
-              <input
-                type="radio"
-                name="network-policy"
-                checked={data.policy === key}
-                disabled={busy !== null}
-                onChange={() => void setPolicy(key)}
-              />
-              <span className="policy-title">{POLICY_LABELS[key].title}</span>
-              <span className="policy-detail">{POLICY_LABELS[key].detail}</span>
-            </label>
-          ))}
-        </div>
-
-        <p className="muted small">
-          שיתוף אינטרנט מטלפון שזוהה בוודאות נחסם בכל ההגדרות, גם במקל. זו דרך
-          העקיפה השכיחה ביותר, והיא לעולם אינה מסוננת.
-        </p>
-      </section>
+      {/*
+        הגדרות החיבור של החשבון: שלוש הרמות, והגדרה ידנית לפי שם ולפי
+        סינון. חריגה לקבוצה או למחשב נקבעת בלשונית "הגדרות גלישה".
+      */}
+      <ConnectionRules scope={{ kind: "account" }} />
 
       <BlockRules />
 

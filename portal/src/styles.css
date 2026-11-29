@@ -2905,3 +2905,79 @@ html.a11y-no-motion *::after {
 }
 
 .setup-strip { margin-bottom: 14px; }
+
+/* ══════════════════════════════════════════════════ הגדרות חיבור */
+
+.policy-option.off { opacity: 0.55; cursor: not-allowed; }
+
+.conn-custom {
+  display: grid;
+  gap: 18px;
+  margin-top: 14px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.conn-part h4 { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
+.conn-part > p { margin: 0 0 10px; max-width: 68ch; line-height: 1.6; }
+
+.conn-names,
+.conn-providers {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  max-width: 560px;
+}
+
+.conn-names li,
+.conn-providers li {
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+.conn-names li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.conn-names li span { font-family: var(--mono); font-size: 13.5px; min-width: 0; overflow-wrap: anywhere; }
+.conn-names li button { padding: 3px 10px; font-size: 12.5px; }
+
+.conn-add { display: flex; gap: 8px; max-width: 560px; }
+.conn-add input { flex: 1; min-width: 0; }
+
+.conn-providers li.on { border-color: var(--accent); background: var(--accent-soft); }
+
+.conn-provider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.conn-provider input,
+.conn-levels input { width: auto; flex: none; }
+
+.conn-provider b { font-weight: 500; }
+.conn-provider .muted { margin-inline-start: auto; }
+
+.conn-levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 13.5px;
+}
+
+.conn-levels label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+
+.conn-save { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ConnectionRules } from "../components/ConnectionRules";
 
 import { api } from "../api";
 import { DeviceFloor } from "../components/DeviceFloor";
@@ -167,6 +168,10 @@ export function Browsing({
             <>
               <Networks />
 
+              {(devices.length > 0 || fleet.groups.length > 0) && (
+                <ConnectionOverride fleet={fleet} />
+              )}
+
               {devices.length > 0 && (
                 <NetworksForDevice
                   fleet={fleet}
@@ -200,6 +205,55 @@ export function Browsing({
         </>
       )}
     </>
+  );
+}
+
+/**
+ * הגדרות חיבור שונות לקבוצה או למחשב אחד.
+ *
+ * ההגדרה של החשבון היא ברירת המחדל, והיא נקבעת למעלה. כאן בוחרים
+ * קבוצה או מחשב וקובעים להם הגדרה משלהם. הקובע הוא הספציפי ביותר:
+ * מחשב, אחריו הקבוצה שלו, אחריה החשבון.
+ *
+ * הבורר כאן נפרד מהבורר של שאר הלשוניות. מי שהגיע מלוח הבקרה של
+ * מחשב אינו אמור לקבוע לו חריגה רק משום שהוא נבחר במקום אחר.
+ */
+function ConnectionOverride({ fleet }: { fleet: Fleet }): JSX.Element | null {
+  const devices = fleet.devices ?? [];
+
+  const [target, setTarget] = useState<Scope | null>(null);
+
+  const first: Scope | null = fleet.groups[0]
+    ? { kind: "group", id: fleet.groups[0].id }
+    : devices[0]
+      ? { kind: "device", id: devices[0].id }
+      : null;
+
+  const current = target ?? first;
+
+  if (current === null || current.kind === "account") return null;
+
+  return (
+    <section style={{ marginTop: 26 }}>
+      <h3>הגדרות חיבור לקבוצה או למחשב אחד</h3>
+
+      <p className="muted small scope-note">
+        ההגדרה שלמעלה חלה על כל החשבון. כאן אפשר לקבוע הגדרה אחרת לקבוצה או
+        למחשב בודד. הגדרה של מחשב גוברת על זו של הקבוצה שלו, ושתיהן על החשבון.
+      </p>
+
+      <div className="scope-row">
+        <ScopePicker
+          fleet={fleet}
+          kinds={["group", "device"]}
+          value={current}
+          onChange={setTarget}
+          label="על מי"
+        />
+      </div>
+
+      <ConnectionRules scope={current} />
+    </section>
   );
 }
 

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { findBlock, type BlockMatch, type BlockRule } from "./blocklist.ts";
+import { matchCustom, type CustomRules } from "./rules.ts";
 import {
   classifyHotspot,
   normalizeMac,
@@ -58,6 +59,17 @@ export interface NetworkContext extends NetworkFingerprint {
 
   /** הספק שעבורו ניתן האישור. null ברשת שלא אושרה, או שאושרה לפני שהשדה היה קיים. */
   approvedIsp?: string | null;
+
+  /**
+   * הגדרה ידנית של רשתות מותרות, כשהיא חלה על המחשב. ראו rules.ts.
+   *
+   * כשהיא קיימת היא מחליפה את שלב המדיניות: רשת חדשה שעונה עליה
+   * מותרת, ורשת שאינה עונה ממתינה לאישור.
+   */
+  custom?: CustomRules | null;
+
+  /** רמת הסינון כפי שהספק מדווח, כשהסוכן קרא אותה. */
+  filterLevel?: string | null;
 }
 
 /**
@@ -220,6 +232,43 @@ export function decideNetwork(context: NetworkContext): NetworkDecision {
       reason: blocked.reason,
       hotspot,
       blockedBy: blocked,
+    };
+  }
+
+  /*
+   * ---- 5א. הגדרה ידנית ----
+   *
+   * במקום המדיניות, ולא לפניה: כל מה שלמעלה (חסימה ואישור מפורשים,
+   * נקודה חמה, הרשימה השחורה) חל באותה מידה, וההגדרה הידנית עונה
+   * רק על השאלה שהמדיניות עונה עליה. מה עושים עם רשת חדשה.
+   *
+   * רשת שעונה נרשמת כמאושרת, כמו ברמה המאוזנת. מכאן והלאה היא
+   * רשת מוכרת, והחלפת ספק האינטרנט שמאחוריה שוללת את האישור כמו
+   * בכל רשת מאושרת.
+   */
+  if (context.custom) {
+    const match = matchCustom(context.custom, {
+      ssid: context.ssid ?? null,
+      provider: context.detectedProvider ?? null,
+      level: context.filterLevel ?? null,
+    });
+
+    if (match !== null) {
+      return {
+        action: "allow",
+        autoApprove: true,
+        notify: true,
+        reason: match.reason,
+        hotspot,
+      };
+    }
+
+    return {
+      action: "await_approval",
+      autoApprove: false,
+      notify: true,
+      reason: "רשת חדשה שאינה עומדת בהגדרות החיבור של החשבון. ממתינה לאישור.",
+      hotspot,
     };
   }
 

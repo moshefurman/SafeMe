@@ -1,4 +1,5 @@
 import type pg from "pg";
+import { effectiveRule } from "./rules.ts";
 
 import type { BlockRule } from "./blocklist.ts";
 import {
@@ -116,6 +117,9 @@ export async function trackNetwork(
 
   const policy = policyRow.rows[0]?.network_policy ?? "balanced";
 
+  // ההגדרה שחלה על המחשב הזה: שלו, של הקבוצה שלו, או של החשבון
+  const rule = await effectiveRule(tx, device.tenantId, device.deviceId, policy);
+
   const ruleRows = await tx.query<BlockRule>(
     `SELECT id, kind, pattern, note, enabled
        FROM network_block_rules
@@ -161,7 +165,10 @@ export async function trackNetwork(
 
   const decision = decideNetwork({
     ...identity,
-    policy,
+    // בהגדרה ידנית המדיניות אינה נשאלת; הערך כאן הוא רק ברירת מחדל בטוחה
+    policy: rule.mode === "custom" ? "strict" : rule.mode,
+    custom: rule.custom,
+    filterLevel,
     approval: known?.approval ?? null,
     detectedProvider,
     blockRules: ruleRows.rows,

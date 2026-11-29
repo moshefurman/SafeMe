@@ -75,7 +75,34 @@ export async function blockUntilApproved(pool: pg.Pool, tenantId: string): Promi
       [tenantId],
     );
 
-    return r.rows[0]?.network_policy === "strict";
+    if (r.rows[0]?.network_policy === "strict") return true;
+
+    /*
+     * גם חשבון בהגדרה ידנית חוסם רשת חדשה עד שתגיע הכרעה.
+     *
+     * בהגדרה ידנית רשת שאינה עונה ממתינה לאישור, בדיוק כמו במחמיר,
+     * ולכן אותו חלון קיים: בלי הדגל, מחשב שעבר לרשת חדשה היה
+     * גולש בה עד הפעימה הבאה. טבלה חסרה (לפני 0049) אינה שגיאה.
+     */
+    try {
+      await tx.query("SAVEPOINT connection_rules_hold");
+
+      const custom = await tx.query(
+        `SELECT 1 FROM connection_rules
+          WHERE tenant_id = $1 AND group_id IS NULL AND device_id IS NULL AND mode = 'custom'`,
+        [tenantId],
+      );
+
+      await tx.query("RELEASE SAVEPOINT connection_rules_hold");
+
+      return custom.rows.length > 0;
+    } catch (error) {
+      await tx.query("ROLLBACK TO SAVEPOINT connection_rules_hold").catch(() => undefined);
+
+      if ((error as { code?: string }).code === "42P01") return false;
+
+      throw error;
+    }
   });
 }
 
