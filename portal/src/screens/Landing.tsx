@@ -80,7 +80,6 @@ const PANELS = [
   { id: "lp-who", label: "למי זה מתאים" },
   { id: "lp-principle", label: "העיקרון" },
   { id: "lp-faq", label: "שאלות" },
-  { id: "lp-start", label: "להתחיל" },
 ] as const;
 
 /**
@@ -720,58 +719,6 @@ export function Landing({
             <h2 className="lp-h2">שאלות ותשובות</h2>
 
             <Faq />
-          </div>
-        </section>
-
-        {/* ─────────────────────────────────── קריאה לפעולה */}
-
-        <section
-          className="lp-panel"
-          id="lp-start"
-          role="tabpanel"
-          data-panel={7}
-          aria-label={PANELS[7].label}
-        >
-          <div className="lp-inner lp-final">
-            <h2 className="lp-h2">30 יום. בלי כרטיס אשראי. בלי התחייבות.</h2>
-
-            <p className="lp-sub lp-centered">
-              מתקינים על מחשב אחד ורואים איך זה מרגיש. אם זה לא מתאים — פשוט
-              מסירים בסוף הניסיון.
-            </p>
-
-            <div className="lp-cta-row">
-              <button className="lp-btn primary" onClick={onStart}>
-                התחל עכשיו
-              </button>
-
-              <button className="lp-btn" onClick={onLogin}>
-                יש לי חשבון: לאזור האישי
-              </button>
-            </div>
-
-            {/*
-              מסלול נפרד לגמרי, ולכן הוא מופרד גם ויזואלית.
-
-              מי שמגיע לכאן אינו רוצה לנהל מחשב אלא לנטרל אותו, ואין
-              לו צורך בחשבון. הצגתו ככפתור שלישי בשורה היה מזמין
-              לחיצה בטעות על פעולה שאין ממנה חזרה.
-            */}
-            <div className="lp-blocker">
-              <p className="lp-blocker-title">רק לחסום מחשב, בלי חשבון?</p>
-
-              <p className="lp-blocker-body">
-                יש מסלול נפרד: המחשב נשאר בלי אינטרנט כלל, וההסרה מחייבת קוד
-                חד-פעמי מהמוקד שנוצר מול המחשב הזה בלבד. בתשלום, ובלי דרך
-                לבטל מהמחשב עצמו.
-              </p>
-
-              <a className="lp-blocker-link" href="/d/blocker">
-                הורדת גרסת החסימה
-              </a>
-            </div>
-
-            <p className="lp-fineprint">Filter+‎ · סינון אינטרנט למשרדים, לארגונים ולבית</p>
           </div>
         </section>
       </div>
