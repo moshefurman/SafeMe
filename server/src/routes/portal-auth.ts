@@ -309,26 +309,25 @@ export async function registerPortalAuthRoutes(
     /*
      * כניסת צוות רק מכתובת הניהול, כשהיא מוגדרת.
      *
-     * נבדק אחרי שהסיסמה אומתה, כדי שהתשובה לא תסגיר למי שמנחש
-     * אילו כתובות שייכות לצוות. הבדיקה נשענת על הכותרת Origin,
-     * שהדפדפן שולח בכל בקשת POST ושדף באתר אחר אינו יכול לזייף.
+     * הדחייה זהה בדיוק לסיסמה שגויה: אותו קוד ואותה הודעה. הודעה
+     * שמפנה לכתובת הניהול הייתה אומרת למי שמנסה סיסמאות גנובות
+     * באתר של הלקוחות שתי עובדות שאין לו: שהסיסמה נכונה, ושהחשבון
+     * שייך לצוות. איש צוות יודע לאן להיכנס; מה שקרה נרשם ביומן.
      *
-     * בקשה בלי הכותרת עוברת. היא אינה מגיעה מדפדפן, ודחייה שלה
-     * הייתה נועלת את הצוות בחוץ ברגע שמתווך כלשהו בדרך יפסיק
-     * להעביר אותה. ההגנה כאן היא מפני כניסת צוות מהאתר של
-     * הלקוחות, ולא מפני מי שכבר מחזיק סיסמה וקוד.
+     * הבדיקה נשענת על הכותרת Origin, שהדפדפן שולח בכל בקשת POST
+     * ושדף באתר אחר אינו יכול לזייף. בקשה בלי הכותרת עוברת: היא
+     * אינה מגיעה מדפדפן, ודחייה שלה הייתה נועלת את הצוות בחוץ
+     * ברגע שמתווך כלשהו בדרך יפסיק להעביר אותה.
      */
     if (config.ADMIN_URL && (user.role === "platform_admin" || user.role === "support_operator")) {
       const origin = request.headers.origin;
       const adminOrigin = new URL(config.ADMIN_URL).origin;
 
       if (typeof origin === "string" && origin !== adminOrigin) {
+        await recordAttempt(pool, email, ip, false, "password");
         await audit(pool, { action: "auth.login.wrong_site", actorId: user.id, ip });
 
-        return reply.code(403).send({
-          error: `כניסת צוות נעשית בכתובת ${adminOrigin}`,
-          adminUrl: adminOrigin,
-        });
+        return reply.code(401).send({ error: "אימייל או סיסמה שגויים" });
       }
     }
 
