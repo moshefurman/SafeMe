@@ -29,8 +29,8 @@ import type { UserRole } from "./rbac.ts";
  * יכול לשלוח את הכותרת בעצמו. הוא מגן מפני המצב הנפוץ, מחשב שנשאר
  * פתוח, ומפני גניבה מגן הגבול העליון.
  */
-const SESSION_TTL_HOURS = 8;
-export const SESSION_IDLE_MINUTES = 30;
+const SESSION_TTL_HOURS = 1;
+export const SESSION_IDLE_MINUTES = 10;
 
 /** הכותרת שבה הפורטל מסמן בקשה שנשלחה בזמן פעילות של אדם. */
 export const ACTIVE_HEADER = "x-filterplus-active";

@@ -74,7 +74,7 @@ export function App() {
   const [trustee, setTrustee] = useState<{ token: string; by: string | null } | null>(null);
 
   /*
-   * ההפעלה נותקה באמצע העבודה: חצי שעה בלי פעילות, או שמונה שעות
+   * ההפעלה נותקה באמצע העבודה: עשר דקות בלי פעילות, או שעה
    * מאז הכניסה. חוזרים למסך הכניסה עם הסבר, במקום להשאיר את
    * המשתמש מול פורטל שכל כפתור בו נכשל.
    *
@@ -94,7 +94,7 @@ export function App() {
       setCsrfToken(null);
       setMe(null);
       setGate("login");
-      setExpiredNotice("החיבור נותק אחרי זמן בלי פעילות. יש להתחבר שוב.");
+      setExpiredNotice("החיבור נותק: עברו עשר דקות בלי פעילות, או שעה מאז הכניסה. יש להתחבר שוב.");
     });
 
     return () => setSessionExpiredHandler(null);
