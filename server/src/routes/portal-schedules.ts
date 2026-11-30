@@ -10,7 +10,12 @@ import type { ActiveSession } from "../auth/session.ts";
 import type { Config } from "../config.ts";
 import type { Signer } from "../crypto/signing.ts";
 import { composeDeviceOverlay } from "../policy/device-overlay.ts";
-import { loadSchedules, describeSchedule } from "../policy/schedules.ts";
+import {
+  loadSchedules,
+  loadTenantSchedules,
+  hasTenantSchedules,
+  describeSchedule,
+} from "../policy/schedules.ts";
 
 /**
  * חלונות זמן שבהם המחשב חסום.
@@ -116,6 +121,168 @@ export async function registerScheduleRoutes(
       return (r.rowCount ?? 0) > 0;
     });
   }
+
+  // ---------------------------------------------------------------- כל החשבון
+
+  const NOT_READY_54 = "שעות חסימה לכל החשבון דורשות את מיגרציה 0054, והיא עוד לא רצה.";
+
+  /**
+   * מרכיב מחדש את כל מחשבי החשבון.
+   *
+   * שעות החשבון חלות על כל מחשב שאין לו שעות משלו ואין לקבוצה שלו.
+   * ההרכבה עצמה יודעת לא לעשות דבר למחשב שהשינוי אינו נוגע לו.
+   * מחשב אחד שנכשל אינו עוצר את השאר, אבל נרשם.
+   */
+  async function republishAll(tenantId: string, publishedBy: string): Promise<void> {
+    const ids = await withTenant(pool, tenantId, async (tx) => {
+      const r = await tx.query<{ id: string }>(
+        "SELECT id FROM devices WHERE tenant_id = $1",
+        [tenantId],
+      );
+
+      return r.rows.map((row) => row.id);
+    });
+
+    for (const deviceId of ids) {
+      try {
+        await composeDeviceOverlay(pool, signer, { tenantId, deviceId, publishedBy });
+      } catch (error) {
+        app.log.error({ err: error, deviceId }, "הרכבת מדיניות אחרי שינוי בשעות החשבון נכשלה.");
+      }
+    }
+  }
+
+  app.get(
+    "/api/portal/v1/account/schedules",
+    { preHandler: [...base, guards.requirePermission("devices.viewOwn")] },
+    async (request, reply) => {
+      const tenantId = request.portal!.session.user.tenantId;
+
+      if (!tenantId) return reply.send({ available: false, schedules: [] });
+
+      const view = await withTenant(pool, tenantId, async (tx) => ({
+        available: await hasTenantSchedules(tx),
+        rows: await loadTenantSchedules(tx, tenantId),
+      }));
+
+      return reply.send({
+        available: view.available,
+        schedules: view.rows.map((row) => ({
+          id: row.id,
+          days: row.days,
+          from: row.from_time.slice(0, 5),
+          to: row.to_time.slice(0, 5),
+          label: row.label,
+          enabled: row.enabled,
+          description: describeSchedule(row),
+        })),
+      });
+    },
+  );
+
+  app.post(
+    "/api/portal/v1/account/schedules",
+    { preHandler: [...base, guards.requirePermission("devices.lockout")] },
+    async (request, reply) => {
+      const session = request.portal!.session;
+      const tenantId = session.user.tenantId;
+
+      if (!tenantId) return reply.code(400).send({ error: "החשבון אינו משויך לדייר" });
+
+      const parsed = scheduleBody.safeParse(request.body);
+
+      if (!parsed.success) {
+        return reply.code(400).send({
+          error: parsed.error.issues[0]?.message ?? "בקשה לא תקינה",
+        });
+      }
+
+      if (parsed.data.from === parsed.data.to) {
+        return reply.code(400).send({
+          error: "שעת ההתחלה והסיום זהות, ולכן לא ייחסם דבר.",
+        });
+      }
+
+      const id = await withTenant(pool, tenantId, async (tx) => {
+        if (!(await hasTenantSchedules(tx))) return null;
+
+        const r = await tx.query<{ id: string }>(
+          `INSERT INTO tenant_schedules
+             (tenant_id, days, from_time, to_time, label, created_by)
+           VALUES ($1, $2::smallint[], $3::time, $4::time, $5, $6)
+           RETURNING id`,
+          [
+            tenantId,
+            parsed.data.days,
+            parsed.data.from,
+            parsed.data.to,
+            parsed.data.label ?? null,
+            session.user.userId,
+          ],
+        );
+
+        return r.rows[0]!.id;
+      });
+
+      if (id === null) return reply.code(503).send({ error: NOT_READY_54 });
+
+      await republishAll(tenantId, session.user.userId);
+
+      await audit(pool, session, {
+        action: "account.schedule.added",
+        tenantId,
+        payload: { from: parsed.data.from, to: parsed.data.to, days: parsed.data.days },
+      });
+
+      return reply.send({
+        ok: true,
+        id,
+        note: "המחשבים יקבלו את השינוי בפעימה הבאה, בדרך כלל תוך שלוש דקות.",
+      });
+    },
+  );
+
+  app.delete<{ Params: { scheduleId: string } }>(
+    "/api/portal/v1/account/schedules/:scheduleId",
+    { preHandler: [...base, guards.requirePermission("devices.lockout")] },
+    async (request, reply) => {
+      const session = request.portal!.session;
+      const tenantId = session.user.tenantId;
+
+      if (!tenantId) return reply.code(400).send({ error: "החשבון אינו משויך לדייר" });
+
+      if (!z.string().uuid().safeParse(request.params.scheduleId).success) {
+        return reply.code(404).send({ error: "שעות החסימה אינן קיימות" });
+      }
+
+      if (await trusteeGate(request, reply, "למחוק שעות חסימה של כל החשבון")) return reply;
+
+      const removed = await withTenant(pool, tenantId, async (tx) => {
+        if (!(await hasTenantSchedules(tx))) return false;
+
+        const r = await tx.query(
+          "DELETE FROM tenant_schedules WHERE id = $1 AND tenant_id = $2",
+          [request.params.scheduleId, tenantId],
+        );
+
+        return (r.rowCount ?? 0) > 0;
+      });
+
+      if (!removed) return reply.code(404).send({ error: "שעות החסימה אינן קיימות" });
+
+      await republishAll(tenantId, session.user.userId);
+
+      await audit(pool, session, {
+        action: "account.schedule.removed",
+        tenantId,
+        payload: { scheduleId: request.params.scheduleId },
+      });
+
+      return reply.send({ ok: true });
+    },
+  );
+
+  // ---------------------------------------------------------------- מחשב אחד
 
   app.get<{ Params: { id: string } }>(
     "/api/portal/v1/devices/:id/schedules",

@@ -21,16 +21,34 @@ interface Schedule {
   description: string;
 }
 
-function Schedules({ base, group }: { base: string; group: boolean }): JSX.Element {
+type Level = "device" | "group" | "account";
+
+const INTRO: Record<Level, string> = {
+  device: "בשעות האלה המחשב לא יוכל לגלוש. בשאר הזמן הגלישה פתוחה. הזמן הוא לפי השעון של המחשב עצמו. כשאין למחשב שעות משלו, חלות עליו שעות הקבוצה שלו, ואם אין לה, שעות החשבון.",
+  group: "בשעות האלה מחשבי הקבוצה לא יוכלו לגלוש. מחשב שהוגדרו לו שעות משלו פועל לפי השעות שלו, ולא לפי הקבוצה. כשאין לקבוצה שעות, חלות עליה שעות החשבון.",
+  account: "בשעות האלה כל מחשבי החשבון לא יוכלו לגלוש, כל מחשב לפי השעון שלו. קבוצה או מחשב שהוגדרו להם שעות משלהם פועלים לפיהן, ולא לפי החשבון.",
+};
+
+const EMPTY: Record<Level, string> = {
+  device: "למחשב אין שעות משלו.",
+  group: "לקבוצה אין שעות משלה.",
+  account: "מחשבי החשבון יכולים לגלוש בכל שעה, חוץ ממי שהוגדרו לו שעות משלו.",
+};
+
+function Schedules({ base, level }: { base: string; level: Level }): JSX.Element {
   const [rows, setRows] = useState<Schedule[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // שעות לכל החשבון דורשות טבלה שהשרת עשוי עוד לא להחזיק
+  const [ready, setReady] = useState(true);
+
   const load = useCallback(async () => {
     try {
-      const r = await api.get<{ schedules: Schedule[] }>(base);
+      const r = await api.get<{ schedules: Schedule[]; available?: boolean }>(base);
 
+      setReady(r.available !== false);
       setRows(r.schedules);
       setError(null);
     } catch (e) {
@@ -86,16 +104,16 @@ function Schedules({ base, group }: { base: string; group: boolean }): JSX.Eleme
       {error !== null && <p className="error">{error}</p>}
       {note !== null && <p className="ok">{note}</p>}
 
-      <p className="muted small">
-        {group
-          ? "בשעות האלה מחשבי הקבוצה לא יוכלו לגלוש. מחשב שהוגדרו לו שעות משלו פועל לפי השעות שלו, ולא לפי הקבוצה."
-          : "בשעות האלה המחשב לא יוכל לגלוש. בשאר הזמן הגלישה פתוחה. הזמן הוא לפי השעון של המחשב עצמו."}
-      </p>
+      <p className="muted small">{INTRO[level]}</p>
+
+      {!ready && (
+        <p className="warn-text">שעות חסימה לכל החשבון עוד אינן זמינות בשרת.</p>
+      )}
 
       {rows !== null && rows.length === 0 ? (
         <p className="state-line">
           <b>אין שעות חסימה.</b>{" "}
-          {group ? "מחשבי הקבוצה יכולים לגלוש בכל שעה." : "המחשב יכול לגלוש בכל שעה."}
+          {EMPTY[level]}
         </p>
       ) : (
         <table className="rows">
@@ -114,15 +132,19 @@ function Schedules({ base, group }: { base: string; group: boolean }): JSX.Eleme
         </table>
       )}
 
-      <ScheduleForm busy={busy} onAdd={add} />
+      {ready && <ScheduleForm busy={busy} onAdd={add} />}
     </div>
   );
 }
 
 export function DeviceSchedules({ deviceId }: { deviceId: string }): JSX.Element {
-  return <Schedules base={`/api/portal/v1/devices/${deviceId}/schedules`} group={false} />;
+  return <Schedules base={`/api/portal/v1/devices/${deviceId}/schedules`} level="device" />;
 }
 
 export function GroupSchedules({ groupId }: { groupId: string }): JSX.Element {
-  return <Schedules base={`/api/portal/v1/groups/${groupId}/schedules`} group />;
+  return <Schedules base={`/api/portal/v1/groups/${groupId}/schedules`} level="group" />;
+}
+
+export function AccountSchedules(): JSX.Element {
+  return <Schedules base="/api/portal/v1/account/schedules" level="account" />;
 }

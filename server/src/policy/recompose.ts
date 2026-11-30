@@ -5,6 +5,7 @@ import type { Signer } from "../crypto/signing.ts";
 
 import { republishTenantPolicy } from "./compose.ts";
 import { composeDeviceOverlay } from "./device-overlay.ts";
+import { hasTenantSchedules } from "./schedules.ts";
 
 /**
  * מרכיב מחדש את המדיניות של מחשבים שיש להם שכבה משלהם.
@@ -49,11 +50,17 @@ export async function rebuildAssignedPolicies(
 
   try {
     candidates = await withPlatform(pool, actor, async (tx) => {
+      // שעות של כל החשבון נוגעות לכל מחשביו. התנאי נוסף רק כשהטבלה קיימת.
+      const account = (await hasTenantSchedules(tx))
+        ? "OR EXISTS (SELECT 1 FROM tenant_schedules ts WHERE ts.tenant_id = d.tenant_id)"
+        : "";
+
       const r = await tx.query<{ device_id: string; tenant_id: string }>(
         `SELECT d.id AS device_id, d.tenant_id
            FROM devices d
           WHERE EXISTS (SELECT 1 FROM device_policy_assignments a WHERE a.device_id = d.id)
              OR EXISTS (SELECT 1 FROM device_schedules s WHERE s.device_id = d.id)
+             ${account}
              OR EXISTS (
                SELECT 1 FROM device_whitelist w
                 WHERE w.device_id = d.id AND (w.enabled OR w.learning_until > now())

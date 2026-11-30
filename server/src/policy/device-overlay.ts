@@ -15,7 +15,13 @@ import {
   type PolicyRow,
 } from "./compose.ts";
 import { assignPolicy } from "./publish.ts";
-import { loadSchedules, loadGroupSchedules, toRules, type ScheduleRow } from "./schedules.ts";
+import {
+  loadSchedules,
+  loadGroupSchedules,
+  loadTenantSchedules,
+  toRules,
+  type ScheduleRow,
+} from "./schedules.ts";
 import {
   buildWhitelistRule,
   learningActive,
@@ -134,6 +140,11 @@ async function loadInputs(pool: pg.Pool, tenantId: string, deviceId: string): Pr
       schedules = await loadGroupSchedules(tx, gid);
     } else {
       schedules = deviceSchedules;
+    }
+
+    // שעות החשבון חלות רק על מי שאין לו שעות משלו, ואין לקבוצה שלו
+    if (schedules.length === 0) {
+      schedules = await loadTenantSchedules(tx, tenantId);
     }
 
     if (gid !== null && !whitelist.enabled && !learningActive(whitelist)) {

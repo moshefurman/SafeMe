@@ -4,7 +4,7 @@ import { ConnectionRules } from "../components/ConnectionRules";
 import { api } from "../api";
 import { DeviceFloor } from "../components/DeviceFloor";
 import { DeviceNetworks } from "../components/DeviceNetworks";
-import { DeviceSchedules, GroupSchedules } from "../components/DeviceSchedules";
+import { AccountSchedules, DeviceSchedules, GroupSchedules } from "../components/DeviceSchedules";
 import { DeviceWhitelist } from "../components/DeviceWhitelist";
 import { GroupBrowserSettings } from "../components/GroupBrowserSettings";
 import { GroupWhitelist } from "../components/GroupWhitelist";
@@ -35,7 +35,7 @@ const TOPICS: ReadonlyArray<{ key: BrowsingTopic; label: string }> = [
 /** על מי כל נושא יכול לחול. הראשון הוא ברירת המחדל. */
 const KINDS: Record<BrowsingTopic, readonly ScopeKind[]> = {
   whitelist: ["device", "group"],
-  schedules: ["device", "group"],
+  schedules: ["account", "device", "group"],
   networks: ["account"],
   content: ["account", "group"],
   bypass: ["account"],
@@ -112,7 +112,8 @@ export function Browsing({
 
               {device?.group_name && (topic === "whitelist" || topic === "schedules") && (
                 <span className="muted small">
-                  המחשב שייך לקבוצה {device.group_name}. מה שמוגדר כאן למחשב גובר על הגדרת הקבוצה.
+                  המחשב שייך לקבוצה {device.group_name}. מה שמוגדר כאן למחשב גובר על הגדרת הקבוצה
+                  {topic === "schedules" ? " ועל הגדרת החשבון" : ""}.
                 </span>
               )}
             </div>
@@ -152,7 +153,7 @@ export function Browsing({
                 ? <DeviceSchedules deviceId={effective.id} />
                 : effective.kind === "group"
                   ? <GroupSchedules groupId={effective.id} />
-                  : null}
+                  : <AccountSchedules />}
             </div>
           )}
 

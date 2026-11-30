@@ -91,6 +91,48 @@ export async function loadGroupSchedules(
   return r.rows;
 }
 
+/*
+ * שעות החסימה של כל החשבון (מיגרציה 0054).
+ *
+ * המיגרציות מורצות ביד, ולכן הקוד עשוי לעלות לפני הטבלה. הבדיקה
+ * היא שאילתה שאינה נכשלת, כי שאילתה שנכשלה מבטלת את כל הטרנזקציה
+ * שסביבה. "קיימת" נשמר לתמיד; "חסרה" נבדק שוב אחרי חצי דקה.
+ */
+let tenantReady = false;
+let tenantCheckedAt = 0;
+
+export async function hasTenantSchedules(
+  tx: { query: pg.ClientBase["query"] },
+): Promise<boolean> {
+  if (tenantReady) return true;
+  if (Date.now() - tenantCheckedAt < 30_000) return false;
+
+  const r = await tx.query("SELECT 1 WHERE to_regclass('tenant_schedules') IS NOT NULL");
+
+  tenantReady = r.rows.length > 0;
+  tenantCheckedAt = Date.now();
+
+  return tenantReady;
+}
+
+/** שעות החסימה של כל החשבון. ריק גם כשהטבלה עוד אינה קיימת. */
+export async function loadTenantSchedules(
+  tx: { query: pg.ClientBase["query"] },
+  tenantId: string,
+): Promise<ScheduleRow[]> {
+  if (!(await hasTenantSchedules(tx))) return [];
+
+  const r = await tx.query<ScheduleRow>(
+    `SELECT id, days, from_time::text, to_time::text, label, enabled
+       FROM tenant_schedules
+      WHERE tenant_id = $1
+      ORDER BY from_time`,
+    [tenantId],
+  );
+
+  return r.rows;
+}
+
 const DAY_NAMES = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
 
 /**
