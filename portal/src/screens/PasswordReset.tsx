@@ -110,7 +110,7 @@ export function PasswordReset({
         ) : (
           <form onSubmit={(e) => void setNew(e)}>
             <p className="muted small">
-              הסיסמה חייבת להיות באורך עשרה תווים לפחות. אחרי השינוי כל החיבורים
+              הסיסמה חייבת להיות באורך 12 תווים לפחות. אחרי השינוי כל החיבורים
               הפתוחים לחשבון יינתקו.
             </p>
 
@@ -151,7 +151,7 @@ export function PasswordReset({
             <button
               className="primary"
               type="submit"
-              disabled={busy || mismatch || password.length < 10}
+              disabled={busy || mismatch || password.length < 12}
             >
               {busy ? "מחליף…" : "קבע סיסמה"}
             </button>

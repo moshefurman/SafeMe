@@ -65,7 +65,7 @@ const changeBody = z.object({
   current: z.string().min(1).max(200),
 
   /* אותו מינימום כמו בהרשמה ובאיפוס. מסלול רך יותר הוא הדרך העוקפת. */
-  next: z.string().min(10).max(200),
+  next: z.string().min(12).max(200),
 });
 
 const resetBody = z.object({
@@ -77,7 +77,7 @@ const resetBody = z.object({
    * מסלול איפוס עם דרישה רכה יותר הופך את עצמו לדרך העוקפת: מי
    * שרוצה סיסמה חלשה פשוט יאפס.
    */
-  password: z.string().min(10).max(200),
+  password: z.string().min(12).max(200),
 });
 
 const codeBody = z.object({
@@ -503,7 +503,7 @@ export async function registerPortalAuthRoutes(
     const parsed = resetBody.safeParse(request.body);
 
     if (!parsed.success) {
-      return reply.code(400).send({ error: "הסיסמה חייבת להיות באורך 10 תווים לפחות" });
+      return reply.code(400).send({ error: "הסיסמה חייבת להיות באורך 12 תווים לפחות" });
     }
 
     const hash = await hashPassword(parsed.data.password);
@@ -575,7 +575,7 @@ export async function registerPortalAuthRoutes(
       const session = request.portal!.session;
 
       if (!parsed.success) {
-        return reply.code(400).send({ error: "הסיסמה החדשה חייבת להיות באורך 10 תווים לפחות" });
+        return reply.code(400).send({ error: "הסיסמה החדשה חייבת להיות באורך 12 תווים לפחות" });
       }
 
       const stored = await withPlatform(pool, SYSTEM_ACTOR, async (tx) => {

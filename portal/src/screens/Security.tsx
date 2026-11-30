@@ -168,7 +168,7 @@ export function Security(): JSX.Element {
           </label>
 
           <p className="muted small">
-            עשרה תווים לפחות. אחרי ההחלפה כל שאר החיבורים לחשבון יינותקו, והחיבור
+            12 תווים לפחות. אחרי ההחלפה כל שאר החיבורים לחשבון יינותקו, והחיבור
             הנוכחי יישאר.
           </p>
 
@@ -182,7 +182,7 @@ export function Security(): JSX.Element {
           <button
             className="primary"
             type="submit"
-            disabled={pwBusy || nextPw.length < 10 || nextPw !== confirmPw}
+            disabled={pwBusy || nextPw.length < 12 || nextPw !== confirmPw}
           >
             {pwBusy ? "מחליף…" : "החלף סיסמה"}
           </button>
