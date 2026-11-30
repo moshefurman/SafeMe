@@ -140,6 +140,27 @@ export async function registerPlatformTicketRoutes(app: FastifyInstance, deps: D
   let notifyReady = false;
   let notifyCheckedAt = 0;
 
+  /*
+   * כל איש צוות יכול לכבות לעצמו את הדוא"ל (מיגרציה 0053).
+   *
+   * חסר שורה פירושו "שולחים": ברירת המחדל היא לקבל, ורק מי שכיבה
+   * נרשם. עד שהטבלה קיימת כולם מקבלים, כמו לפני שהמתג נוסף.
+   */
+  let prefsReady = false;
+  let prefsCheckedAt = 0;
+
+  async function hasPrefs(tx: { query: (sql: string) => Promise<{ rows: unknown[] }> }): Promise<boolean> {
+    if (prefsReady) return true;
+    if (Date.now() - prefsCheckedAt < 30_000) return false;
+
+    const r = await tx.query("SELECT 1 WHERE to_regclass('staff_ticket_prefs') IS NOT NULL");
+
+    prefsReady = r.rows.length > 0;
+    prefsCheckedAt = Date.now();
+
+    return prefsReady;
+  }
+
   function notifyStaff(ticketId: string, authorId: string, body: string, isNew: boolean): void {
     void (async () => {
       const found = await withPlatform(
@@ -169,6 +190,11 @@ export async function registerPlatformTicketRoutes(app: FastifyInstance, deps: D
 
           if (t.rows.length === 0) return null;
 
+          const optOut = (await hasPrefs(tx))
+            ? `AND NOT EXISTS (SELECT 1 FROM staff_ticket_prefs p
+                                WHERE p.user_id = u.id AND NOT p.mail_enabled)`
+            : "";
+
           // הבחירה והסימון בפקודה אחת, כדי ששתי הודעות סמוכות לא ישלחו שני מכתבים
           const r = await tx.query<{ user_id: string }>(
             `INSERT INTO staff_ticket_reads (user_id, ticket_id, read_at, notified_at)
@@ -178,6 +204,7 @@ export async function registerPlatformTicketRoutes(app: FastifyInstance, deps: D
                 AND u.role IN ('platform_admin', 'support_operator')
                 AND u.status = 'active'
                 AND u.id <> $2
+                ${optOut}
              ON CONFLICT (user_id, ticket_id) DO UPDATE SET notified_at = now()
               WHERE (staff_ticket_reads.notified_at IS NULL
                      OR staff_ticket_reads.notified_at <= staff_ticket_reads.read_at)
@@ -224,6 +251,7 @@ export async function registerPlatformTicketRoutes(app: FastifyInstance, deps: D
               base,
               "",
               "על הודעות נוספות בפנייה הזו לא יישלח דוא\"ל נוסף עד שתיפתח.",
+              "את הדוא\"ל הזה אפשר לכבות בלשונית \"פניות\", במתג שבראש המסך.",
               "",
               "— Filter+‎",
             ].join("\n"),
@@ -333,6 +361,60 @@ export async function registerPlatformTicketRoutes(app: FastifyInstance, deps: D
 
       throw error;
     }
+  });
+
+  // ---------------------------------------------------------------- ההעדפה שלי
+
+  app.get("/api/portal/v1/platform/tickets/prefs", { preHandler: staff }, async (request, reply) => {
+    const session = request.portal!.session;
+
+    const view = await withPlatform(
+      pool,
+      { userId: session.user.userId, reason: "פניות הצוות" },
+      async (tx) => {
+        if (!(await hasPrefs(tx))) return { available: false, mail: true };
+
+        const r = await tx.query<{ mail_enabled: boolean }>(
+          "SELECT mail_enabled FROM staff_ticket_prefs WHERE user_id = $1",
+          [session.user.userId],
+        );
+
+        return { available: true, mail: r.rows[0]?.mail_enabled ?? true };
+      },
+    );
+
+    return reply.send(view);
+  });
+
+  app.put("/api/portal/v1/platform/tickets/prefs", { preHandler: staff }, async (request, reply) => {
+    const session = request.portal!.session;
+    const parsed = z.object({ mail: z.boolean() }).safeParse(request.body);
+
+    if (!parsed.success) return reply.code(400).send({ error: "בקשה שגויה" });
+
+    const saved = await withPlatform(
+      pool,
+      { userId: session.user.userId, reason: "העדפת דואר בפניות הצוות" },
+      async (tx) => {
+        if (!(await hasPrefs(tx))) return false;
+
+        // כל איש צוות קובע רק לעצמו: המזהה נלקח מההפעלה, ולא מהבקשה
+        await tx.query(
+          `INSERT INTO staff_ticket_prefs (user_id, mail_enabled)
+           VALUES ($1, $2)
+           ON CONFLICT (user_id) DO UPDATE SET mail_enabled = $2, updated_at = now()`,
+          [session.user.userId, parsed.data.mail],
+        );
+
+        return true;
+      },
+    );
+
+    if (!saved) {
+      return reply.code(503).send({ error: "המתג דורש את מיגרציה 0053, והיא עוד לא רצה." });
+    }
+
+    return reply.send({ mail: parsed.data.mail });
   });
 
   // ---------------------------------------------------------------- מה שלא נקרא

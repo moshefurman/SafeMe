@@ -315,6 +315,31 @@ function TicketList({ onOpen }: { onOpen: (id: string) => void }): JSX.Element {
   const [formError, setFormError] = useState<string | null>(null);
   const composer = useComposer();
 
+  // האם לשלוח לי דוא"ל על הודעות חדשות. null: עוד לא נטען, או שהמתג לא זמין
+  const [mail, setMail] = useState<boolean | null>(null);
+  const [mailBusy, setMailBusy] = useState(false);
+
+  useEffect(() => {
+    api.get<{ available: boolean; mail: boolean }>(`${BASE}/prefs`)
+      .then((r) => setMail(r.available ? r.mail : null))
+      .catch(() => setMail(null));
+  }, []);
+
+  async function toggleMail(next: boolean): Promise<void> {
+    setMailBusy(true);
+    setError(null);
+
+    try {
+      const r = await api.put<{ mail: boolean }>(`${BASE}/prefs`, { mail: next });
+
+      setMail(r.mail);
+    } catch (e) {
+      setError(fail(e, "שמירת ההעדפה נכשלה"));
+    } finally {
+      setMailBusy(false);
+    }
+  }
+
   const load = useCallback(async () => {
     try {
       const r = await api.get<{ available: boolean; tickets: TicketRow[] }>(BASE);
@@ -391,6 +416,25 @@ function TicketList({ onOpen }: { onOpen: (id: string) => void }): JSX.Element {
         תקלות, שדרוגים ושאלות. כל פנייה היא שיחה: שואלים, עונים, מצרפים צילומי מסך,
         וסוגרים כשטופלה. רק אנשי הצוות רואים את המסך הזה.
       </p>
+
+      {mail !== null && (
+        <label className="check tk-mail">
+          <input
+            type="checkbox"
+            checked={mail}
+            disabled={mailBusy}
+            onChange={(e) => void toggleMail(e.target.checked)}
+          />
+          <span>
+            שלחו לי דוא"ל על הודעה חדשה בפניות
+            <span className="muted small">
+              {mail
+                ? " · דוא\"ל אחד לכל פנייה, עד שפותחים אותה."
+                : " · כבוי. ההתראה בפורטל ממשיכה לעבוד."}
+            </span>
+          </span>
+        </label>
+      )}
 
       {error !== null && <p className="error">{error}</p>}
 
