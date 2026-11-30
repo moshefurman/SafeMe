@@ -894,6 +894,27 @@ function InstallStep({
     }
   }
 
+  const [acting, setActing] = useState<string | null>(null);
+
+  async function act(invite: Invites["invites"][number], what: "cancel" | "resend") {
+    setActing(invite.id);
+    setError(null);
+    setNote(null);
+
+    try {
+      await api.post(`/api/portal/v1/install-invites/${invite.id}/${what}`);
+
+      setNote(what === "cancel"
+        ? `הזימון ל-${invite.email} בוטל. הקישור שנשלח אינו עובד עוד, והרישיון התפנה.`
+        : `נשלח זימון חדש ל-${invite.email}. הקישור הקודם אינו עובד עוד.`);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "הפעולה נכשלה");
+    } finally {
+      await load().catch(() => undefined);
+      setActing(null);
+    }
+  }
+
   async function finish() {
     const fresh = await onRefresh();
 
@@ -990,7 +1011,7 @@ function InstallStep({
         {data !== null && data.invites.length > 0 && (
           <table className="setup-invites">
             <thead>
-              <tr><th>נמען</th><th>נשלח</th><th>מצב</th></tr>
+              <tr><th>נמען</th><th>נשלח</th><th>מצב</th><th></th></tr>
             </thead>
             <tbody>
               {data.invites.map((invite) => (
@@ -998,6 +1019,27 @@ function InstallStep({
                   <td dir="ltr" style={{ textAlign: "right" }}>{invite.email}</td>
                   <td>{new Date(invite.sentAt).toLocaleDateString("he-IL")}</td>
                   <td><span className={INVITE_STATUS[invite.status].tone}>{INVITE_STATUS[invite.status].label}</span></td>
+                  <td style={{ whiteSpace: "nowrap" }}>
+                    {(invite.status === "pending" || invite.status === "expired") && (
+                      <button
+                        className="link"
+                        disabled={acting !== null}
+                        onClick={() => void act(invite, "resend")}
+                      >
+                        {acting === invite.id ? "רגע…" : "שלח שוב"}
+                      </button>
+                    )}
+                    {invite.status === "pending" && (
+                      <button
+                        className="link"
+                        style={{ marginInlineStart: 12 }}
+                        disabled={acting !== null}
+                        onClick={() => void act(invite, "cancel")}
+                      >
+                        בטל
+                      </button>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>

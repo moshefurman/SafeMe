@@ -505,26 +505,7 @@ export async function registerSetupRoutes(app: FastifyInstance, deps: Deps): Pro
 
     for (const invite of prepared.issued) {
       try {
-        await mailer.send({
-          to: invite.email,
-          subject: `התקנת Filter+ במחשב שלך (${prepared.tenantName})`,
-          body: [
-            invite.name ? `${invite.name} שלום,` : "שלום,",
-            "",
-            `${prepared.tenantName} ביקשו להתקין במחשב שלך את Filter+, תוכנת סינון אינטרנט.`,
-            "",
-            "ההתקנה:",
-            `  1. מורידים את המתקין מהקישור: ${portalUrl}/d/${fileNameForToken(invite.token)}`,
-            "  2. מריצים את הקובץ במחשב שעליו רוצים להתקין. אין מה להקליד.",
-            "",
-            "הקובץ כבר מקושר לחשבון: קוד הרישום נמצא בשם הקובץ, ולכן אין לשנות את השם.",
-            `אם המתקין מבקש בכל זאת קוד רישום, זה הקוד: ${invite.token}`,
-            "",
-            `הקישור מיועד למחשב אחד, ותקף ${INVITE_DAYS} ימים.`,
-            "",
-            "— Filter+",
-          ].join("\n"),
-        });
+        await sendInvite(prepared.tenantName, invite);
       } catch (error) {
         app.log.warn({ err: error, to: invite.email }, "שליחת זימון התקנה נכשלה");
         failed.push(invite.email);
@@ -532,5 +513,160 @@ export async function registerSetupRoutes(app: FastifyInstance, deps: Deps): Pro
     }
 
     return reply.send({ ok: true, sent: prepared.issued.length - failed.length, failed });
+  });
+
+  function sendInvite(
+    tenantName: string,
+    invite: { email: string; name: string | null; token: string },
+  ): Promise<void> {
+    return mailer.send({
+      to: invite.email,
+      subject: `התקנת Filter+ במחשב שלך (${tenantName})`,
+      body: [
+        invite.name ? `${invite.name} שלום,` : "שלום,",
+        "",
+        `${tenantName} ביקשו להתקין במחשב שלך את Filter+, תוכנת סינון אינטרנט.`,
+        "",
+        "ההתקנה:",
+        `  1. מורידים את המתקין מהקישור: ${portalUrl}/d/${fileNameForToken(invite.token)}`,
+        "  2. מריצים את הקובץ במחשב שעליו רוצים להתקין. אין מה להקליד.",
+        "",
+        "הקובץ כבר מקושר לחשבון: קוד הרישום נמצא בשם הקובץ, ולכן אין לשנות את השם.",
+        `אם המתקין מבקש בכל זאת קוד רישום, זה הקוד: ${invite.token}`,
+        "",
+        `הקישור מיועד למחשב אחד, ותקף ${INVITE_DAYS} ימים.`,
+        "",
+        "— Filter+",
+      ].join("\n"),
+    });
+  }
+
+  const inviteParams = z.object({ id: z.string().uuid() });
+
+  /**
+   * ביטול זימון שטרם נוצל.
+   *
+   * הקישור שנשלח מפסיק לעבוד, והרישיון שהזימון תפס מתפנה. זה מה
+   * שעושים כשהכתובת הוקלדה בטעות: קוד הרישום כבר יושב בתיבה של
+   * מישהו אחר. זימון שכבר הותקן אינו מתבטל כאן; מחשב מסירים
+   * ממסך המחשבים.
+   */
+  app.post("/api/portal/v1/install-invites/:id/cancel", { preHandler: base }, async (request, reply) => {
+    const who = owner(request);
+
+    if (who === null) return reply.code(403).send({ error: "רק בעל החשבון מבטל זימון" });
+
+    const params = inviteParams.safeParse(request.params);
+
+    if (!params.success) return reply.code(400).send({ error: "מזהה לא תקין" });
+
+    const changed = await withPlatform(pool, actor(who.userId, "ביטול זימון להתקנה"), async (tx) => {
+      const r = await tx.query(
+        `UPDATE enroll_tokens SET revoked_at = now()
+          WHERE id = $1 AND tenant_id = $2 AND invited_email IS NOT NULL
+            AND uses = 0 AND revoked_at IS NULL`,
+        [params.data.id, who.tenantId],
+      );
+
+      if ((r.rowCount ?? 0) > 0) {
+        await tx.query(
+          `INSERT INTO audit_log (actor_type, actor_id, action, target_type, target_id, tenant_id, payload)
+           VALUES ('tenant_user', $1, 'install.invite_canceled', 'tenant', $2, $2, $3)`,
+          [who.userId, who.tenantId, JSON.stringify({ invite: params.data.id })],
+        );
+      }
+
+      return r.rowCount ?? 0;
+    });
+
+    if (changed === 0) {
+      return reply.code(409).send({ error: "הזימון כבר נוצל או בוטל" });
+    }
+
+    return reply.send({ ok: true });
+  });
+
+  /**
+   * שליחה חוזרת של זימון.
+   *
+   * הקוד נשמר במסד רק כגיבוב, ולכן אי אפשר לשלוח שוב את אותו קישור.
+   * השליחה החוזרת מנפיקה קוד חדש לאותה שורה: הקישור הקודם מפסיק
+   * לעבוד, והתוקף מתחיל מחדש. הרישיון נשאר אותו רישיון.
+   *
+   * זימון שפג תוקפו אינו תופס רישיון, ולכן חידושו דורש רישיון פנוי.
+   */
+  app.post("/api/portal/v1/install-invites/:id/resend", { preHandler: base }, async (request, reply) => {
+    const who = owner(request);
+
+    if (who === null) return reply.code(403).send({ error: "רק בעל החשבון מזמין להתקנה" });
+
+    const params = inviteParams.safeParse(request.params);
+
+    if (!params.success) return reply.code(400).send({ error: "מזהה לא תקין" });
+
+    const prepared = await withPlatform(pool, actor(who.userId, "שליחה חוזרת של זימון"), async (tx) => {
+      const tenant = await tx.query<{ name: string }>(
+        "SELECT name FROM tenants WHERE id = $1 FOR UPDATE",
+        [who.tenantId],
+      );
+
+      const found = await tx.query<{
+        invited_email: string; invited_name: string | null;
+        uses: number; revoked_at: Date | null; expired: boolean;
+      }>(
+        `SELECT invited_email::text, invited_name, uses, revoked_at, expires_at <= now() AS expired
+           FROM enroll_tokens
+          WHERE id = $1 AND tenant_id = $2 AND invited_email IS NOT NULL
+          FOR UPDATE`,
+        [params.data.id, who.tenantId],
+      );
+
+      const row = found.rows[0];
+
+      if (!row) return { kind: "missing" as const };
+      if (row.uses > 0) return { kind: "used" as const };
+      if (row.revoked_at !== null) return { kind: "canceled" as const };
+
+      if (row.expired) {
+        const state = await seats(tx, who.tenantId);
+
+        if (state.free !== null && state.free < 1) return { kind: "no-seats" as const };
+      }
+
+      const token = `ENR-${randomBytes(12).toString("hex").toUpperCase()}`;
+
+      await tx.query(
+        `UPDATE enroll_tokens
+            SET token_hash = $2, created_at = now(),
+                expires_at = now() + make_interval(days => $3)
+          WHERE id = $1`,
+        [params.data.id, hashEnrollToken(token), INVITE_DAYS],
+      );
+
+      return {
+        kind: "ok" as const,
+        tenantName: tenant.rows[0]?.name ?? "",
+        invite: { email: row.invited_email, name: row.invited_name, token },
+      };
+    });
+
+    if (prepared.kind === "missing") return reply.code(404).send({ error: "הזימון אינו קיים" });
+    if (prepared.kind === "used") return reply.code(409).send({ error: "הזימון כבר נוצל, והמחשב רשום" });
+    if (prepared.kind === "canceled") {
+      return reply.code(409).send({ error: "הזימון בוטל. אפשר לשלוח זימון חדש לאותה כתובת." });
+    }
+    if (prepared.kind === "no-seats") {
+      return reply.code(409).send({ error: "אין רישיון פנוי לחידוש הזימון" });
+    }
+
+    try {
+      await sendInvite(prepared.tenantName, prepared.invite);
+    } catch (error) {
+      app.log.warn({ err: error, to: prepared.invite.email }, "שליחה חוזרת של זימון נכשלה");
+
+      return reply.code(502).send({ error: "השליחה נכשלה. אפשר לנסות שוב." });
+    }
+
+    return reply.send({ ok: true, email: prepared.invite.email });
   });
 }
