@@ -104,9 +104,10 @@ public sealed class AuditWorker : BackgroundService
     /// </summary>
     private readonly SemaphoreSlim _running = new(1, 1);
 
-    public async Task RunOnceAsync(CancellationToken ct)
+    /// <returns>הדוח, או null כשביקורת אחרת כבר רצה או שהמחזור נכשל.</returns>
+    public async Task<AuditReport?> RunOnceAsync(CancellationToken ct)
     {
-        if (!await _running.WaitAsync(TimeSpan.Zero, ct)) return;
+        if (!await _running.WaitAsync(TimeSpan.Zero, ct)) return null;
 
         try
         {
@@ -202,6 +203,8 @@ public sealed class AuditWorker : BackgroundService
             }
 
             await _server.SendAuditAsync(report, ct);
+
+            return report;
         }
         catch (OperationCanceledException)
         {
@@ -210,6 +213,8 @@ public sealed class AuditWorker : BackgroundService
         catch (Exception ex)
         {
             _log.LogError(ex, "מחזור ביקורת נכשל.");
+
+            return null;
         }
         finally
         {

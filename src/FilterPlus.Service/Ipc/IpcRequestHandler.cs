@@ -24,6 +24,7 @@ public sealed class IpcRequestHandler
     private readonly ILogger<IpcRequestHandler> _log;
     private readonly IAgentStateProvider _state;
     private readonly AuditEngine _audit;
+    private readonly FilterPlus.Service.Workers.AuditWorker _auditWorker;
     private readonly PolicyStore _policy;
     private readonly DeviceStateStore _deviceStore;
     private readonly IHardwareIdProvider _hwid;
@@ -39,6 +40,7 @@ public sealed class IpcRequestHandler
         ILogger<IpcRequestHandler> log,
         IAgentStateProvider state,
         AuditEngine audit,
+        FilterPlus.Service.Workers.AuditWorker auditWorker,
         PolicyStore policy,
         DeviceStateStore deviceStore,
         IHardwareIdProvider hwid,
@@ -50,6 +52,7 @@ public sealed class IpcRequestHandler
         _log = log;
         _state = state;
         _audit = audit;
+        _auditWorker = auditWorker;
         _policy = policy;
         _deviceStore = deviceStore;
         _hwid = hwid;
@@ -75,8 +78,20 @@ public sealed class IpcRequestHandler
 
                 IpcOps.GetPolicy => IpcResponse.Success(request.Id, _policy.Current),
 
+                /*
+                 * המחזור המלא, ולא רק הבדיקה.
+                 *
+                 * כאן רצה פעם הבדיקה לבדה: התוצאה חזרה לחלון, אבל לא
+                 * נכתבה למצב. "סנכרן עכשיו" הציג יומן של בדיקה שעברה,
+                 * והסטטוס ושעת הבדיקה האחרונה נשארו כפי שהיו. נמדד
+                 * בשטח: בדיקה שהחזירה "מסונן" ליד סטטוס "לא ידוע".
+                 *
+                 * כשביקורת אחרת כבר רצה היא זו שתכתוב את המצב, וכאן
+                 * מוחזרת בדיקה לקריאה בלבד כדי שלחלון יהיה מה להציג.
+                 */
                 IpcOps.RunAuditNow => IpcResponse.Success(request.Id,
-                    await _audit.RunAsync(_state.Current.LockoutActive, ct)),
+                    await _auditWorker.RunOnceAsync(ct)
+                    ?? await _audit.RunAsync(_state.Current.LockoutActive, ct)),
 
                 IpcOps.RefreshNow => RequestRefresh(request),
 
