@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { api, ApiError } from "../api";
+import { PASSWORD_RULE, passwordProblem } from "../passwordPolicy";
 import { Logo } from "../components/Logo";
 
 /**
@@ -66,6 +67,7 @@ export function PasswordReset({
   }
 
   const mismatch = confirm.length > 0 && password !== confirm;
+  const weak = password.length > 0 ? passwordProblem(password) : null;
 
   return (
     <div className="auth-wrap" id="main" role="main" tabIndex={-1}>
@@ -110,8 +112,7 @@ export function PasswordReset({
         ) : (
           <form onSubmit={(e) => void setNew(e)}>
             <p className="muted small">
-              הסיסמה חייבת להיות באורך 12 תווים לפחות. אחרי השינוי כל החיבורים
-              הפתוחים לחשבון יינתקו.
+              {PASSWORD_RULE}. אחרי השינוי כל החיבורים הפתוחים לחשבון יינתקו.
             </p>
 
             <label className="field">
@@ -145,13 +146,14 @@ export function PasswordReset({
               לתפוס בלי השרת, וכשל שחוזר מהשרת על משהו שידענו כבר
               הוא סיבוב מיותר על מסך שממילא מתסכל.
             */}
+            {weak !== null && <p className="error">{weak}</p>}
             {mismatch && <p className="error">הסיסמאות אינן זהות</p>}
             {error !== null && <p className="error">{error}</p>}
 
             <button
               className="primary"
               type="submit"
-              disabled={busy || mismatch || password.length < 12}
+              disabled={busy || mismatch || password.length === 0 || weak !== null}
             >
               {busy ? "מחליף…" : "קבע סיסמה"}
             </button>

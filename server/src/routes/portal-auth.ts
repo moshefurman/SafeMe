@@ -6,6 +6,7 @@ import type pg from "pg";
 import { z } from "zod";
 import { withPlatform } from "../db/client.ts";
 import { hashPassword, verifyPassword } from "../auth/password.ts";
+import { passwordProblem } from "../auth/password-policy.ts";
 import { EASE_MINUTES, markEased } from "../auth/ease.ts";
 import { passwordResetMessage, type Mailer } from "../notify/mailer.ts";
 import { buildOtpAuthUri, generateSecret, verifyTotp } from "../auth/totp.ts";
@@ -64,20 +65,20 @@ const forgotBody = z.object({
 const changeBody = z.object({
   current: z.string().min(1).max(200),
 
-  /* אותו מינימום כמו בהרשמה ובאיפוס. מסלול רך יותר הוא הדרך העוקפת. */
-  next: z.string().min(12).max(200),
+  /* התוכן נבדק ב-passwordProblem, אותה בדיקה כמו בהרשמה ובאיפוס. */
+  next: z.string().min(1).max(200),
 });
 
 const resetBody = z.object({
   token: z.string().trim().min(20).max(200),
 
   /*
-   * עשרה תווים, כמו בהרשמה.
+   * התוכן נבדק ב-passwordProblem, אותה בדיקה כמו בהרשמה.
    *
    * מסלול איפוס עם דרישה רכה יותר הופך את עצמו לדרך העוקפת: מי
    * שרוצה סיסמה חלשה פשוט יאפס.
    */
-  password: z.string().min(12).max(200),
+  password: z.string().min(1).max(200),
 });
 
 const codeBody = z.object({
@@ -503,8 +504,32 @@ export async function registerPortalAuthRoutes(
     const parsed = resetBody.safeParse(request.body);
 
     if (!parsed.success) {
-      return reply.code(400).send({ error: "הסיסמה חייבת להיות באורך 12 תווים לפחות" });
+      return reply.code(400).send({ error: "בקשה לא תקינה" });
     }
+
+    /*
+     * הכתובת נשלפת לפני פדיון האסימון, כדי לבדוק שהסיסמה אינה
+     * מכילה אותה. סיסמה שנדחתה אינה שורפת את הקישור: המשתמש
+     * מתקן ושולח שוב.
+     */
+    const owner = await withPlatform(pool, SYSTEM_ACTOR, async (tx) => {
+      const r = await tx.query<{ email: string }>(
+        `SELECT u.email::text AS email
+           FROM password_resets p JOIN users u ON u.id = p.user_id
+          WHERE p.token_hash = $1 AND p.used_at IS NULL AND p.expires_at > now()`,
+        [tokenHash(parsed.data.token)],
+      );
+
+      return r.rows[0]?.email ?? null;
+    });
+
+    if (owner === null) {
+      return reply.code(400).send({ error: "הקישור פג או שכבר נוצל. יש לבקש חדש." });
+    }
+
+    const problem = passwordProblem(parsed.data.password, [owner]);
+
+    if (problem !== null) return reply.code(400).send({ error: problem });
 
     const hash = await hashPassword(parsed.data.password);
 
@@ -575,8 +600,12 @@ export async function registerPortalAuthRoutes(
       const session = request.portal!.session;
 
       if (!parsed.success) {
-        return reply.code(400).send({ error: "הסיסמה החדשה חייבת להיות באורך 12 תווים לפחות" });
+        return reply.code(400).send({ error: "בקשה לא תקינה" });
       }
+
+      const problem = passwordProblem(parsed.data.next, [session.user.email]);
+
+      if (problem !== null) return reply.code(400).send({ error: problem });
 
       const stored = await withPlatform(pool, SYSTEM_ACTOR, async (tx) => {
         const r = await tx.query<{ password_hash: string }>(
@@ -851,12 +880,16 @@ export async function registerPortalAuthRoutes(
       const session = request.portal!.session;
 
       const parsed = z
-        .object({ next: z.string().min(12, "סיסמה חייבת להכיל לפחות 12 תווים").max(200) })
+        .object({ next: z.string().min(1).max(200) })
         .safeParse(request.body);
 
       if (!parsed.success) {
-        return reply.code(400).send({ error: parsed.error.issues[0]?.message ?? "בקשה לא תקינה" });
+        return reply.code(400).send({ error: "בקשה לא תקינה" });
       }
+
+      const problem = passwordProblem(parsed.data.next, [session.user.email]);
+
+      if (problem !== null) return reply.code(400).send({ error: problem });
 
       const hash = await hashPassword(parsed.data.next);
 

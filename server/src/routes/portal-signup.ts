@@ -4,6 +4,7 @@ import type pg from "pg";
 import { z } from "zod";
 import { withPlatform } from "../db/client.ts";
 import { hashPassword } from "../auth/password.ts";
+import { passwordProblem } from "../auth/password-policy.ts";
 import {
   hashIdLast4,
   hashIdNumber,
@@ -53,8 +54,9 @@ const signupBody = z.object({
 
   password: z
     .string({ required_error: "יש להזין סיסמה" })
-    .min(12, "סיסמה חייבת להכיל לפחות 12 תווים")
-    .max(256, "הסיסמה ארוכה מדי"),
+    // התוכן נבדק ב-passwordProblem, אחרי הסכימה: הבדיקה צריכה את הכתובת ואת שם החשבון
+    .min(1, "יש להזין סיסמה")
+    .max(200, "הסיסמה ארוכה מדי"),
 
   displayName: z
     .string({ required_error: "יש להזין את שמך" })
@@ -116,6 +118,10 @@ export async function registerSignupRoutes(
     }
 
     const { email, password, displayName, accountName, legalKind } = parsed.data;
+
+    const problem = passwordProblem(password, [email, accountName]);
+
+    if (problem !== null) return reply.code(400).send({ error: problem });
 
     // שניהם כבר עברו את הסכימה, ולכן אינם null
     const idNumber = normalizeIdNumber(parsed.data.idNumber)!;

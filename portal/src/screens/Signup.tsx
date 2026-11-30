@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ApiError, api, setCsrfToken } from "../api";
+import { PASSWORD_MIN, PASSWORD_RULE, passwordProblem } from "../passwordPolicy";
 import {
   CustomerFields,
   EMPTY_CUSTOMER,
@@ -169,12 +170,15 @@ export function Signup({
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="new-password"
-              minLength={12}
+              minLength={PASSWORD_MIN}
               required
             />
             <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 5 }}>
-              לפחות 12 תווים
+              {PASSWORD_RULE}
             </div>
+            {password.length > 0 && passwordProblem(password, [email]) !== null && (
+              <div className="field-note bad">{passwordProblem(password, [email])}</div>
+            )}
           </div>
 
           <button

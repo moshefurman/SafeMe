@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { api, ApiError } from "../api";
+import { PASSWORD_RULE, passwordProblem } from "../passwordPolicy";
 import { AddDevice } from "../components/AddDevice";
 import { Egress } from "./Egress";
 import { Networks } from "./Networks";
@@ -300,7 +301,8 @@ function PasswordStep({
     );
   }
 
-  const ready = next.length >= 12 && next === again;
+  const weak = next.length > 0 ? passwordProblem(next) : null;
+  const ready = next.length > 0 && weak === null && next === again;
 
   async function save() {
     setSaving(true);
@@ -338,7 +340,8 @@ function PasswordStep({
               disabled={saving}
               onChange={(e) => setNext(e.target.value)}
             />
-            <div className="field-note">לפחות 12 תווים. הכניסה דרך Google ממשיכה לעבוד כרגיל.</div>
+            {weak !== null && <div className="field-note bad">{weak}</div>}
+            <div className="field-note">{PASSWORD_RULE}. הכניסה דרך Google ממשיכה לעבוד כרגיל.</div>
           </div>
 
           <div className="field">

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { api, ApiError } from "../api";
+import { PASSWORD_RULE, passwordProblem } from "../passwordPolicy";
 
 /**
  * אבטחת החשבון.
@@ -168,9 +169,13 @@ export function Security(): JSX.Element {
           </label>
 
           <p className="muted small">
-            12 תווים לפחות. אחרי ההחלפה כל שאר החיבורים לחשבון יינותקו, והחיבור
+            {PASSWORD_RULE}. אחרי ההחלפה כל שאר החיבורים לחשבון יינותקו, והחיבור
             הנוכחי יישאר.
           </p>
+
+          {nextPw.length > 0 && passwordProblem(nextPw) !== null && (
+            <p className="error">{passwordProblem(nextPw)}</p>
+          )}
 
           {confirmPw.length > 0 && nextPw !== confirmPw && (
             <p className="error">הסיסמאות אינן זהות</p>
@@ -182,7 +187,7 @@ export function Security(): JSX.Element {
           <button
             className="primary"
             type="submit"
-            disabled={pwBusy || nextPw.length < 12 || nextPw !== confirmPw}
+            disabled={pwBusy || passwordProblem(nextPw) !== null || nextPw !== confirmPw}
           >
             {pwBusy ? "מחליף…" : "החלף סיסמה"}
           </button>

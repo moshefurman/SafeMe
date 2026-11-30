@@ -1,6 +1,8 @@
 import { randomBytes, scrypt, timingSafeEqual, type ScryptOptions } from "node:crypto";
 import { promisify } from "node:util";
 
+import { PASSWORD_MIN } from "./password-policy.ts";
+
 /**
  * גיבוב סיסמאות ב-scrypt.
  *
@@ -24,8 +26,10 @@ const PARAMS = { N: 16_384, r: 8, p: 1, keyLength: 32, saltLength: 16 } as const
 const MAX_MEM = 64 * 1024 * 1024;
 
 export async function hashPassword(password: string): Promise<string> {
-  if (password.length < 12) {
-    throw new Error("סיסמה חייבת להכיל לפחות 12 תווים");
+  // רשת ביטחון בלבד. הבדיקה המלאה, עם הודעה למשתמש, היא passwordProblem
+  // במסלול עצמו; מי שהגיע לכאן עם סיסמה קצרה דילג עליה.
+  if (password.length < PASSWORD_MIN) {
+    throw new Error(`סיסמה חייבת להכיל לפחות ${PASSWORD_MIN} תווים`);
   }
 
   const salt = randomBytes(PARAMS.saltLength);
