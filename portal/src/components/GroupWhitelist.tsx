@@ -104,22 +104,35 @@ export function GroupWhitelist({ groupId }: { groupId: string }): JSX.Element {
       {error !== null && <p className="error">{error}</p>}
       {note !== null && <p className="ok-note">{note}</p>}
 
-      <label className="eg-toggle wl-toggle">
-        <input
-          type="checkbox"
-          checked={view.enabled}
-          disabled={busy}
-          onChange={(e) => setEnabled(e.target.checked)}
-        />
-        <span>
-          <b>{view.enabled ? "פעילה: רק האתרים שברשימה נפתחים" : "כבויה"}</b>
-          <span className="muted small">
-            {view.enabled
-              ? "מחשבים בקבוצה שאין להם רשימה לבנה אישית יקבלו את הרשימה הזו. מחשב עם רשימה אישית — רק הרשימה שלו חלה."
-              : "הקבוצה אינה מגבילה את האתרים שמחשביה פותחים."}
+      <div className="setup-choices wl-state" role="radiogroup" aria-label="מצב הרשימה הלבנה">
+        <label className={view.enabled ? "on" : undefined}>
+          <input
+            type="radio"
+            name={`wl-state-${groupId}`}
+            checked={view.enabled}
+            disabled={busy}
+            onChange={() => setEnabled(true)}
+          />
+          <span>
+            <b>פעילה: רק האתרים שברשימה נפתחים</b>
+            <span>מחשבים בקבוצה שאין להם רשימה לבנה אישית יקבלו את הרשימה הזו. מחשב עם רשימה אישית — רק הרשימה שלו חלה.</span>
           </span>
-        </span>
-      </label>
+        </label>
+
+        <label className={!view.enabled ? "on" : undefined}>
+          <input
+            type="radio"
+            name={`wl-state-${groupId}`}
+            checked={!view.enabled}
+            disabled={busy}
+            onChange={() => setEnabled(false)}
+          />
+          <span>
+            <b>כבויה</b>
+            <span>הקבוצה אינה מגבילה את האתרים שמחשביה פותחים.</span>
+          </span>
+        </label>
+      </div>
 
       {view.enabled && view.domains.length === 0 && (
         <p className="warn-text">
@@ -152,7 +165,6 @@ export function GroupWhitelist({ groupId }: { groupId: string }): JSX.Element {
             rows={3}
             value={draft}
             disabled={busy}
-            placeholder={"example.co.il\nhttps://www.kids-site.org/games"}
             onChange={(e) => setDraft(e.target.value)}
             aria-label="אתרים להוספה"
           />

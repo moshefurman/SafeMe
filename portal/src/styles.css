@@ -1753,6 +1753,7 @@ a.dl-url:hover {
 .wl-section h3 { margin: 0; font-size: 15px; color: var(--ink-2); }
 
 .wl-toggle { background: var(--panel-2); }
+.wl-state { max-width: none; }
 
 /* הטקסט הזה הופיע בשעות החסימה בלי שהוגדר לו צבע. אזהרה, לא שגיאה. */
 .warn-text { color: var(--low); font-size: 13.5px; }

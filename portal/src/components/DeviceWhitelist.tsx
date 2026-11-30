@@ -318,22 +318,35 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
 
       {/* ─────────────────────────────── המתג */}
 
-      <label className="eg-toggle wl-toggle">
-        <input
-          type="checkbox"
-          checked={view.enabled}
-          disabled={busy}
-          onChange={(e) => setEnabled(e.target.checked)}
-        />
-        <span>
-          <b>{view.enabled ? "פעילה: רק האתרים שברשימה נפתחים" : "כבויה"}</b>
-          <span className="muted small">
-            {view.enabled
-              ? "כל אתר שאינו ברשימה שלמטה אינו נפתח במחשב הזה. אתרים למבוגרים אינם נפתחים גם אם נוספו."
-              : "המחשב גולש כרגיל, לפי הסינון של הרשת. כשתופעל, ייפתחו רק האתרים שאישרת כאן."}
+      <div className="setup-choices wl-state" role="radiogroup" aria-label="מצב הרשימה הלבנה">
+        <label className={view.enabled ? "on" : undefined}>
+          <input
+            type="radio"
+            name={`wl-state-${deviceId}`}
+            checked={view.enabled}
+            disabled={busy}
+            onChange={() => setEnabled(true)}
+          />
+          <span>
+            <b>פעילה: רק האתרים שברשימה נפתחים</b>
+            <span>כל אתר שאינו ברשימה שלמטה אינו נפתח במחשב הזה. אתרים למבוגרים אינם נפתחים גם אם נוספו.</span>
           </span>
-        </span>
-      </label>
+        </label>
+
+        <label className={!view.enabled ? "on" : undefined}>
+          <input
+            type="radio"
+            name={`wl-state-${deviceId}`}
+            checked={!view.enabled}
+            disabled={busy}
+            onChange={() => setEnabled(false)}
+          />
+          <span>
+            <b>כבויה</b>
+            <span>המחשב גולש כרגיל, לפי הסינון של הרשת.</span>
+          </span>
+        </label>
+      </div>
 
       {view.enabled && view.domains.length === 0 && (
         <p className="warn-text">
@@ -378,7 +391,6 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
             rows={3}
             value={draft}
             disabled={busy}
-            placeholder={"example.co.il\nhttps://www.kids-site.org/games"}
             onChange={(e) => setDraft(e.target.value)}
             aria-label="אתרים להוספה"
           />
