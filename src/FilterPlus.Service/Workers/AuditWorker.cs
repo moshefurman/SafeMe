@@ -51,6 +51,24 @@ public sealed class AuditWorker : BackgroundService
         _server = server;
         _uninstall = uninstall;
         _options = options.Value;
+
+        /*
+         * יציאה מרשימה לבנה משאירה סטטוס "לא ידוע" עד הביקורת הבאה.
+         * מריצים אחת מיד. אם ביקורת כבר רצה, היא עצמה כותבת את
+         * הסטטוס הנכון בסופה, והקריאה הזו מוותרת.
+         */
+        _enforcement.AuditWanted += () => _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(500);
+                await RunOnceAsync(CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                _log.LogError(ex, "ביקורת אחרי יציאה מרשימה לבנה נכשלה.");
+            }
+        });
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)

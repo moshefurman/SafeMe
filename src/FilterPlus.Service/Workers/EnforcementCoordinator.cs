@@ -119,6 +119,16 @@ public sealed class EnforcementCoordinator
     }
 
     /// <summary>
+    /// המחשב יצא מרשימה לבנה או מלמידה, והסטטוס שלו כרגע "לא ידוע".
+    ///
+    /// רק ביקורת יודעת לומר מה מצב החיבור, והבאה בתור עשויה להיות
+    /// בעוד רבע שעה. עד אז המגש הציג "לא ידוע מה מצב ההגנה" למי
+    /// שבסך הכול עצר למידה. נצפה בשטח. מי שמריץ ביקורות מאזין כאן
+    /// ומריץ אחת מיד.
+    /// </summary>
+    public event Action? AuditWanted;
+
+    /// <summary>
     /// חלון הלמידה שבוטל כאן, לפי זמן הסיום שלו.
     ///
     /// הסוכן אינו יכול לשנות מדיניות חתומה, ולכן הביטול נשמר לצידה:
@@ -307,6 +317,7 @@ public sealed class EnforcementCoordinator
         {
             var policy = _policy.Current;
             var snapshot = _state.Current;
+            var leftWhitelist = false;
 
             var br = policy.Enforcement.Browser;
             var installExtension = br.YouTubeAudioOnly || br.YouTubeHideThumbnails || br.AiSafeMode;
@@ -378,8 +389,11 @@ public sealed class EnforcementCoordinator
                         // יצא מהרשימה. עד הביקורת הבאה אין מה לומר על החיבור.
                         s.Status = SecurityStatus.Unknown;
                         s.Headline = "בודק את מצב החיבור…";
+                        leftWhitelist = true;
                     }
                 });
+
+                if (leftWhitelist) AuditWanted?.Invoke();
 
                 return;
             }
@@ -404,8 +418,11 @@ public sealed class EnforcementCoordinator
                         // יצא מהרשימה. עד הביקורת הבאה אין מה לומר על החיבור.
                         s.Status = SecurityStatus.Unknown;
                         s.Headline = "בודק את מצב החיבור…";
+                        leftWhitelist = true;
                     }
                 });
+
+                if (leftWhitelist) AuditWanted?.Invoke();
 
                 return;
             }
