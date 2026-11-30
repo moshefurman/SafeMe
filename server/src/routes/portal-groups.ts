@@ -729,6 +729,41 @@ export async function registerGroupRoutes(
     },
   );
 
+  /** מסיר את כל האתרים המאושרים של הקבוצה: מחיקה אחת והרכבה אחת. */
+  app.delete<{ Params: { id: string } }>(
+    "/api/portal/v1/groups/:id/whitelist/domains",
+    { preHandler: [...base, guards.requirePermission("policy.tighten")] },
+    async (request, reply) => {
+      const session = request.portal!.session;
+      const tenantId = session.user.tenantId;
+      if (!tenantId) return reply.code(400).send({ error: "החשבון אינו משויך לדייר" });
+
+      if (!z.string().uuid().safeParse(request.params.id).success) {
+        return reply.code(404).send({ error: "הקבוצה אינה קיימת" });
+      }
+
+      const removed = await withTenant(pool, tenantId, async (tx) => {
+        const r = await tx.query(
+          "DELETE FROM group_whitelist_domains WHERE group_id = $1 AND tenant_id = $2",
+          [request.params.id, tenantId],
+        );
+        return r.rowCount ?? 0;
+      });
+
+      if (removed === 0) return reply.send({ ok: true, removed: 0 });
+
+      await recomposeGroupDevices(tenantId, request.params.id, session.user.userId);
+
+      await audit(pool, session, {
+        action: "group.whitelist.domains_cleared",
+        targetId: request.params.id,
+        payload: { removed },
+      });
+
+      return reply.send({ ok: true, removed, note: NOTE });
+    },
+  );
+
   app.delete<{ Params: { id: string; domainId: string } }>(
     "/api/portal/v1/groups/:id/whitelist/domains/:domainId",
     { preHandler: [...base, guards.requirePermission("policy.tighten")] },

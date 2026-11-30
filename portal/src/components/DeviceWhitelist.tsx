@@ -253,6 +253,19 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
   const removeDomain = (id: string) =>
     void run(async () => (await api.del<{ note: string }>(`${base}/domains/${id}`)).note, "ההסרה נכשלה");
 
+  const removeAll = (enabled: boolean) => {
+    const warning = enabled
+      ? "להסיר את כל האתרים המאושרים? הרשימה הלבנה פעילה, ולכן המחשב לא יפתח שום אתר עד שיתווספו אתרים."
+      : "להסיר את כל האתרים המאושרים?";
+
+    if (!window.confirm(warning)) return;
+
+    void run(
+      async () => (await api.del<{ note?: string }>(`${base}/domains`)).note ?? null,
+      "ההסרה נכשלה",
+    );
+  };
+
   const startLearning = () =>
     void run(
       async () =>
@@ -309,6 +322,10 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
   }
 
   const chosen = [...selected];
+
+  // כל מה שעוד אפשר לסמן, בכל הקבוצות.
+  const selectable = groups.flatMap((g) => g.open);
+  const allChosen = selectable.length > 0 && chosen.length === selectable.length;
   const draftCount = splitInput(draft).length;
 
   return (
@@ -362,6 +379,14 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
           אתרים מאושרים
           {view.domains.length > 0 && <span className="muted small"> · {view.domains.length}</span>}
         </h3>
+
+        {view.domains.length > 1 && (
+          <div className="wl-actions wl-bar">
+            <button className="ghost" disabled={busy} onClick={() => removeAll(view.enabled)}>
+              הסר הכול
+            </button>
+          </div>
+        )}
 
         {view.domains.length === 0 ? (
           <p className="muted small">עוד לא אושרו אתרים.</p>
@@ -479,6 +504,13 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
         ) : (
           <>
             <div className="wl-actions wl-bar">
+              <button
+                className="ghost"
+                disabled={busy || selectable.length === 0}
+                onClick={() => toggle(selectable, !allChosen)}
+              >
+                {allChosen ? "בטל בחירה" : "בחר הכול"}
+              </button>
               <button disabled={busy || chosen.length === 0} onClick={() => approve(chosen)}>
                 אשר נבחרים{chosen.length > 0 ? ` (${chosen.length})` : ""}
               </button>

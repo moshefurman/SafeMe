@@ -91,6 +91,19 @@ export function GroupWhitelist({ groupId }: { groupId: string }): JSX.Element {
   const removeDomain = (id: string) =>
     void run(async () => (await api.del<{ note: string }>(`${base}/domains/${id}`)).note, "ההסרה נכשלה");
 
+  const removeAll = (enabled: boolean) => {
+    const warning = enabled
+      ? "להסיר את כל האתרים המאושרים? הרשימה הלבנה פעילה, ולכן מחשבים שמקבלים אותה לא יפתחו שום אתר עד שיתווספו אתרים."
+      : "להסיר את כל האתרים המאושרים?";
+
+    if (!window.confirm(warning)) return;
+
+    void run(
+      async () => (await api.del<{ note?: string }>(`${base}/domains`)).note ?? null,
+      "ההסרה נכשלה",
+    );
+  };
+
   if (view === null && error === null) return <p className="muted panel-body">טוען…</p>;
 
   if (view === null) {
@@ -145,6 +158,14 @@ export function GroupWhitelist({ groupId }: { groupId: string }): JSX.Element {
           אתרים מאושרים
           {view.domains.length > 0 && <span className="muted small"> · {view.domains.length}</span>}
         </h3>
+
+        {view.domains.length > 1 && (
+          <div className="wl-actions wl-bar">
+            <button className="ghost" disabled={busy} onClick={() => removeAll(view.enabled)}>
+              הסר הכול
+            </button>
+          </div>
+        )}
 
         {view.domains.length === 0 ? (
           <p className="muted small">עוד לא אושרו אתרים.</p>

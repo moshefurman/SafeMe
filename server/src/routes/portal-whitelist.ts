@@ -534,6 +534,46 @@ export async function registerWhitelistRoutes(
     },
   );
 
+  /**
+   * מסיר את כל האתרים המאושרים בבת אחת.
+   *
+   * מחיקה אחת ופרסום אחד. לולאה של מחיקות בודדות מהדפדפן הייתה
+   * מפרסמת מדיניות חדשה על כל אתר, ורשימה של מאה אתרים הייתה
+   * נמחקת במאה גרסאות.
+   */
+  app.delete<{ Params: { id: string } }>(
+    "/api/portal/v1/devices/:id/whitelist/domains",
+    { preHandler: tighten },
+    async (request, reply) => {
+      const session = request.portal!.session;
+      const tenantId = await scope(session, request.params.id, reply);
+
+      if (tenantId === null) return reply;
+
+      const removed = await withTenant(pool, tenantId, async (tx) => {
+        const r = await tx.query(
+          "DELETE FROM device_whitelist_domains WHERE device_id = $1 AND tenant_id = $2",
+          [request.params.id, tenantId],
+        );
+
+        return r.rowCount ?? 0;
+      });
+
+      if (removed === 0) return reply.send({ ok: true, removed: 0 });
+
+      const version = await republish(tenantId, request.params.id, session.user.userId);
+
+      await audit(pool, session, {
+        action: "device.whitelist.domains_cleared",
+        targetId: request.params.id,
+        tenantId,
+        payload: { removed, version },
+      });
+
+      return reply.send({ ok: true, removed, version, note: NOTE });
+    },
+  );
+
   app.delete<{ Params: { id: string; domainId: string } }>(
     "/api/portal/v1/devices/:id/whitelist/domains/:domainId",
     { preHandler: tighten },
