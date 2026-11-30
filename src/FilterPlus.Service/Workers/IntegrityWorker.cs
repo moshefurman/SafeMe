@@ -281,7 +281,7 @@ public sealed class IntegrityWorker : BackgroundService
         try
         {
             var br = _policy.Current.Enforcement.Browser;
-            var wanted = br.YouTubeAudioOnly || br.YouTubeHideThumbnails;
+            var wanted = br.YouTubeAudioOnly || br.YouTubeHideThumbnails || br.AiSafeMode;
             _browser.VerifyAndRestore(wanted);
         }
         catch (Exception ex)

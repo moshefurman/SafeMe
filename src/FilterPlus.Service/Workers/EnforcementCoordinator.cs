@@ -618,15 +618,16 @@ public sealed class EnforcementCoordinator
         });
 
         /*
-         * דפדפנים שנחסמים כשמצב שמע בלבד פעיל.
+         * דפדפנים שנחסמים כשהתוסף פעיל: סינון יוטיוב או סינון מנועי AI.
          *
          * התוסף רץ ב-Chrome וב-Edge. כל דפדפן אחר מאפשר לצפות
-         * ביוטיוב בלי הגבלה, ולכן הוא נחסם. הרשימה מהשרת דורסת
+         * ביוטיוב ובמנועי ה-AI בלי הגבלה, ולכן הוא נחסם. הרשימה מהשרת דורסת
          * את ברירת המחדל; ריק משמעו ברירת המחדל.
          */
         var allBlocked = plan.BlockedProcessNames;
 
-        if (policy.Enforcement.Browser.YouTubeAudioOnly || policy.Enforcement.Browser.YouTubeHideThumbnails)
+        if (policy.Enforcement.Browser.YouTubeAudioOnly || policy.Enforcement.Browser.YouTubeHideThumbnails
+            || policy.Enforcement.Browser.AiSafeMode)
         {
             var browsers = policy.Enforcement.Browser.BlockedBrowsers is { Count: > 0 } custom
                 ? custom
