@@ -11,6 +11,7 @@ import { Plans } from "./Plans";
 import { Providers } from "./Providers";
 import { Security } from "./Security";
 import { Staff } from "./Staff";
+import { Tickets } from "./Tickets";
 import { UninstallDesk } from "./UninstallDesk";
 
 /**
@@ -26,7 +27,8 @@ import { UninstallDesk } from "./UninstallDesk";
  */
 
 type View =
-  | "customers" | "uninstall" | "plans" | "providers" | "mail" | "audit" | "staff" | "security";
+  | "customers" | "uninstall" | "plans" | "providers" | "mail" | "audit" | "staff" | "tickets"
+  | "security";
 
 export function AdminPortal({ me, onSignOut }: { me: Me; onSignOut: () => void }): JSX.Element {
   /*
@@ -47,6 +49,8 @@ export function AdminPortal({ me, onSignOut }: { me: Me; onSignOut: () => void }
     { key: "mail", label: "דואר יוצא", show: has("admin.mail") },
     { key: "audit", label: "יומן פעולות", show: has("admin.audit") },
     { key: "staff", label: "צוות", show: has("admin.staff") },
+    // של כל הצוות, בלי תחום שמעניקים: פנייה שרק חלק רואים אינה מקום לדבר בו
+    { key: "tickets", label: "פניות", show: true },
     { key: "security", label: "האבטחה שלי", show: true },
   ];
 
@@ -105,6 +109,7 @@ export function AdminPortal({ me, onSignOut }: { me: Me; onSignOut: () => void }
           {view === "providers" && <Providers />}
           {view === "audit" && <AuditLog />}
           {view === "staff" && <Staff />}
+          {view === "tickets" && <Tickets />}
 
           {view === "security" && (
             <>

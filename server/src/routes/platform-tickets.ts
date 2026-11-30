@@ -1,0 +1,516 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type pg from "pg";
+import { z } from "zod";
+
+import { createGuards } from "../auth/guards.ts";
+import { isPlatformRole } from "../auth/rbac.ts";
+import type { Config } from "../config.ts";
+import { withPlatform } from "../db/client.ts";
+
+/**
+ * פניות הצוות: תקלות ושדרוגים.
+ *
+ * מקום אחד שבו אנשי הצוות פותחים פנייה, מדברים עליה, מצרפים
+ * צילומי מסך, וסוגרים אותה כשטופלה.
+ *
+ * של הצוות בלבד, ושל כל הצוות. אין כאן תחום שמעניקים: מי שעובד
+ * בפורטל הניהול רואה את כל הפניות וכותב בכולן, כי פנייה שרק חלק
+ * מהצוות רואה אינה מקום לדבר בו. לקוח אינו מגיע לכאן: השער בודק
+ * את התפקיד בכל בקשה, והטבלאות עצמן נגישות רק בהקשר פלטפורמה.
+ *
+ * צילום מסך עולה בבקשה משלו, לפני ההודעה. ההודעה מצרפת אותו לפי
+ * מזהה, ורק מי שהעלה אותו יכול לצרף אותו.
+ */
+
+interface Deps {
+  pool: pg.Pool;
+  config: Config;
+}
+
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_IMAGES_PER_MESSAGE = 6;
+
+const uuid = z.string().uuid();
+
+const attachments = z.array(uuid).max(MAX_IMAGES_PER_MESSAGE, "יותר מדי צילומים בהודעה אחת").default([]);
+
+const createBody = z.object({
+  kind: z.enum(["bug", "upgrade"]),
+  title: z.string().trim().min(3, "חסרה כותרת").max(160, "הכותרת ארוכה מדי"),
+  body: z.string().trim().max(8000, "ההודעה ארוכה מדי").default(""),
+  attachments,
+});
+
+const messageBody = z.object({
+  body: z.string().trim().max(8000, "ההודעה ארוכה מדי").default(""),
+  attachments,
+});
+
+function missingTable(error: unknown): boolean {
+  return (error as { code?: string }).code === "42P01";
+}
+
+const NOT_READY = "טבלאות הפניות עוד לא קיימות במסד (מיגרציה 0050).";
+
+/**
+ * סוג התמונה לפי הבתים הראשונים, ולא לפי מה שהדפדפן הצהיר.
+ *
+ * הקובץ מוגש אחר כך חזרה לדפדפן של איש צוות אחר, מאותו מקור של
+ * הפורטל. קובץ שהוכרז כתמונה והוא משהו אחר לא נכנס.
+ */
+function sniffImage(bytes: Buffer): string | null {
+  if (bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+    return "image/png";
+  }
+
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+
+  if (bytes.length >= 6) {
+    const head = bytes.subarray(0, 6).toString("latin1");
+
+    if (head === "GIF87a" || head === "GIF89a") return "image/gif";
+  }
+
+  if (bytes.length >= 12
+    && bytes.subarray(0, 4).toString("latin1") === "RIFF"
+    && bytes.subarray(8, 12).toString("latin1") === "WEBP") {
+    return "image/webp";
+  }
+
+  return null;
+}
+
+export async function registerPlatformTicketRoutes(app: FastifyInstance, deps: Deps): Promise<void> {
+  const { pool, config } = deps;
+  const guards = createGuards(pool, config);
+
+  /** רק צוות החברה. לקוח מקבל אותה תשובה כמו על כל מסלול שאין לו. */
+  async function requireStaff(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+    if (!isPlatformRole(request.portal!.session.user.role)) {
+      await reply.code(403).send({ error: "אין הרשאה לפעולה זו.", mfaRequired: false });
+    }
+  }
+
+  const staff = [guards.requireSession, requireStaff, guards.requirePlatformMfa];
+
+  type Tx = { query: pg.PoolClient["query"] };
+
+  /** מצרף להודעה את הצילומים שהועלו בשבילה. מחזיר false אם אחד מהם אינו של הכותב. */
+  async function claim(tx: Tx, messageId: string, userId: string, ids: string[]): Promise<boolean> {
+    const unique = [...new Set(ids)];
+
+    if (unique.length === 0) return true;
+
+    const r = await tx.query(
+      `UPDATE staff_ticket_attachments
+          SET message_id = $1
+        WHERE id = ANY($2::uuid[]) AND message_id IS NULL AND uploaded_by = $3`,
+      [messageId, unique, userId],
+    );
+
+    return (r.rowCount ?? 0) === unique.length;
+  }
+
+  // ---------------------------------------------------------------- רשימת הפניות
+
+  app.get("/api/portal/v1/platform/tickets", { preHandler: staff }, async (request, reply) => {
+    const session = request.portal!.session;
+
+    try {
+      const rows = await withPlatform(
+        pool,
+        { userId: session.user.userId, reason: "פניות הצוות" },
+        async (tx) => {
+          const r = await tx.query(
+            `SELECT t.id, t.number, t.kind, t.title, t.status,
+                    t.created_at, t.last_activity_at, t.closed_at,
+                    COALESCE(u.display_name, u.email) AS created_by,
+                    (SELECT count(*)::int FROM staff_ticket_messages m
+                      WHERE m.ticket_id = t.id AND m.kind = 'message') AS messages,
+                    (SELECT COALESCE(a.display_name, a.email)
+                       FROM staff_ticket_messages m
+                       LEFT JOIN users a ON a.id = m.author_id
+                      WHERE m.ticket_id = t.id
+                      ORDER BY m.created_at DESC
+                      LIMIT 1) AS last_author
+               FROM staff_tickets t
+               LEFT JOIN users u ON u.id = t.created_by
+              ORDER BY (t.status = 'open') DESC, t.last_activity_at DESC
+              LIMIT 500`,
+          );
+
+          return r.rows as Array<Record<string, unknown>>;
+        },
+      );
+
+      return reply.send({
+        available: true,
+        tickets: rows.map((t) => ({
+          id: t["id"],
+          number: t["number"],
+          kind: t["kind"],
+          title: t["title"],
+          status: t["status"],
+          createdBy: t["created_by"],
+          createdAt: t["created_at"],
+          lastActivityAt: t["last_activity_at"],
+          lastAuthor: t["last_author"],
+          closedAt: t["closed_at"],
+          messages: t["messages"],
+        })),
+      });
+    } catch (error) {
+      // הקוד עלה לפני שהמיגרציה רצה: המסך אומר זאת, במקום שגיאה פנימית
+      if (missingTable(error)) return reply.send({ available: false, tickets: [] });
+
+      throw error;
+    }
+  });
+
+  // ---------------------------------------------------------------- פנייה חדשה
+
+  app.post("/api/portal/v1/platform/tickets", { preHandler: staff }, async (request, reply) => {
+    const session = request.portal!.session;
+    const parsed = createBody.safeParse(request.body);
+
+    if (!parsed.success) {
+      return reply.code(400).send({ error: parsed.error.issues[0]?.message ?? "בקשה שגויה" });
+    }
+
+    const { kind, title, body, attachments: ids } = parsed.data;
+
+    if (body === "" && ids.length === 0) {
+      return reply.code(400).send({ error: "יש לתאר את הפנייה, או לצרף צילום מסך." });
+    }
+
+    try {
+      const created = await withPlatform(
+        pool,
+        { userId: session.user.userId, reason: "פתיחת פניית צוות" },
+        async (tx) => {
+          const t = await tx.query<{ id: string; number: number }>(
+            `INSERT INTO staff_tickets (kind, title, created_by)
+             VALUES ($1, $2, $3)
+             RETURNING id, number`,
+            [kind, title, session.user.userId],
+          );
+
+          const ticket = t.rows[0]!;
+
+          const m = await tx.query<{ id: string }>(
+            `INSERT INTO staff_ticket_messages (ticket_id, author_id, body)
+             VALUES ($1, $2, $3)
+             RETURNING id`,
+            [ticket.id, session.user.userId, body],
+          );
+
+          const complete = await claim(tx, m.rows[0]!.id, session.user.userId, ids);
+
+          return { ...ticket, complete };
+        },
+      );
+
+      return reply.code(201).send({
+        id: created.id,
+        number: created.number,
+        // הפנייה נשמרה גם כשצילום חסר: עדיף פנייה בלי צילום על פנייה שאבדה
+        ...(created.complete ? {} : { note: "הפנייה נפתחה, אבל אחד הצילומים לא נמצא ולא צורף." }),
+      });
+    } catch (error) {
+      if (missingTable(error)) return reply.code(503).send({ error: NOT_READY });
+
+      throw error;
+    }
+  });
+
+  // ---------------------------------------------------------------- פנייה אחת, עם השיחה
+
+  app.get("/api/portal/v1/platform/tickets/:id", { preHandler: staff }, async (request, reply) => {
+    const session = request.portal!.session;
+    const id = uuid.safeParse((request.params as { id?: string }).id);
+
+    if (!id.success) return reply.code(404).send({ error: "הפנייה לא נמצאה" });
+
+    try {
+      const view = await withPlatform(
+        pool,
+        { userId: session.user.userId, reason: "פניות הצוות" },
+        async (tx) => {
+          const t = await tx.query(
+            `SELECT t.id, t.number, t.kind, t.title, t.status, t.created_at, t.closed_at,
+                    COALESCE(u.display_name, u.email) AS created_by,
+                    COALESCE(c.display_name, c.email) AS closed_by
+               FROM staff_tickets t
+               LEFT JOIN users u ON u.id = t.created_by
+               LEFT JOIN users c ON c.id = t.closed_by
+              WHERE t.id = $1`,
+            [id.data],
+          );
+
+          if (t.rows.length === 0) return null;
+
+          const m = await tx.query(
+            `SELECT m.id, m.kind, m.body, m.created_at, m.author_id,
+                    COALESCE(a.display_name, a.email) AS author
+               FROM staff_ticket_messages m
+               LEFT JOIN users a ON a.id = m.author_id
+              WHERE m.ticket_id = $1
+              ORDER BY m.created_at, m.id`,
+            [id.data],
+          );
+
+          // בלי התוכן: התמונות נמשכות אחת אחת, רק כשהדפדפן מציג אותן
+          const a = await tx.query(
+            `SELECT x.id, x.message_id, x.mime, x.size_bytes
+               FROM staff_ticket_attachments x
+               JOIN staff_ticket_messages m ON m.id = x.message_id
+              WHERE m.ticket_id = $1
+              ORDER BY x.created_at, x.id`,
+            [id.data],
+          );
+
+          return {
+            ticket: t.rows[0] as Record<string, unknown>,
+            messages: m.rows as Array<Record<string, unknown>>,
+            attachments: a.rows as Array<Record<string, unknown>>,
+          };
+        },
+      );
+
+      if (view === null) return reply.code(404).send({ error: "הפנייה לא נמצאה" });
+
+      const t = view.ticket;
+
+      return reply.send({
+        me: session.user.userId,
+        ticket: {
+          id: t["id"],
+          number: t["number"],
+          kind: t["kind"],
+          title: t["title"],
+          status: t["status"],
+          createdBy: t["created_by"],
+          createdAt: t["created_at"],
+          closedBy: t["closed_by"],
+          closedAt: t["closed_at"],
+        },
+        messages: view.messages.map((m) => ({
+          id: m["id"],
+          kind: m["kind"],
+          body: m["body"],
+          at: m["created_at"],
+          author: m["author"],
+          mine: m["author_id"] === session.user.userId,
+          attachments: view.attachments
+            .filter((x) => x["message_id"] === m["id"])
+            .map((x) => ({ id: x["id"], mime: x["mime"], size: x["size_bytes"] })),
+        })),
+      });
+    } catch (error) {
+      if (missingTable(error)) return reply.code(503).send({ error: NOT_READY });
+
+      throw error;
+    }
+  });
+
+  // ---------------------------------------------------------------- הודעה בשיחה
+
+  app.post("/api/portal/v1/platform/tickets/:id/messages", { preHandler: staff }, async (request, reply) => {
+    const session = request.portal!.session;
+    const id = uuid.safeParse((request.params as { id?: string }).id);
+    const parsed = messageBody.safeParse(request.body);
+
+    if (!id.success) return reply.code(404).send({ error: "הפנייה לא נמצאה" });
+
+    if (!parsed.success) {
+      return reply.code(400).send({ error: parsed.error.issues[0]?.message ?? "בקשה שגויה" });
+    }
+
+    const { body, attachments: ids } = parsed.data;
+
+    if (body === "" && ids.length === 0) {
+      return reply.code(400).send({ error: "ההודעה ריקה." });
+    }
+
+    try {
+      const outcome = await withPlatform(
+        pool,
+        { userId: session.user.userId, reason: "הודעה בפניית צוות" },
+        async (tx) => {
+          const t = await tx.query(
+            "UPDATE staff_tickets SET last_activity_at = now() WHERE id = $1 RETURNING id",
+            [id.data],
+          );
+
+          if (t.rows.length === 0) return "missing" as const;
+
+          const m = await tx.query<{ id: string }>(
+            `INSERT INTO staff_ticket_messages (ticket_id, author_id, body)
+             VALUES ($1, $2, $3)
+             RETURNING id`,
+            [id.data, session.user.userId, body],
+          );
+
+          return (await claim(tx, m.rows[0]!.id, session.user.userId, ids))
+            ? ("ok" as const)
+            : ("partial" as const);
+        },
+      );
+
+      if (outcome === "missing") return reply.code(404).send({ error: "הפנייה לא נמצאה" });
+
+      return reply.code(201).send(
+        outcome === "partial"
+          ? { note: "ההודעה נשלחה, אבל אחד הצילומים לא נמצא ולא צורף." }
+          : {},
+      );
+    } catch (error) {
+      if (missingTable(error)) return reply.code(503).send({ error: NOT_READY });
+
+      throw error;
+    }
+  });
+
+  // ---------------------------------------------------------------- סגירה ופתיחה מחדש
+
+  for (const action of ["close", "reopen"] as const) {
+    app.post(`/api/portal/v1/platform/tickets/:id/${action}`, { preHandler: staff }, async (request, reply) => {
+      const session = request.portal!.session;
+      const id = uuid.safeParse((request.params as { id?: string }).id);
+
+      if (!id.success) return reply.code(404).send({ error: "הפנייה לא נמצאה" });
+
+      const closing = action === "close";
+
+      try {
+        const outcome = await withPlatform(
+          pool,
+          { userId: session.user.userId, reason: closing ? "סגירת פניית צוות" : "פתיחת פניית צוות מחדש" },
+          async (tx) => {
+            // רק מעבר אמיתי: סגירה של פנייה סגורה אינה משנה דבר ואינה נרשמת בשיחה
+            const t = await tx.query(
+              `UPDATE staff_tickets
+                  SET status = $2,
+                      closed_by = $3,
+                      closed_at = CASE WHEN $2 = 'closed' THEN now() ELSE NULL END,
+                      last_activity_at = now()
+                WHERE id = $1 AND status <> $2
+                RETURNING id`,
+              [id.data, closing ? "closed" : "open", closing ? session.user.userId : null],
+            );
+
+            if (t.rows.length === 0) {
+              const exists = await tx.query("SELECT 1 FROM staff_tickets WHERE id = $1", [id.data]);
+
+              return exists.rows.length === 0 ? ("missing" as const) : ("same" as const);
+            }
+
+            await tx.query(
+              "INSERT INTO staff_ticket_messages (ticket_id, author_id, kind) VALUES ($1, $2, $3)",
+              [id.data, session.user.userId, closing ? "closed" : "reopened"],
+            );
+
+            return "ok" as const;
+          },
+        );
+
+        if (outcome === "missing") return reply.code(404).send({ error: "הפנייה לא נמצאה" });
+
+        return reply.send({});
+      } catch (error) {
+        if (missingTable(error)) return reply.code(503).send({ error: NOT_READY });
+
+        throw error;
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------- צילומי מסך
+
+  app.post(
+    "/api/portal/v1/platform/tickets/attachments",
+    { preHandler: staff, bodyLimit: MAX_IMAGE_BYTES },
+    async (request, reply) => {
+      const session = request.portal!.session;
+      const body = request.body;
+
+      if (!Buffer.isBuffer(body) || body.length === 0) {
+        return reply.code(400).send({ error: "לא התקבל קובץ." });
+      }
+
+      const mime = sniffImage(body);
+
+      if (mime === null) {
+        return reply.code(415).send({ error: "אפשר לצרף רק תמונה: PNG, JPEG, WebP או GIF." });
+      }
+
+      try {
+        const id = await withPlatform(
+          pool,
+          { userId: session.user.userId, reason: "צילום מסך לפניית צוות" },
+          async (tx) => {
+            // צילום שהועלה ולא צורף לאף הודעה: נמחק אחרי יממה
+            await tx.query(
+              `DELETE FROM staff_ticket_attachments
+                WHERE message_id IS NULL AND created_at < now() - interval '1 day'`,
+            );
+
+            const r = await tx.query<{ id: string }>(
+              `INSERT INTO staff_ticket_attachments (uploaded_by, mime, size_bytes, content)
+               VALUES ($1, $2, $3, $4)
+               RETURNING id`,
+              [session.user.userId, mime, body.length, body],
+            );
+
+            return r.rows[0]!.id;
+          },
+        );
+
+        return reply.code(201).send({ id });
+      } catch (error) {
+        if (missingTable(error)) return reply.code(503).send({ error: NOT_READY });
+
+        throw error;
+      }
+    },
+  );
+
+  app.get("/api/portal/v1/platform/tickets/attachments/:id", { preHandler: staff }, async (request, reply) => {
+    const session = request.portal!.session;
+    const id = uuid.safeParse((request.params as { id?: string }).id);
+
+    if (!id.success) return reply.code(404).send({ error: "הצילום לא נמצא" });
+
+    try {
+      const row = await withPlatform(
+        pool,
+        { userId: session.user.userId, reason: "צילום מסך בפניית צוות" },
+        async (tx) => {
+          // צילום שעוד לא צורף נראה רק למי שהעלה אותו
+          const r = await tx.query<{ mime: string; content: Buffer }>(
+            `SELECT mime, content FROM staff_ticket_attachments
+              WHERE id = $1 AND (message_id IS NOT NULL OR uploaded_by = $2)`,
+            [id.data, session.user.userId],
+          );
+
+          return r.rows[0] ?? null;
+        },
+      );
+
+      if (row === null) return reply.code(404).send({ error: "הצילום לא נמצא" });
+
+      return reply
+        .header("content-type", row.mime)
+        .header("x-content-type-options", "nosniff")
+        .header("content-security-policy", "default-src 'none'; sandbox")
+        .header("content-disposition", "inline")
+        // התוכן של מזהה אינו משתנה, והוא פרטי: רק בדפדפן של מי שביקש
+        .header("cache-control", "private, max-age=86400, immutable")
+        .send(row.content);
+    } catch (error) {
+      if (missingTable(error)) return reply.code(503).send({ error: NOT_READY });
+
+      throw error;
+    }
+  });
+}

@@ -184,7 +184,10 @@ async function request<T>(
 ): Promise<T> {
   const headers: Record<string, string> = {};
 
-  if (body !== undefined) headers["content-type"] = "application/json";
+  // קובץ נשלח כמו שהוא. כל השאר הוא JSON.
+  const raw = body instanceof Blob;
+
+  if (body !== undefined) headers["content-type"] = raw ? "application/octet-stream" : "application/json";
   /*
    * האסימון נשלח גם ב-GET.
    *
@@ -205,7 +208,7 @@ async function request<T>(
     method,
     headers,
     credentials: "same-origin",
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    ...(body === undefined ? {} : { body: raw ? (body as Blob) : JSON.stringify(body) }),
   });
 
   if (response.status === 204) return undefined as T;
@@ -266,4 +269,6 @@ export const api = {
   patch: <T>(path: string, body?: unknown) => request<T>("PATCH", path, body ?? {}),
   put: <T>(path: string, body?: unknown) => request<T>("PUT", path, body ?? {}),
   del: <T>(path: string) => request<T>("DELETE", path),
+  /** העלאת קובץ אחד, כגוף הבקשה. */
+  upload: <T>(path: string, file: Blob) => request<T>("POST", path, file),
 };
