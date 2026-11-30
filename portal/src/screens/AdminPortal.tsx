@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
+import { api } from "../api";
 import { Logo } from "../components/Logo";
 import { StepUpMfa } from "../components/StepUpMfa";
 import { ROLE_LABEL, type Me } from "../types";
@@ -30,6 +31,21 @@ type View =
   | "customers" | "uninstall" | "plans" | "providers" | "mail" | "audit" | "staff" | "tickets"
   | "security";
 
+/** ההודעה האחרונה שעוד לא נקראה בפניות הצוות, כפי שהשרת מתאר אותה. */
+interface UnreadLatest {
+  id: string;
+  kind: "message" | "closed" | "reopened";
+  preview: string;
+  hasImage: boolean;
+  author: string | null;
+  ticketId: string;
+  number: number;
+  title: string;
+}
+
+const UNREAD_EVERY_MS = 15_000;
+const TOAST_FOR_MS = 12_000;
+
 export function AdminPortal({ me, onSignOut }: { me: Me; onSignOut: () => void }): JSX.Element {
   /*
    * מה שמוצג נגזר מההרשאות שהשרת שלח. שרת ישן אינו שולח אותן, ואז
@@ -59,6 +75,88 @@ export function AdminPortal({ me, onSignOut }: { me: Me; onSignOut: () => void }
   const [view, setView] = useState<View>(first);
   const [tenantId, setTenantId] = useState<string | null>(null);
 
+  /*
+   * הודעות חדשות בפניות הצוות.
+   *
+   * נבדק מכאן ולא ממסך הפניות, כי כל העניין הוא לדעת על הודעה
+   * כשנמצאים במסך אחר. כשההודעה האחרונה שלא נקראה מתחלפת, קופצת
+   * התראה למעלה; המספר שליד הלשונית נשאר עד שפותחים את הפנייה.
+   */
+  const [ticketId, setTicketId] = useState<string | null>(null);
+  const [unread, setUnread] = useState(0);
+  const [toast, setToast] = useState<{ latest: UnreadLatest; count: number } | null>(null);
+
+  const announced = useRef<string | null>(null);
+  const watching = useRef<string | null>(null);
+
+  // הפנייה שפתוחה עכשיו על המסך: הודעה שמגיעה אליה נראית ממילא, בלי התראה
+  watching.current = view === "tickets" ? ticketId : null;
+
+  const checkUnread = useCallback(async () => {
+    try {
+      const r = await api.get<{ count: number; latest: UnreadLatest | null }>(
+        "/api/portal/v1/platform/tickets/unread");
+
+      const latest = r.latest;
+
+      if (latest !== null && latest.ticketId === watching.current) {
+        // נקראת ברגע זה, ולכן אינה נספרת ואינה מוכרזת
+        announced.current = latest.id;
+        setUnread(Math.max(r.count - 1, 0));
+        return;
+      }
+
+      setUnread(r.count);
+
+      if (latest !== null && latest.id !== announced.current) {
+        announced.current = latest.id;
+        setToast({ latest, count: r.count });
+      }
+
+      if (latest === null) setToast(null);
+    } catch {
+      // בדיקת רקע: כשל בה אינו עניין של מי שעובד במסך אחר
+    }
+  }, []);
+
+  useEffect(() => {
+    void checkUnread();
+
+    const timer = window.setInterval(() => { if (!document.hidden) void checkUnread(); }, UNREAD_EVERY_MS);
+
+    return () => window.clearInterval(timer);
+  }, [checkUnread]);
+
+  // פתיחת פנייה היא הקריאה שלה, ולכן המספר מתעדכן מיד אחריה
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void checkUnread(); }, 1200);
+
+    return () => window.clearTimeout(timer);
+  }, [view, ticketId, checkUnread]);
+
+  useEffect(() => {
+    if (toast === null) return;
+
+    const timer = window.setTimeout(() => setToast(null), TOAST_FOR_MS);
+
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  // גם בלשונית הדפדפן, למי שעובד בחלון אחר
+  useEffect(() => {
+    const base = document.title.replace(/^\(\d+\) /, "");
+
+    document.title = unread > 0 ? `(${unread}) ${base}` : base;
+  }, [unread]);
+
+  function openTicket(id: string): void {
+    setToast(null);
+    setTenantId(null);
+    setTicketId(id);
+    setView("tickets");
+    window.scrollTo({ top: 0 });
+  }
+
   return (
     <>
       <header className="topbar admin-bar">
@@ -75,9 +173,17 @@ export function AdminPortal({ me, onSignOut }: { me: Me; onSignOut: () => void }
                 key={t.key}
                 className={view === t.key ? "tab on" : "tab"}
                 aria-current={view === t.key ? "page" : undefined}
-                onClick={() => { setView(t.key); setTenantId(null); window.scrollTo({ top: 0 }); }}
+                onClick={() => {
+                  setView(t.key);
+                  setTenantId(null);
+                  setTicketId(null);
+                  window.scrollTo({ top: 0 });
+                }}
               >
                 {t.label}
+                {t.key === "tickets" && unread > 0 && (
+                  <span className="tab-count" aria-label={`${unread} הודעות שלא נקראו`}>{unread}</span>
+                )}
               </button>
             ))}
           </nav>
@@ -96,6 +202,32 @@ export function AdminPortal({ me, onSignOut }: { me: Me; onSignOut: () => void }
       {/* מסך האימות החוזר יושב במעטפת, כי כל בקשה עשויה לדרוש אותו. */}
       <StepUpMfa />
 
+      {toast !== null && (
+        <div className="tk-toast" role="status">
+          <div>
+            <b>
+              {toast.latest.kind === "message"
+                ? `הודעה חדשה מ${toast.latest.author ?? "איש צוות"}`
+                : toast.latest.kind === "closed"
+                  ? `פנייה נסגרה בידי ${toast.latest.author ?? "איש צוות"}`
+                  : `פנייה נפתחה מחדש בידי ${toast.latest.author ?? "איש צוות"}`}
+            </b>
+            <span>
+              <bdi dir="ltr">#{toast.latest.number}</bdi> {toast.latest.title}
+            </span>
+            {toast.latest.kind === "message" && (
+              <span className="tk-toast-text" dir="auto">
+                {toast.latest.preview !== "" ? toast.latest.preview : toast.latest.hasImage ? "צילום מסך" : ""}
+              </span>
+            )}
+            {toast.count > 1 && <span className="muted">ועוד {toast.count - 1} שלא נקראו.</span>}
+          </div>
+
+          <button className="primary" onClick={() => openTicket(toast.latest.ticketId)}>פתח</button>
+          <button className="ghost" aria-label="סגור את ההתראה" onClick={() => setToast(null)}>×</button>
+        </div>
+      )}
+
       {view === "customers" && tenantId !== null ? (
         <CustomerCard id={tenantId} can={has} onBack={() => setTenantId(null)} />
       ) : view === "customers" ? (
@@ -109,7 +241,7 @@ export function AdminPortal({ me, onSignOut }: { me: Me; onSignOut: () => void }
           {view === "providers" && <Providers />}
           {view === "audit" && <AuditLog />}
           {view === "staff" && <Staff />}
-          {view === "tickets" && <Tickets />}
+          {view === "tickets" && <Tickets openId={ticketId} onOpen={setTicketId} />}
 
           {view === "security" && (
             <>

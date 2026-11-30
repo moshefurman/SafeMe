@@ -13,9 +13,13 @@ import { relativeTime } from "../types";
  * שני מצבים במסך אחד: רשימת הפניות, ופנייה פתוחה עם השיחה שלה.
  * השיחה מתרעננת מעצמה כל כמה שניות, כך ששניים שכותבים באותה
  * פנייה רואים זה את זה בלי לרענן.
+ *
+ * פנייה היא שיחה ולא טופס: אפשר לשאול, לענות, ולהשיב להודעה
+ * מסוימת כך שברור על מה עונים. איזו פנייה פתוחה מוחזק במעטפת של
+ * פורטל הניהול, כי ההתראה על הודעה חדשה פותחת פנייה מכל מסך.
  */
 
-type Kind = "bug" | "upgrade";
+type Kind = "bug" | "upgrade" | "question";
 
 interface TicketRow {
   id: string;
@@ -29,6 +33,8 @@ interface TicketRow {
   lastAuthor: string | null;
   closedAt: string | null;
   messages: number;
+  /** הודעות של אחרים שנכתבו מאז שפתחתי את הפנייה. */
+  unread?: number;
 }
 
 interface Message {
@@ -38,6 +44,8 @@ interface Message {
   at: string;
   author: string | null;
   mine: boolean;
+  /** ההודעה שעליה משיבים, אם יש. */
+  replyTo?: string | null;
   attachments: Array<{ id: string; mime: string; size: number }>;
 }
 
@@ -58,7 +66,34 @@ interface Thread {
 
 const BASE = "/api/portal/v1/platform/tickets";
 
-const KIND_LABEL: Record<Kind, string> = { bug: "תקלה", upgrade: "שדרוג" };
+const KIND_LABEL: Record<Kind, string> = { bug: "תקלה", upgrade: "שדרוג", question: "שאלה" };
+
+const KIND_PICK: Record<Kind, string> = {
+  bug: "תקלה: משהו לא עובד",
+  upgrade: "שדרוג: משהו שכדאי להוסיף או לשפר",
+  question: "שאלה: משהו שרוצים לברר או לדון בו",
+};
+
+const TITLE_HINT: Record<Kind, string> = {
+  bug: "מה לא עובד, במשפט אחד",
+  upgrade: "מה כדאי לעשות, במשפט אחד",
+  question: "השאלה, במשפט אחד",
+};
+
+const BODY_HINT: Record<Kind, string> = {
+  bug: "מה עשית, מה ציפית שיקרה, ומה קרה בפועל.",
+  upgrade: "מה חסר היום, ולמי זה יעזור.",
+  question: "מה צריך לדעת, ומה כבר ידוע.",
+};
+
+/** שורה אחת מהודעה, לציטוט שמעל תשובה. */
+function snippet(m: Message): string {
+  const line = m.body.replace(/\s+/g, " ").trim();
+
+  if (line !== "") return line.length > 110 ? `${line.slice(0, 110)}…` : line;
+
+  return m.attachments.length > 0 ? "צילום מסך" : "";
+}
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_IMAGES = 6;
@@ -76,12 +111,16 @@ function fail(e: unknown, fallback: string): string {
   return e instanceof ApiError ? e.message : fallback;
 }
 
-export function Tickets(): JSX.Element {
-  const [openId, setOpenId] = useState<string | null>(null);
+export function Tickets(props: {
+  openId: string | null;
+  onOpen: (id: string | null) => void;
+}): JSX.Element {
+  const { openId, onOpen } = props;
 
   return openId !== null
-    ? <TicketThread id={openId} onBack={() => setOpenId(null)} />
-    : <TicketList onOpen={(id) => { setOpenId(id); window.scrollTo({ top: 0 }); }} />;
+    // key: מעבר מפנייה לפנייה (למשל מהתראה) מתחיל מסך נקי, בלי טיוטה של הקודמת
+    ? <TicketThread key={openId} id={openId} onBack={() => onOpen(null)} />
+    : <TicketList onOpen={(id) => { onOpen(id); window.scrollTo({ top: 0 }); }} />;
 }
 
 // ───────────────────────────────────────────────────────────── כתיבה וצירוף
@@ -349,7 +388,7 @@ function TicketList({ onOpen }: { onOpen: (id: string) => void }): JSX.Element {
       </div>
 
       <p className="muted" style={{ margin: "0 0 16px", maxWidth: "70ch" }}>
-        תקלות שנתקלתם בהן ושדרוגים שכדאי לעשות. כל פנייה היא שיחה: כותבים, מצרפים צילומי מסך,
+        תקלות, שדרוגים ושאלות. כל פנייה היא שיחה: שואלים, עונים, מצרפים צילומי מסך,
         וסוגרים כשטופלה. רק אנשי הצוות רואים את המסך הזה.
       </p>
 
@@ -367,7 +406,7 @@ function TicketList({ onOpen }: { onOpen: (id: string) => void }): JSX.Element {
 
           <div className="panel-body">
             <div className="tk-kinds" role="radiogroup" aria-label="סוג הפנייה">
-              {(["bug", "upgrade"] as const).map((k) => (
+              {(["bug", "upgrade", "question"] as const).map((k) => (
                 <button
                   key={k}
                   type="button"
@@ -377,7 +416,7 @@ function TicketList({ onOpen }: { onOpen: (id: string) => void }): JSX.Element {
                   disabled={busy}
                   onClick={() => setNewKind(k)}
                 >
-                  {k === "bug" ? "תקלה: משהו לא עובד" : "שדרוג: משהו שכדאי להוסיף או לשפר"}
+                  {KIND_PICK[k]}
                 </button>
               ))}
             </div>
@@ -389,7 +428,7 @@ function TicketList({ onOpen }: { onOpen: (id: string) => void }): JSX.Element {
                 value={title}
                 maxLength={160}
                 disabled={busy}
-                placeholder={newKind === "bug" ? "מה לא עובד, במשפט אחד" : "מה כדאי לעשות, במשפט אחד"}
+                placeholder={TITLE_HINT[newKind]}
                 onChange={(e) => setTitle(e.target.value)}
               />
             </div>
@@ -397,9 +436,7 @@ function TicketList({ onOpen }: { onOpen: (id: string) => void }): JSX.Element {
             <ComposerBox
               composer={composer}
               label="תיאור הפנייה"
-              placeholder={newKind === "bug"
-                ? "מה עשית, מה ציפית שיקרה, ומה קרה בפועל."
-                : "מה חסר היום, ולמי זה יעזור."}
+              placeholder={BODY_HINT[newKind]}
               rows={5}
               disabled={busy}
             />
@@ -441,7 +478,9 @@ function TicketList({ onOpen }: { onOpen: (id: string) => void }): JSX.Element {
         </div>
 
         <div className="tk-seg" role="group" aria-label="סוג הפנייה">
-          {([["all", "כל הסוגים"], ["bug", "תקלות"], ["upgrade", "שדרוגים"]] as const).map(([key, label]) => (
+          {([
+            ["all", "כל הסוגים"], ["bug", "תקלות"], ["upgrade", "שדרוגים"], ["question", "שאלות"],
+          ] as const).map(([key, label]) => (
             <button
               key={key}
               className={kind === key ? "tk-pick on" : "tk-pick"}
@@ -470,7 +509,7 @@ function TicketList({ onOpen }: { onOpen: (id: string) => void }): JSX.Element {
                 <button className="tk-row" onClick={() => onOpen(t.id)}>
                   <span className="tk-num">#{t.number}</span>
 
-                  <span className="tk-main">
+                  <span className={(t.unread ?? 0) > 0 ? "tk-main fresh" : "tk-main"}>
                     <b>{t.title}</b>
                     <span>
                       פתח: {t.createdBy ?? GONE}
@@ -482,6 +521,11 @@ function TicketList({ onOpen }: { onOpen: (id: string) => void }): JSX.Element {
                     </span>
                   </span>
 
+                  {(t.unread ?? 0) > 0 && (
+                    <span className="tk-new">
+                      {t.unread === 1 ? "הודעה חדשה" : `${t.unread} חדשות`}
+                    </span>
+                  )}
                   <span className={t.kind === "bug" ? "tag warn" : "tag"}>{KIND_LABEL[t.kind]}</span>
                   <span className={t.status === "open" ? "tag ok" : "tag"}>
                     {t.status === "open" ? "פתוחה" : "סגורה"}
@@ -504,6 +548,9 @@ function TicketThread({ id, onBack }: { id: string; onBack: () => void }): JSX.E
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const composer = useComposer();
+
+  // ההודעה שעליה משיבים עכשיו, אם נבחרה
+  const [replyTo, setReplyTo] = useState<Message | null>(null);
 
   const end = useRef<HTMLDivElement>(null);
   const seen = useRef(0);
@@ -547,10 +594,11 @@ function TicketThread({ id, onBack }: { id: string; onBack: () => void }): JSX.E
       const attachments = await composer.upload();
 
       const r = await api.post<{ note?: string }>(`${BASE}/${id}/messages`, {
-        body: composer.text, attachments,
+        body: composer.text, attachments, replyTo: replyTo?.id ?? null,
       });
 
       composer.reset();
+      setReplyTo(null);
       setNote(r.note ?? null);
       await load();
     } catch (e) {
@@ -588,6 +636,24 @@ function TicketThread({ id, onBack }: { id: string; onBack: () => void }): JSX.E
   const t = thread.ticket;
   const open = t.status === "open";
 
+  const byId = new Map(thread.messages.map((m) => [m.id, m]));
+
+  /** מביא את ההודעה המצוטטת אל המסך ומסמן אותה לרגע. */
+  function jumpTo(messageId: string): void {
+    const el = document.getElementById(`tk-m-${messageId}`);
+
+    if (el === null) return;
+
+    el.scrollIntoView({ block: "center" });
+    el.classList.add("flash");
+    window.setTimeout(() => el.classList.remove("flash"), 1400);
+  }
+
+  function startReply(m: Message): void {
+    setReplyTo(m);
+    document.querySelector<HTMLTextAreaElement>(".tk-reply textarea")?.focus();
+  }
+
   return (
     <>
       <div className="page-head tk-head">
@@ -621,11 +687,27 @@ function TicketThread({ id, onBack }: { id: string; onBack: () => void }): JSX.E
               {" · "}{stamp(m.at)}
             </p>
           ) : (
-            <div key={m.id} className={m.mine ? "tk-msg mine" : "tk-msg"}>
+            <div key={m.id} id={`tk-m-${m.id}`} className={m.mine ? "tk-msg mine" : "tk-msg"}>
               <div className="tk-msg-head">
                 <b>{m.mine ? "אני" : m.author ?? GONE}</b>
                 <time dateTime={m.at}>{stamp(m.at)}</time>
+                <span className="spacer" />
+                <button type="button" className="tk-answer" onClick={() => startReply(m)}>השב</button>
               </div>
+
+              {m.replyTo != null && (() => {
+                const quoted = byId.get(m.replyTo);
+
+                // ההודעה המקורית נמחקה מהמסד, או שייכת לאיש צוות שהוסר
+                if (quoted === undefined) return null;
+
+                return (
+                  <button type="button" className="tk-quote" onClick={() => jumpTo(quoted.id)}>
+                    <b>{quoted.mine ? "אני" : quoted.author ?? GONE}</b>
+                    <span dir="auto">{snippet(quoted)}</span>
+                  </button>
+                );
+              })()}
 
               {m.body !== "" && <p className="tk-body" dir="auto">{m.body}</p>}
 
@@ -655,10 +737,22 @@ function TicketThread({ id, onBack }: { id: string; onBack: () => void }): JSX.E
           </p>
         )}
 
+        {replyTo !== null && (
+          <div className="tk-replying">
+            <span>
+              <b>תשובה ל{replyTo.mine ? "הודעה שלי" : replyTo.author ?? GONE}:</b>{" "}
+              <span dir="auto">{snippet(replyTo)}</span>
+            </span>
+            <button type="button" className="ghost" aria-label="בטל את התשובה להודעה" onClick={() => setReplyTo(null)}>
+              ×
+            </button>
+          </div>
+        )}
+
         <ComposerBox
           composer={composer}
           label="הודעה"
-          placeholder="כתוב הודעה…"
+          placeholder={replyTo !== null ? "כתוב תשובה…" : "כתוב הודעה, שאלה או תשובה…"}
           rows={3}
           disabled={busy}
           onSubmit={() => void send()}

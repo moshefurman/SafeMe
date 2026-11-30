@@ -20,6 +20,11 @@ import { withPlatform } from "../db/client.ts";
  *
  * צילום מסך עולה בבקשה משלו, לפני ההודעה. ההודעה מצרפת אותו לפי
  * מזהה, ורק מי שהעלה אותו יכול לצרף אותו.
+ *
+ * מה שלא נקרא נרשם לכל איש צוות בנפרד: מתי פתח כל פנייה לאחרונה.
+ * הודעה של מישהו אחר שנכתבה אחרי כן היא "חדשה", והפורטל מציג עליה
+ * התראה בכל מסך. הודעה יכולה גם להשיב להודעה מסוימת, כך שבשיחה
+ * ארוכה ברור על מה עונים.
  */
 
 interface Deps {
@@ -35,7 +40,7 @@ const uuid = z.string().uuid();
 const attachments = z.array(uuid).max(MAX_IMAGES_PER_MESSAGE, "יותר מדי צילומים בהודעה אחת").default([]);
 
 const createBody = z.object({
-  kind: z.enum(["bug", "upgrade"]),
+  kind: z.enum(["bug", "upgrade", "question"]),
   title: z.string().trim().min(3, "חסרה כותרת").max(160, "הכותרת ארוכה מדי"),
   body: z.string().trim().max(8000, "ההודעה ארוכה מדי").default(""),
   attachments,
@@ -44,6 +49,8 @@ const createBody = z.object({
 const messageBody = z.object({
   body: z.string().trim().max(8000, "ההודעה ארוכה מדי").default(""),
   attachments,
+  /** ההודעה שעליה משיבים, אם יש. */
+  replyTo: uuid.nullish(),
 });
 
 function missingTable(error: unknown): boolean {
@@ -51,6 +58,34 @@ function missingTable(error: unknown): boolean {
 }
 
 const NOT_READY = "טבלאות הפניות עוד לא קיימות במסד (מיגרציה 0050).";
+const NOT_READY_51 = "פנייה מסוג שאלה דורשת את מיגרציה 0051, והיא עוד לא רצה.";
+
+/*
+ * מיגרציה 0051 מוסיפה את מה שלא נקרא, את התשובה להודעה ואת סוג
+ * "שאלה". המיגרציות בייצור רצות ביד, ולכן הקוד עולה לפניה: עד
+ * שהיא רצה, הפניות עובדות כמו קודם, בלי שלושת אלה.
+ *
+ * תשובה חיובית נשמרת לתמיד. שלילית נבדקת שוב אחרי חצי דקה.
+ */
+let extrasReady = false;
+let extrasCheckedAt = 0;
+
+async function hasExtras(tx: { query: (sql: string) => Promise<{ rows: unknown[] }> }): Promise<boolean> {
+  if (extrasReady) return true;
+  if (Date.now() - extrasCheckedAt < 30_000) return false;
+
+  const r = await tx.query(
+    `SELECT 1
+       FROM information_schema.columns
+      WHERE table_name = 'staff_ticket_messages' AND column_name = 'reply_to'
+        AND to_regclass('staff_ticket_reads') IS NOT NULL`,
+  );
+
+  extrasReady = r.rows.length > 0;
+  extrasCheckedAt = Date.now();
+
+  return extrasReady;
+}
 
 /**
  * סוג התמונה לפי הבתים הראשונים, ולא לפי מה שהדפדפן הצהיר.
@@ -121,9 +156,22 @@ export async function registerPlatformTicketRoutes(app: FastifyInstance, deps: D
         pool,
         { userId: session.user.userId, reason: "פניות הצוות" },
         async (tx) => {
+          const extras = await hasExtras(tx);
+
+          // הודעות של אחרים שנכתבו אחרי הפעם האחרונה שפתחתי את הפנייה
+          const unread = extras
+            ? `(SELECT count(*)::int FROM staff_ticket_messages m
+                 WHERE m.ticket_id = t.id
+                   AND m.author_id IS DISTINCT FROM $1
+                   AND m.created_at > COALESCE(
+                         (SELECT r.read_at FROM staff_ticket_reads r
+                           WHERE r.user_id = $1 AND r.ticket_id = t.id), '-infinity'))`
+            : "0";
+
           const r = await tx.query(
             `SELECT t.id, t.number, t.kind, t.title, t.status,
                     t.created_at, t.last_activity_at, t.closed_at,
+                    ${unread} AS unread,
                     COALESCE(u.display_name, u.email) AS created_by,
                     (SELECT count(*)::int FROM staff_ticket_messages m
                       WHERE m.ticket_id = t.id AND m.kind = 'message') AS messages,
@@ -137,6 +185,7 @@ export async function registerPlatformTicketRoutes(app: FastifyInstance, deps: D
                LEFT JOIN users u ON u.id = t.created_by
               ORDER BY (t.status = 'open') DESC, t.last_activity_at DESC
               LIMIT 500`,
+            extras ? [session.user.userId] : [],
           );
 
           return r.rows as Array<Record<string, unknown>>;
@@ -157,11 +206,76 @@ export async function registerPlatformTicketRoutes(app: FastifyInstance, deps: D
           lastAuthor: t["last_author"],
           closedAt: t["closed_at"],
           messages: t["messages"],
+          unread: t["unread"],
         })),
       });
     } catch (error) {
       // הקוד עלה לפני שהמיגרציה רצה: המסך אומר זאת, במקום שגיאה פנימית
       if (missingTable(error)) return reply.send({ available: false, tickets: [] });
+
+      throw error;
+    }
+  });
+
+  // ---------------------------------------------------------------- מה שלא נקרא
+
+  /*
+   * כמה הודעות של אחרים עוד לא קראתי, ומה האחרונה שבהן.
+   *
+   * הפורטל שואל את זה כל כמה שניות, מכל מסך, ומציג התראה כשהאחרונה
+   * מתחלפת. לכן התשובה קטנה, והיא אינה נכשלת כשהמיגרציה חסרה: בלי
+   * הטבלאות פשוט אין מה שלא נקרא.
+   */
+  app.get("/api/portal/v1/platform/tickets/unread", { preHandler: staff }, async (request, reply) => {
+    const session = request.portal!.session;
+
+    try {
+      const row = await withPlatform(
+        pool,
+        { userId: session.user.userId, reason: "פניות הצוות" },
+        async (tx) => {
+          if (!(await hasExtras(tx))) return null;
+
+          const r = await tx.query(
+            `SELECT m.id, m.kind, m.body, m.created_at,
+                    t.id AS ticket_id, t.number, t.title,
+                    COALESCE(a.display_name, a.email) AS author,
+                    EXISTS (SELECT 1 FROM staff_ticket_attachments x WHERE x.message_id = m.id) AS has_image,
+                    count(*) OVER ()::int AS total
+               FROM staff_ticket_messages m
+               JOIN staff_tickets t ON t.id = m.ticket_id
+               LEFT JOIN users a ON a.id = m.author_id
+               LEFT JOIN staff_ticket_reads r ON r.ticket_id = t.id AND r.user_id = $1
+              WHERE m.author_id IS DISTINCT FROM $1
+                AND m.created_at > COALESCE(r.read_at, '-infinity')
+              ORDER BY m.created_at DESC, m.id DESC
+              LIMIT 1`,
+            [session.user.userId],
+          );
+
+          return (r.rows[0] as Record<string, unknown> | undefined) ?? null;
+        },
+      );
+
+      if (row === null) return reply.send({ count: 0, latest: null });
+
+      return reply.send({
+        count: row["total"],
+        latest: {
+          id: row["id"],
+          kind: row["kind"],
+          // תחילת ההודעה בלבד: ההתראה היא קריאה לפתוח, ולא מקום לקרוא בו
+          preview: String(row["body"] ?? "").slice(0, 140),
+          hasImage: row["has_image"],
+          at: row["created_at"],
+          author: row["author"],
+          ticketId: row["ticket_id"],
+          number: row["number"],
+          title: row["title"],
+        },
+      });
+    } catch (error) {
+      if (missingTable(error)) return reply.send({ count: 0, latest: null });
 
       throw error;
     }
@@ -188,6 +302,9 @@ export async function registerPlatformTicketRoutes(app: FastifyInstance, deps: D
         pool,
         { userId: session.user.userId, reason: "פתיחת פניית צוות" },
         async (tx) => {
+          // לפני 0051 המסד מכיר רק תקלה ושדרוג, והיה דוחה את השורה
+          if (kind === "question" && !(await hasExtras(tx))) return null;
+
           const t = await tx.query<{ id: string; number: number }>(
             `INSERT INTO staff_tickets (kind, title, created_by)
              VALUES ($1, $2, $3)
@@ -209,6 +326,8 @@ export async function registerPlatformTicketRoutes(app: FastifyInstance, deps: D
           return { ...ticket, complete };
         },
       );
+
+      if (created === null) return reply.code(503).send({ error: NOT_READY_51 });
 
       return reply.code(201).send({
         id: created.id,
@@ -249,8 +368,22 @@ export async function registerPlatformTicketRoutes(app: FastifyInstance, deps: D
 
           if (t.rows.length === 0) return null;
 
+          const extras = await hasExtras(tx);
+
+          // פתיחת הפנייה היא הקריאה שלה. המסך מתרענן בעצמו, ולכן מה
+          // שמגיע בזמן שהיא פתוחה נחשב נקרא.
+          if (extras) {
+            await tx.query(
+              `INSERT INTO staff_ticket_reads (user_id, ticket_id, read_at)
+               VALUES ($1, $2, now())
+               ON CONFLICT (user_id, ticket_id) DO UPDATE SET read_at = now()`,
+              [session.user.userId, id.data],
+            );
+          }
+
           const m = await tx.query(
             `SELECT m.id, m.kind, m.body, m.created_at, m.author_id,
+                    ${extras ? "m.reply_to" : "NULL::uuid AS reply_to"},
                     COALESCE(a.display_name, a.email) AS author
                FROM staff_ticket_messages m
                LEFT JOIN users a ON a.id = m.author_id
@@ -301,6 +434,7 @@ export async function registerPlatformTicketRoutes(app: FastifyInstance, deps: D
           at: m["created_at"],
           author: m["author"],
           mine: m["author_id"] === session.user.userId,
+          replyTo: m["reply_to"] ?? null,
           attachments: view.attachments
             .filter((x) => x["message_id"] === m["id"])
             .map((x) => ({ id: x["id"], mime: x["mime"], size: x["size_bytes"] })),
@@ -327,6 +461,7 @@ export async function registerPlatformTicketRoutes(app: FastifyInstance, deps: D
     }
 
     const { body, attachments: ids } = parsed.data;
+    const replyTo = parsed.data.replyTo ?? null;
 
     if (body === "" && ids.length === 0) {
       return reply.code(400).send({ error: "ההודעה ריקה." });
@@ -344,12 +479,34 @@ export async function registerPlatformTicketRoutes(app: FastifyInstance, deps: D
 
           if (t.rows.length === 0) return "missing" as const;
 
-          const m = await tx.query<{ id: string }>(
-            `INSERT INTO staff_ticket_messages (ticket_id, author_id, body)
-             VALUES ($1, $2, $3)
-             RETURNING id`,
-            [id.data, session.user.userId, body],
-          );
+          const extras = await hasExtras(tx);
+
+          // משיבים רק להודעה מאותה פנייה. מזהה מפנייה אחרת נשמט בשקט:
+          // ההודעה עצמה חשובה יותר מהציטוט שמעליה.
+          let target: string | null = null;
+
+          if (extras && replyTo !== null) {
+            const found = await tx.query(
+              "SELECT 1 FROM staff_ticket_messages WHERE id = $1 AND ticket_id = $2 AND kind = 'message'",
+              [replyTo, id.data],
+            );
+
+            if (found.rows.length > 0) target = replyTo;
+          }
+
+          const m = extras
+            ? await tx.query<{ id: string }>(
+                `INSERT INTO staff_ticket_messages (ticket_id, author_id, body, reply_to)
+                 VALUES ($1, $2, $3, $4)
+                 RETURNING id`,
+                [id.data, session.user.userId, body, target],
+              )
+            : await tx.query<{ id: string }>(
+                `INSERT INTO staff_ticket_messages (ticket_id, author_id, body)
+                 VALUES ($1, $2, $3)
+                 RETURNING id`,
+                [id.data, session.user.userId, body],
+              );
 
           return (await claim(tx, m.rows[0]!.id, session.user.userId, ids))
             ? ("ok" as const)
