@@ -98,6 +98,90 @@ public sealed class DnsGate : IDisposable
     private int _inFlight;
     private long _lastSlowLogTicks;
 
+    private int _probeFails;
+
+    /// <summary>שאלה על שם הבדיקה, בפורמט DNS: כותרת, השם בתוויות, סוג A, מחלקה IN.</summary>
+    private static byte[] BuildCanaryQuery()
+    {
+        var bytes = new List<byte> { 0x46, 0x50, 0x01, 0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0 };
+
+        foreach (var label in CanaryName.Split('.'))
+        {
+            bytes.Add((byte)label.Length);
+            bytes.AddRange(System.Text.Encoding.ASCII.GetBytes(label));
+        }
+
+        bytes.AddRange([0, 0, 1, 0, 1]);
+
+        return [.. bytes];
+    }
+
+    /// <summary>
+    /// שואל את השרת הזה שאלה אחת, מבפנים, דרך הלולאה המקומית.
+    ///
+    /// מדידת הכישלונות בהעברה אינה רואה שרת שהשאלות כלל אינן מגיעות
+    /// אליו — וזה בדיוק מה שקרה בשטח: חסימת הנכנס בלעה את השאלות
+    /// בדרך, השרת לא ראה דבר, ולכן גם לא ספר כישלון. שאלה עצמית
+    /// תופסת את כל המסלול, בלי תלות בסיבה.
+    ///
+    /// שתי בדיקות רצופות שנכשלו, חצי דקה, מבטלות למידה שאין לצידה
+    /// רשימה פעילה. כשהרשימה פעילה רק נרשמת שגיאה: שם השרת הזה הוא
+    /// ההגנה, ותקלה בו אינה סיבה לפתוח.
+    /// </summary>
+    private async Task ProbeSelfAsync()
+    {
+        var ok = false;
+
+        try
+        {
+            using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+
+            await socket.ConnectAsync(new IPEndPoint(ListenAddress, 53), timeout.Token);
+            await socket.SendAsync(BuildCanaryQuery(), SocketFlags.None, timeout.Token);
+
+            var buffer = new byte[512];
+
+            ok = await socket.ReceiveAsync(buffer, SocketFlags.None, timeout.Token) >= 12;
+        }
+        catch (Exception ex) when (ex is SocketException or OperationCanceledException or ObjectDisposedException)
+        {
+            // לא נענה
+        }
+
+        if (ok)
+        {
+            Interlocked.Exchange(ref _probeFails, 0);
+            return;
+        }
+
+        if (Interlocked.Increment(ref _probeFails) < 2) return;
+
+        bool learningOnly;
+
+        lock (_sync)
+        {
+            var config = _config;
+
+            if (config is null || _failureRaised) return;
+
+            _failureRaised = true;
+            learningOnly = config.Rule.IsLearning(DateTimeOffset.UtcNow) && !config.Rule.Enabled;
+        }
+
+        if (!learningOnly)
+        {
+            _log.LogError(
+                "שרת השמות של הרשימה הלבנה אינו מקבל שאלות מהמחשב עצמו. שום אתר לא ייפתח עד שתתוקן התקלה.");
+            return;
+        }
+
+        _log.LogError(
+            "שרת השמות של הלמידה אינו מקבל שאלות מהמחשב עצמו כבר חצי דקה. הלמידה מבוטלת וה-DNS הרגיל מוחזר.");
+
+        LearningFailed?.Invoke();
+    }
+
     private void NoteForward(bool ok)
     {
         if (ok)
@@ -206,6 +290,7 @@ public sealed class DnsGate : IDisposable
             {
                 Interlocked.Exchange(ref _failsSinceOk, 0);
                 Interlocked.Exchange(ref _firstFailTicks, 0);
+                Interlocked.Exchange(ref _probeFails, 0);
                 _failureRaised = false;
             }
 
@@ -501,6 +586,8 @@ public sealed class DnsGate : IDisposable
 
                 return;
             }
+
+            _ = ProbeSelfAsync();
 
             if (!ended) return;
 

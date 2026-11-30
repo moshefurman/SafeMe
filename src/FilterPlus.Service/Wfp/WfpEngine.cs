@@ -453,6 +453,22 @@ internal sealed class WfpEngine : IDisposable
 
         AddFilter(WfpGuids.FWPM_LAYER_ALE_AUTH_CONNECT_V6, [condition],
             WfpConstants.FWP_ACTION_PERMIT, weight, "FilterPlus - היתר לולאה מקומית IPv6");
+
+        /*
+         * וגם בצד המקבל.
+         *
+         * חסימת הנכנס (AddBlockAllInbound) אינה מבחינה בלולאה המקומית,
+         * וחבילה שנשלחת בתוך המחשב עוברת גם היא בשכבת הקבלה. בלי
+         * ההיתר הזה שאלת DNS אל שרת השמות של הרשימה הלבנה, שמאזין
+         * על 127.0.0.53, יצאה ולא התקבלה: השרת רץ, לא ראה אף שאלה,
+         * והמחשב נשאר בלי DNS. נמדד בשטח שלוש פעמים, בכל הפעלה של
+         * למידה, שניות אחרי שהחוקים נכנסו לתוקף.
+         */
+        AddFilter(WfpGuids.FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V4, [condition],
+            WfpConstants.FWP_ACTION_PERMIT, weight, "FilterPlus - היתר לולאה מקומית, נכנס");
+
+        AddFilter(WfpGuids.FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V6, [condition],
+            WfpConstants.FWP_ACTION_PERMIT, weight, "FilterPlus - היתר לולאה מקומית, נכנס IPv6");
     }
 
     /// <summary>
