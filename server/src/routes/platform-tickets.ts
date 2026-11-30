@@ -6,6 +6,7 @@ import { createGuards } from "../auth/guards.ts";
 import { isPlatformRole } from "../auth/rbac.ts";
 import type { Config } from "../config.ts";
 import { withPlatform } from "../db/client.ts";
+import type { Mailer } from "../notify/mailer.ts";
 
 /**
  * פניות הצוות: תקלות ושדרוגים.
@@ -30,6 +31,7 @@ import { withPlatform } from "../db/client.ts";
 interface Deps {
   pool: pg.Pool;
   config: Config;
+  mailer: Mailer;
 }
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -116,8 +118,124 @@ function sniffImage(bytes: Buffer): string | null {
 }
 
 export async function registerPlatformTicketRoutes(app: FastifyInstance, deps: Deps): Promise<void> {
-  const { pool, config } = deps;
+  const { pool, config, mailer } = deps;
   const guards = createGuards(pool, config);
+
+  /*
+   * דוא"ל לשאר הצוות על הודעה חדשה.
+   *
+   * ההתראה שבפורטל מגיעה רק למי שהפורטל פתוח אצלו. הדוא"ל הוא
+   * בשביל כל השאר, ולכן הוא נשלח לכל איש צוות פעיל חוץ מהכותב.
+   *
+   * שיחה ערה היא עשרות הודעות, ועשרות הודעות דוא"ל היו גורמות לכך
+   * שמפסיקים לקרוא אותן. לכן לכל איש צוות נשלח דוא"ל אחד על כל
+   * פנייה, עד שהוא פותח אותה: notified_at נרשם בשליחה, והשליחה
+   * הבאה יוצאת רק אחרי קריאה מאוחרת ממנו. מי שהפנייה פתוחה אצלו
+   * ברגע זה (קרא בשתי הדקות האחרונות) רואה את ההודעה על המסך,
+   * ואינו מקבל דוא"ל.
+   *
+   * רץ אחרי שההודעה נשמרה, ואינו ממתין: כשל בדואר אינו סיבה
+   * שההודעה עצמה תיכשל.
+   */
+  let notifyReady = false;
+  let notifyCheckedAt = 0;
+
+  function notifyStaff(ticketId: string, authorId: string, body: string, isNew: boolean): void {
+    void (async () => {
+      const found = await withPlatform(
+        pool,
+        { userId: authorId, reason: "התראת דואר על פניית צוות" },
+        async (tx) => {
+          if (!notifyReady) {
+            if (Date.now() - notifyCheckedAt < 30_000) return null;
+
+            const c = await tx.query(
+              `SELECT 1 FROM information_schema.columns
+                WHERE table_name = 'staff_ticket_reads' AND column_name = 'notified_at'`,
+            );
+
+            notifyCheckedAt = Date.now();
+            notifyReady = c.rows.length > 0;
+
+            if (!notifyReady) return null;
+          }
+
+          const t = await tx.query<{ number: number; title: string; author: string | null }>(
+            `SELECT t.number, t.title,
+                    (SELECT COALESCE(u.display_name, u.email) FROM users u WHERE u.id = $2) AS author
+               FROM staff_tickets t WHERE t.id = $1`,
+            [ticketId, authorId],
+          );
+
+          if (t.rows.length === 0) return null;
+
+          // הבחירה והסימון בפקודה אחת, כדי ששתי הודעות סמוכות לא ישלחו שני מכתבים
+          const r = await tx.query<{ user_id: string }>(
+            `INSERT INTO staff_ticket_reads (user_id, ticket_id, read_at, notified_at)
+             SELECT u.id, $1, '-infinity', now()
+               FROM users u
+              WHERE u.tenant_id IS NULL
+                AND u.role IN ('platform_admin', 'support_operator')
+                AND u.status = 'active'
+                AND u.id <> $2
+             ON CONFLICT (user_id, ticket_id) DO UPDATE SET notified_at = now()
+              WHERE (staff_ticket_reads.notified_at IS NULL
+                     OR staff_ticket_reads.notified_at <= staff_ticket_reads.read_at)
+                AND staff_ticket_reads.read_at < now() - interval '2 minutes'
+             RETURNING user_id`,
+            [ticketId, authorId],
+          );
+
+          if (r.rows.length === 0) return null;
+
+          const e = await tx.query<{ email: string }>(
+            "SELECT email FROM users WHERE id = ANY($1::uuid[])",
+            [r.rows.map((row) => row.user_id)],
+          );
+
+          return { ticket: t.rows[0]!, emails: e.rows.map((row) => row.email) };
+        },
+      );
+
+      if (found === null) return;
+
+      const { ticket, emails } = found;
+      const author = ticket.author ?? "איש צוות";
+      const base = (config.ADMIN_URL ?? config.PORTAL_URL).replace(/\/+$/, "");
+      const text = body.length > 600 ? `${body.slice(0, 600)}…` : body;
+
+      for (const to of emails) {
+        try {
+          await mailer.send({
+            to,
+            subject: isNew
+              ? `Filter+‎ · פנייה חדשה #${ticket.number}: ${ticket.title}`
+              : `Filter+‎ · הודעה חדשה בפנייה #${ticket.number}: ${ticket.title}`,
+            body: [
+              isNew
+                ? `פנייה חדשה נפתחה בפניות הצוות, בידי ${author}.`
+                : `הודעה חדשה בפניות הצוות, מאת ${author}.`,
+              "",
+              `פנייה #${ticket.number}: ${ticket.title}`,
+              "",
+              text !== "" ? text : "(צילום מסך, בלי טקסט)",
+              "",
+              "לקריאה ולתשובה, בלשונית \"פניות\" בפורטל הניהול:",
+              base,
+              "",
+              "על הודעות נוספות בפנייה הזו לא יישלח דוא\"ל נוסף עד שתיפתח.",
+              "",
+              "— Filter+‎",
+            ].join("\n"),
+          });
+        } catch (error) {
+          app.log.error({ err: error }, "שליחת התראת דואר על פניית צוות נכשלה.");
+        }
+      }
+    })().catch((error: unknown) => {
+      app.log.error({ err: error }, "התראת דואר על פניית צוות נכשלה.");
+    });
+  }
 
   /** רק צוות החברה. לקוח מקבל אותה תשובה כמו על כל מסלול שאין לו. */
   async function requireStaff(request: FastifyRequest, reply: FastifyReply): Promise<void> {
@@ -329,6 +447,8 @@ export async function registerPlatformTicketRoutes(app: FastifyInstance, deps: D
 
       if (created === null) return reply.code(503).send({ error: NOT_READY_51 });
 
+      notifyStaff(created.id, session.user.userId, body, true);
+
       return reply.code(201).send({
         id: created.id,
         number: created.number,
@@ -515,6 +635,8 @@ export async function registerPlatformTicketRoutes(app: FastifyInstance, deps: D
       );
 
       if (outcome === "missing") return reply.code(404).send({ error: "הפנייה לא נמצאה" });
+
+      notifyStaff(id.data, session.user.userId, body, false);
 
       return reply.code(201).send(
         outcome === "partial"

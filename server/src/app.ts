@@ -328,7 +328,7 @@ export async function buildApp(options: BuildOptions = {}): Promise<App> {
   await registerTrusteeRoutes(fastify, { pool, config, mailer });
   await registerPlatformSupportRoutes(fastify, { pool, config, mailer });
   await registerPlatformStaffRoutes(fastify, { pool, config, mailer });
-  await registerPlatformTicketRoutes(fastify, { pool, config });
+  await registerPlatformTicketRoutes(fastify, { pool, config, mailer });
   await registerMailRoutes(fastify, { pool, config, mailer });
   await registerUninstallRoutes(fastify, { pool, config, uninstallSigner, deriver });
   await registerScheduleRoutes(fastify, { pool, config, signer });
