@@ -81,6 +81,57 @@ public sealed class DnsGate : IDisposable
     /// <summary>חלון הלמידה נגמר. מי שמחזיק את תוכנית האכיפה צריך לבנות אותה מחדש.</summary>
     public event Action? LearningEnded;
 
+    /// <summary>
+    /// הלמידה נכשלה: שרת השמות אינו מצליח לענות.
+    ///
+    /// בלמידה כל ה-DNS של המחשב עובר כאן. שרת שאינו עונה הוא מחשב
+    /// בלי אינטרנט, כולל הדרך אל הפורטל שממנו עוצרים את הלמידה —
+    /// מלכודת שהיציאה היחידה ממנה הייתה הסרת הסוכן. למידה אינה
+    /// הגנה, ולכן כשהיא נתקעת מוותרים עליה ולא על האינטרנט.
+    /// </summary>
+    public event Action? LearningFailed;
+
+    // מדידת הבריאות: כמה העברות נכשלו ברצף, וממתי
+    private int _failsSinceOk;
+    private long _firstFailTicks;
+    private bool _failureRaised;
+    private int _inFlight;
+    private long _lastSlowLogTicks;
+
+    private void NoteForward(bool ok)
+    {
+        if (ok)
+        {
+            Interlocked.Exchange(ref _failsSinceOk, 0);
+            Interlocked.Exchange(ref _firstFailTicks, 0);
+            return;
+        }
+
+        Interlocked.Increment(ref _failsSinceOk);
+        Interlocked.CompareExchange(ref _firstFailTicks, DateTime.UtcNow.Ticks, 0);
+    }
+
+    /// <summary>
+    /// רושם שאלה שלקחה יותר משנייה, לכל היותר פעם בעשר שניות.
+    ///
+    /// ברמת אזהרה, כי זו הרמה שמגיעה ליומן האירועים — המקום היחיד
+    /// שאפשר לקרוא ממנו אחרי שהסוכן הוסר.
+    /// </summary>
+    private void NoteSlow(string name, double forwardMs, double permitMs, bool answered)
+    {
+        if (forwardMs + permitMs < 1000) return;
+
+        var now = DateTime.UtcNow.Ticks;
+        var last = Interlocked.Read(ref _lastSlowLogTicks);
+
+        if (now - last < TimeSpan.TicksPerSecond * 10) return;
+        if (Interlocked.CompareExchange(ref _lastSlowLogTicks, now, last) != last) return;
+
+        _log.LogWarning(
+            "שאלת DNS איטית: {Name}. העברה {Forward:N0} מ\"ש, פתיחת כתובות {Permit:N0} מ\"ש, נענתה: {Answered}, בטיפול כרגע: {InFlight}, כישלונות רצופים: {Fails}.",
+            name, forwardMs, permitMs, answered, Volatile.Read(ref _inFlight), Volatile.Read(ref _failsSinceOk));
+    }
+
     public DnsGate(ILogger<DnsGate> log, IDynamicDestinations destinations, DnsRedirect redirect)
     {
         _log = log;
@@ -150,6 +201,13 @@ public sealed class DnsGate : IDisposable
             }
 
             _wasLearning = learning;
+
+            if (_cts is null)
+            {
+                Interlocked.Exchange(ref _failsSinceOk, 0);
+                Interlocked.Exchange(ref _firstFailTicks, 0);
+                _failureRaised = false;
+            }
 
             if (_cts is null && !StartLocked()) return;
 
@@ -404,6 +462,7 @@ public sealed class DnsGate : IDisposable
         try
         {
             bool ended;
+            var failed = false;
 
             lock (_sync)
             {
@@ -415,6 +474,32 @@ public sealed class DnsGate : IDisposable
 
                 ended = _wasLearning && !learning;
                 _wasLearning = learning;
+
+                /*
+                 * למידה בלבד, בלי רשימה פעילה. כשהרשימה פעילה השרת
+                 * הזה הוא ההגנה עצמה, ותקלה בו אינה סיבה לפתוח.
+                 */
+                var firstFail = Interlocked.Read(ref _firstFailTicks);
+
+                if (learning && !config.Rule.Enabled && !_failureRaised
+                    && Volatile.Read(ref _failsSinceOk) >= 5
+                    && firstFail != 0
+                    && DateTime.UtcNow.Ticks - firstFail > TimeSpan.TicksPerSecond * 30)
+                {
+                    _failureRaised = true;
+                    failed = true;
+                }
+            }
+
+            if (failed)
+            {
+                _log.LogError(
+                    "שרת השמות של הלמידה אינו מצליח לענות כבר חצי דקה ({Fails} כישלונות רצופים). הלמידה מבוטלת וה-DNS הרגיל מוחזר.",
+                    Volatile.Read(ref _failsSinceOk));
+
+                LearningFailed?.Invoke();
+
+                return;
             }
 
             if (!ended) return;
@@ -566,28 +651,59 @@ public sealed class DnsGate : IDisposable
                 ? config.Upstreams.Concat(SystemResolvers()).ToList()
                 : config.Upstreams;
 
-            var response = await ForwardAsync(query, servers, viaTcp, ct);
+            Interlocked.Increment(ref _inFlight);
 
-            if (response is null)
-                return DnsWire.BuildEmpty(query, questionEnd, DnsWire.RcodeServerFailure);
-
-            var addresses = new List<IPAddress>();
-
-            if (!DnsWire.TryReadAddresses(response, MaxTtlSeconds, addresses))
-                return DnsWire.BuildEmpty(query, questionEnd, DnsWire.RcodeServerFailure);
-
-            var routable = addresses.Where(DnsWire.IsRoutable).ToList();
-
-            if (routable.Count > 0)
+            try
             {
-                // קודם פותחים, ורק אז עונים.
-                _destinations.Permit(routable);
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                var response = await ForwardAsync(query, servers, viaTcp, ct);
+                var forwardMs = clock.Elapsed.TotalMilliseconds;
 
-                if (learning && !config.Quiet.Matches(name) && !config.AgentOnly.Matches(name))
-                    Observe(name);
+                NoteForward(response is not null);
+
+                if (response is null)
+                {
+                    NoteSlow(name, forwardMs, 0, answered: false);
+
+                    return DnsWire.BuildEmpty(query, questionEnd, DnsWire.RcodeServerFailure);
+                }
+
+                var addresses = new List<IPAddress>();
+
+                if (!DnsWire.TryReadAddresses(response, MaxTtlSeconds, addresses))
+                    return DnsWire.BuildEmpty(query, questionEnd, DnsWire.RcodeServerFailure);
+
+                var routable = addresses.Where(DnsWire.IsRoutable).ToList();
+                var permitMs = 0.0;
+
+                if (routable.Count > 0)
+                {
+                    /*
+                     * קודם פותחים, ורק אז עונים — אבל לא בלמידה.
+                     *
+                     * בלמידה פורטי הגלישה פתוחים לכל יעד (ראה
+                     * EgressPlanner), ואין מה לפתוח. כלל WFP לכל
+                     * תשובה היה הופך כל שאלה לטרנזקציה מול BFE.
+                     */
+                    if (!learning)
+                    {
+                        clock.Restart();
+                        _destinations.Permit(routable);
+                        permitMs = clock.Elapsed.TotalMilliseconds;
+                    }
+
+                    if (learning && !config.Quiet.Matches(name) && !config.AgentOnly.Matches(name))
+                        Observe(name);
+                }
+
+                NoteSlow(name, forwardMs, permitMs, answered: true);
+
+                return response;
             }
-
-            return response;
+            finally
+            {
+                Interlocked.Decrement(ref _inFlight);
+            }
         }
 
         if (config.AgentOnly.Matches(name))

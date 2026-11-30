@@ -98,13 +98,59 @@ public sealed class EnforcementCoordinator
                 _log.LogError(ex, "הערכה מחדש בסוף הלמידה נכשלה.");
             }
         });
+
+        /*
+         * למידה ששרת השמות שלה נתקע מבוטלת כאן, והמחשב חוזר ל-DNS
+         * הרגיל. ראה DnsGate.LearningFailed.
+         */
+        _gate.LearningFailed += () => _ = Task.Run(async () =>
+        {
+            try
+            {
+                _learningAbortedFor = _policy.Current.Enforcement.Whitelist.LearnUntilUtc;
+
+                await ReevaluateAsync(CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                _log.LogError(ex, "ביטול הלמידה אחרי תקלה בשרת השמות נכשל.");
+            }
+        });
     }
+
+    /// <summary>
+    /// חלון הלמידה שבוטל כאן, לפי זמן הסיום שלו.
+    ///
+    /// הסוכן אינו יכול לשנות מדיניות חתומה, ולכן הביטול נשמר לצידה:
+    /// כל עוד המדיניות נושאת אותו חלון, הוא אינו נחשב. למידה חדשה
+    /// מהפורטל נושאת זמן סיום אחר, והיא פועלת כרגיל.
+    /// </summary>
+    private DateTimeOffset? _learningAbortedFor;
 
     /// <summary>האם הרשימה הלבנה (או חלון למידה) בתוקף כרגע.</summary>
     private bool WhitelistActive(PolicyBundle policy)
-        => !_serverOptions.Unmanaged
-           && !_uninstall.Disarmed
-           && policy.Enforcement.Whitelist.IsActive(DateTimeOffset.UtcNow);
+    {
+        if (_serverOptions.Unmanaged || _uninstall.Disarmed) return false;
+
+        var rule = policy.Enforcement.Whitelist;
+
+        if (!rule.IsActive(DateTimeOffset.UtcNow)) return false;
+
+        // למידה בלבד שבוטלה אחרי ששרת השמות נתקע
+        if (!rule.Enabled && _learningAbortedFor is { } aborted && aborted == rule.LearnUntilUtc)
+            return false;
+
+        return true;
+    }
+
+    /// <summary>האם חלון למידה פתוח כרגע, ולא בוטל.</summary>
+    private bool WhitelistLearning(PolicyBundle policy)
+    {
+        var rule = policy.Enforcement.Whitelist;
+
+        return rule.IsLearning(DateTimeOffset.UtcNow)
+               && !(_learningAbortedFor is { } aborted && aborted == rule.LearnUntilUtc);
+    }
 
     private IEnumerable<string> ServerHosts(PolicyBundle policy)
         => policy.Enforcement.AlwaysAllow.Hosts
@@ -614,6 +660,7 @@ public sealed class EnforcementCoordinator
             NetworkBlocked = _networkBlocked,
             Unmanaged = _serverOptions.Unmanaged,
             WhitelistActive = whitelist,
+            WhitelistLearning = whitelist && WhitelistLearning(policy),
             ForcedLockdownReason = forcedReason ?? (_networkBlocked ? _networkBlockReason : null)
         });
 

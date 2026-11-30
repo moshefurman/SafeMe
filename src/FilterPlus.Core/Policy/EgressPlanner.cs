@@ -146,6 +146,20 @@ public static class EgressPlanner
         /// והיא עומדת גם על קו שאינו מסונן.
         /// </summary>
         public bool WhitelistActive { get; init; }
+
+        /// <summary>
+        /// חלון למידה פתוח.
+        ///
+        /// בלמידה כל שם שנפתר מותר ממילא, ולכן אין מה לפתוח כתובת
+        /// אחר כתובת: פורטי הגלישה נפתחים לכל יעד, והלמידה רק רושמת
+        /// שמות. מה שנשאר סגור הוא DNS החוצה, כדי שכל שאלה תעבור
+        /// דרך הסוכן, תירשם, ותסונן בשרת השמות שמסווג תוכן.
+        ///
+        /// פתיחת כלל WFP לכל תשובת DNS הייתה צוואר בקבוק: במחשב
+        /// עמוס שרת השמות המקומי הפסיק לענות בזמן שניות אחרי תחילת
+        /// הלמידה, והמחשב נשאר בלי DNS עד שהסוכן הוסר. נמדד בשטח.
+        /// </summary>
+        public bool WhitelistLearning { get; init; }
     }
 
     /// <summary>
@@ -209,12 +223,14 @@ public static class EgressPlanner
          */
         if (context.WhitelistActive)
         {
+            var learning = context.WhitelistLearning;
+
             return new EnforcementPlan
             {
                 BlockAllOutbound = true,
                 Posture = EgressPosture.Whitelist,
-                AllowedPortRules = [],
-                DynamicPortRules = [.. WebRules(rule, [])],
+                AllowedPortRules = learning ? [.. WebRules(rule, [])] : [],
+                DynamicPortRules = learning ? [] : [.. WebRules(rule, [])],
                 AllowedResolvers = [],
                 ServerIps = [.. context.ServerIps],
                 AllowedAppPaths = [.. context.AgentPaths],
@@ -225,7 +241,9 @@ public static class EgressPlanner
                 AllowDns = false,
                 AllowDhcp = true,
                 AllowLoopback = true,
-                Reason = "גלישה לרשימה לבנה בלבד."
+                Reason = learning
+                    ? "מצב למידה: הגלישה פתוחה, והשמות נרשמים."
+                    : "גלישה לרשימה לבנה בלבד."
             };
         }
 

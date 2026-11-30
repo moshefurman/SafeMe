@@ -289,6 +289,53 @@ public class WhitelistTests
     }
 
     [Fact]
+    public void Learning_opens_the_web_ports_and_no_per_address_rules()
+    {
+        var context = new EgressPlanner.Context
+        {
+            ServerIps = ["203.0.113.10/32"],
+            AgentPaths = [@"C:\Program Files\FilterPlus\FilterPlus.Service.exe"],
+            WhitelistActive = true,
+            WhitelistLearning = true,
+            Detection = null
+        };
+
+        var plan = EgressPlanner.Build(new EgressRule { Enabled = true }, context);
+
+        /*
+         * בלמידה כל שם שנפתר מותר ממילא, ולכן אין כלל לכל כתובת.
+         * כלל כזה לכל תשובת DNS חנק את שרת השמות במחשב עמוס.
+         */
+        Assert.Equal(EgressPosture.Whitelist, plan.Posture);
+        Assert.Empty(plan.DynamicPortRules);
+        Assert.Contains(plan.AllowedPortRules, p => p is { Port: 443, Protocol: "tcp" });
+        Assert.Contains(plan.AllowedPortRules, p => p is { Port: 80, Protocol: "tcp" });
+
+        // DNS החוצה נשאר סגור: כל שאלה עוברת דרך הסוכן ונרשמת
+        Assert.False(plan.AllowDns);
+        Assert.Empty(plan.AllowedResolvers);
+    }
+
+    [Fact]
+    public void Learning_does_not_override_a_lockout()
+    {
+        var context = new EgressPlanner.Context
+        {
+            ServerIps = ["203.0.113.10/32"],
+            AgentPaths = [@"C:\Program Files\FilterPlus\FilterPlus.Service.exe"],
+            WhitelistActive = true,
+            WhitelistLearning = true,
+            ForcedLockdownReason = "שעות חסימה",
+            Detection = null
+        };
+
+        var plan = EgressPlanner.Build(new EgressRule { Enabled = true }, context);
+
+        Assert.Equal(EgressPosture.LockedDown, plan.Posture);
+        Assert.Empty(plan.AllowedPortRules);
+    }
+
+    [Fact]
     public void Whitelist_plan_closes_outbound_dns_and_keeps_the_server_reachable()
     {
         var plan = EgressPlanner.Build(
