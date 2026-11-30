@@ -147,7 +147,7 @@ export function DeviceNetworks({ deviceId }: { deviceId: string }): JSX.Element 
                       disabled={busy === n.id}
                       onClick={() => void decide(n, "approved")}
                     >
-                      אשר כאן
+                      אשר
                     </button>
 
                     <button
@@ -155,7 +155,7 @@ export function DeviceNetworks({ deviceId }: { deviceId: string }): JSX.Element 
                       disabled={busy === n.id}
                       onClick={() => void decide(n, "blocked")}
                     >
-                      חסום כאן
+                      חסום
                     </button>
                   </div>
                 </td>
