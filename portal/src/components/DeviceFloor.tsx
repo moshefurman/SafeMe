@@ -144,7 +144,7 @@ export function DeviceFloor({
 
         {platform && !editing
           ? <button className="ghost" onClick={begin}>הקלת הדרישות</button>
-          : !platform && <span className="tag">להצגה בלבד</span>}
+          : !platform && <span className="tag">תצוגה בלבד</span>}
       </div>
 
       <div className="panel-body wl">
@@ -196,7 +196,7 @@ export function DeviceFloor({
           <>
             <p className="muted small" style={{ marginTop: 12 }}>
               ההיתר עולה קרדיט אחד ונמסר למחשב בפעימה הבאה. המחשב מאמת אותו
-              בעצמו, והרצפה שלמעלה תתעדכן רק אחרי שהוא דיווח שהחיל.
+              בעצמו, והדרישות שלמעלה יתעדכנו רק אחרי שהוא דיווח שהחיל.
             </p>
 
             <label className="field">
@@ -212,7 +212,7 @@ export function DeviceFloor({
             </label>
 
             <label className="field">
-              במצב אדום
+              כשהחיבור אינו מסונן
               <select
                 value={draft.onRedAction}
                 onChange={(e) => setDraft({
@@ -226,7 +226,7 @@ export function DeviceFloor({
             </label>
 
             <label className="field">
-              סף ירוק
+              ציון מינימלי לחיבור מסונן
               <input
                 type="number" min={0} max={100} dir="ltr"
                 value={draft.minScoreForGreen}
@@ -235,7 +235,7 @@ export function DeviceFloor({
             </label>
 
             <label className="field">
-              סף צהוב
+              ציון מינימלי לסינון חלקי
               <input
                 type="number" min={0} max={100} dir="ltr"
                 value={draft.minScoreForYellow}

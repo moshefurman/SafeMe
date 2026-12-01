@@ -108,7 +108,8 @@ export async function registerPlatformSupportRoutes(app: FastifyInstance, deps: 
           `SELECT d.id, d.display_name, d.machine_name, d.status::text AS status,
                   d.agent_version, d.os_version, d.enrolled_at, g.name AS group_name,
                   s.last_seen_at, s.last_status::text AS last_status, s.detected_provider,
-                  s.health::text AS health, s.lockout_active
+                  s.health::text AS health, s.lockout_active,
+                  d.policy_floor
              FROM devices d
              LEFT JOIN device_groups g ON g.id = d.group_id
              LEFT JOIN device_state s ON s.device_id = d.id

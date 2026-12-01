@@ -1,3 +1,4 @@
+import { DeviceFloor, type FloorSpec } from "../components/DeviceFloor";
 import { DeviceLogs } from "../components/DeviceLogs";
 import { DeviceTimeline } from "../components/DeviceTimeline";
 import { useCallback, useEffect, useState } from "react";
@@ -52,6 +53,8 @@ interface Card {
   }>;
   devices: Array<{
     id: string;
+    /** דרישות המינימום שנקבעו למחשב בהתקנה. חסר בשרת שעוד לא עודכן. */
+    policy_floor?: Partial<FloorSpec> | null;
     display_name: string | null;
     machine_name: string | null;
     status: string;
@@ -342,7 +345,7 @@ export function CustomerCard({
                             aria-expanded={tracedId === d.id}
                             onClick={() => setTracedId(tracedId === d.id ? null : d.id)}
                           >
-                            {tracedId === d.id ? "סגור" : "אבחון"}
+                            {tracedId === d.id ? "סגור" : "אבחון ודרישות"}
                           </button>
                         </td>
                       </tr>
@@ -363,6 +366,18 @@ export function CustomerCard({
               <p className="muted small" style={{ margin: "0 0 8px" }}>
                 {traced.display_name?.trim() || traced.machine_name || "מחשב ללא כינוי"}
               </p>
+
+              {/*
+                דרישות המינימום, והקלה שלהן. זה המקום היחיד שבו אפשר
+                לשנות אותן: הלקוח רואה אותן בדף המחשב שלו, להצגה בלבד,
+                והכפתור "הקלת הדרישות" מופיע רק למי שמורשה.
+              */}
+              <DeviceFloor
+                key={`f-${traced.id}`}
+                deviceId={traced.id}
+                floor={traced.policy_floor}
+                onIssued={() => void load()}
+              />
 
               <DeviceTimeline key={traced.id} deviceId={traced.id} />
               <DeviceLogs key={`l-${traced.id}`} deviceId={traced.id} />
