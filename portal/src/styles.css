@@ -2225,6 +2225,25 @@ html.a11y-no-motion *::after {
   gap: 2px;
   border-bottom: 1px solid var(--line);
   margin-bottom: 18px;
+
+  /*
+   * נשארות מתחת לסרגל העליון בגלילה.
+   *
+   * מסך של נושא אחד ארוך, והמעבר לנושא אחר חייב גלילה חזרה למעלה.
+   * גובה הסרגל העליון משתנה כשהלשוניות שלו נשברות לשורה שנייה,
+   * ולכן הוא נמדד ונכתב ב---topbar-h (ראה SubTabs).
+   */
+  position: sticky;
+  top: var(--topbar-h, 56px);
+  z-index: 50;
+  background: var(--ground);
+  padding-top: 6px;
+}
+
+@media (max-width: 760px) {
+  /* במסך צר שורה אחת שנגללת לרוחב, כדי שלא יתפסו חצי מסך */
+  .subtabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+  .subtabs .subtab { white-space: nowrap; }
 }
 
 .subtabs .subtab {

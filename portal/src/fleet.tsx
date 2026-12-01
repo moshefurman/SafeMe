@@ -122,6 +122,29 @@ export function SubTabs<T extends string>({
   onChange: (next: T) => void;
   label: string;
 }): JSX.Element {
+  /*
+   * גובה הסרגל העליון, בשביל ההיצמדות של הלשוניות מתחתיו.
+   *
+   * הסרגל נשבר לשתי שורות במסך בינוני, ומספר קבוע ב-CSS היה מכסה
+   * את הלשוניות או משאיר רווח.
+   */
+  useEffect(() => {
+    const bar = document.querySelector<HTMLElement>(".topbar");
+
+    if (bar === null) return;
+
+    const apply = () =>
+      document.documentElement.style.setProperty("--topbar-h", `${bar.offsetHeight}px`);
+
+    apply();
+
+    const observer = new ResizeObserver(apply);
+
+    observer.observe(bar);
+
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <nav className="subtabs" aria-label={label}>
       {tabs.map((t) => (
