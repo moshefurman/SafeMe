@@ -75,7 +75,7 @@ const PANELS = [
   { id: "lp-how", label: "איך זה עובד" },
   { id: "lp-who", label: "למי זה מתאים" },
   { id: "lp-principle", label: "העיקרון" },
-  { id: "lp-faq", label: "שאלות" },
+  { id: "lp-faq", label: "שאלות ותשובות" },
 ] as const;
 
 /**
@@ -750,22 +750,29 @@ export function Landing({
 }
 
 /**
- * שאלות ותשובות: שתי קטגוריות זו אחר זו, כל אחת תחת כותרת.
+ * שאלות ותשובות: שני טורים נפרדים, אחד לכל קטגוריה.
  *
- * רואים רק את השאלות, בשני טורים לכל רוחב המסך. תשובה אחת פתוחה
- * בכל רגע: הלוח הוא מסך אחד בגובה קבוע, ושלושים תשובות פתוחות
- * היו הופכות אותו לדף שגוללים בו בלי סוף.
+ * הכלליות מימין והסינון ואבטחת המידע משמאל, כדי שיראו מיד שיש שני
+ * סוגים. כל טור נגלל לבדו ומחזיק תשובה פתוחה משלו: פתיחה בטור אחד
+ * לא מזיזה דבר בטור השני. בכל טור תשובה אחת פתוחה בכל רגע, כי
+ * הלוח הוא מסך אחד בגובה קבוע.
  */
 function Faq() {
+  return (
+    <div className="lp-faq">
+      {FAQ.map((category) => <FaqColumn key={category.key} category={category} />)}
+    </div>
+  );
+}
+
+function FaqColumn({ category }: { category: (typeof FAQ)[number] }) {
   const [open, setOpen] = useState<string | null>(null);
 
   return (
-    <div className="lp-faq">
-      {FAQ.map((category) => (
-        <section key={category.key} aria-labelledby={`faq-h-${category.key}`}>
+        <section className="lp-faq-col" aria-labelledby={`faq-h-${category.key}`}>
           <h3 className="lp-faq-head" id={`faq-h-${category.key}`}>{category.label}</h3>
 
-          <div className="lp-faq-grid">
+          <div className="lp-faq-list">
             {category.items.map((item, i) => {
               const id = `faq-${category.key}-${i}`;
               const isOpen = open === id;
@@ -798,7 +805,21 @@ function Faq() {
                   </h4>
 
                   {isOpen && (
-                    <div className="lp-a" id={id} role="region" aria-label={item.q}>
+                    /*
+                     * לחיצה על התשובה סוגרת אותה. מי שגורר לסמן טקסט
+                     * להעתקה לא רוצה שהיא תיסגר לו, ולכן בחירה פעילה
+                     * עוצרת את הסגירה. במקלדת הכפתור שבשאלה עושה זאת.
+                     */
+                    <div
+                      className="lp-a"
+                      id={id}
+                      role="region"
+                      aria-label={item.q}
+                      onClick={() => {
+                        if (window.getSelection()?.toString()) return;
+                        setOpen(null);
+                      }}
+                    >
                       {item.a.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
                     </div>
                   )}
@@ -807,7 +828,5 @@ function Faq() {
             })}
           </div>
         </section>
-      ))}
-    </div>
   );
 }

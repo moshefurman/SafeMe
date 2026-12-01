@@ -1140,13 +1140,21 @@
 /* ─────────────────────────────── שאלות ותשובות */
 
 /*
- * פרוס על כל רוחב הלוח, ונגלל בתוך עצמו.
+ * שני טורים נפרדים לגמרי: כלליות מימין, סינון ואבטחה משמאל.
  *
- * הלוח כולו בגובה המסך ופס הגלילה שלו מוסתר, ולכן רשימה ארוכה
- * צריכה אזור גלילה משלה, עם פס שרואים.
+ * כל טור נגלל בתוך עצמו, עם פס שרואים (פס הגלילה של הלוח מוסתר).
+ * align-items: start והגלילה הנפרדת הם מה שמונע מתשובה שנפתחה
+ * בטור אחד לפתוח רווח בטור השני.
  */
 .lp-faq {
   margin-top: clamp(8px, 1.8vh, 18px);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(18px, 2.5vw, 40px);
+  align-items: start;
+}
+
+.lp-faq-col {
   max-height: clamp(240px, 64vh, 720px);
   overflow-y: auto;
   scrollbar-width: thin;
@@ -1154,7 +1162,9 @@
   padding-inline-end: 10px;
 }
 
-.lp-faq section + section { margin-top: clamp(16px, 3vh, 30px); }
+@media (max-width: 760px) {
+  .lp-faq { grid-template-columns: 1fr; }
+}
 
 /* כותרת קטגוריה: שם, וקו שנמשך עד קצה הלוח */
 .lp-faq-head {
@@ -1179,23 +1189,14 @@
   background: var(--line);
 }
 
-.lp-faq-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: clamp(6px, 1.2vh, 10px) 14px;
-  align-items: start;
+.lp-faq-list {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 1.2vh, 10px);
 }
 
-@media (max-width: 760px) {
-  .lp-faq-grid { grid-template-columns: 1fr; }
-}
-
-/* הלוח הזה לבדו משתמש בכל רוחב המסך, ובמסך רחב בשלושה טורים */
+/* הלוח הזה לבדו משתמש בכל רוחב המסך */
 #lp-faq .lp-inner { max-width: 1680px; }
-
-@media (min-width: 1280px) {
-  .lp-faq-grid { grid-template-columns: repeat(3, 1fr); }
-}
 
 .lp-q {
   background: var(--panel);
@@ -1245,7 +1246,10 @@
   color: var(--brand);
 }
 
-.lp-a { padding: 0 16px clamp(11px, 1.9vh, 15px); }
+.lp-a {
+  padding: 0 16px clamp(11px, 1.9vh, 15px);
+  cursor: pointer;
+}
 
 .lp-a p {
   font-size: var(--lp-body);
