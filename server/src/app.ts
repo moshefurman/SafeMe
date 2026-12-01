@@ -12,6 +12,7 @@ import { registerDeviceRoutes } from "./routes/device.ts";
 import { registerPortalAuthRoutes } from "./routes/portal-auth.ts";
 import { registerPortalDeviceRoutes } from "./routes/portal-devices.ts";
 import { registerSignupRoutes } from "./routes/portal-signup.ts";
+import { registerContactRoutes } from "./routes/public-contact.ts";
 import { registerDownloadRoutes } from "./routes/download.ts";
 import { registerNetworkRoutes } from "./routes/portal-networks.ts";
 import { registerEgressRoutes } from "./routes/portal-egress.ts";
@@ -318,6 +319,7 @@ export async function buildApp(options: BuildOptions = {}): Promise<App> {
   await registerPortalAuthRoutes(fastify, { pool, config, mailer });
   await registerPortalDeviceRoutes(fastify, { pool, config, looseningSigner });
   await registerSignupRoutes(fastify, { pool, config });
+  await registerContactRoutes(fastify, { pool, mailer });
   await registerNetworkRoutes(fastify, { pool, config, signer });
   await registerEgressRoutes(fastify, { pool, config, signer });
   await registerGoogleRoutes(fastify, { pool, config });

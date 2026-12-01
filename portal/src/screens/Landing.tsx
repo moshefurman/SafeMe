@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { api, ApiError } from "../api";
 import { FAQ } from "../data/faq";
 import { motionReduced } from "../components/A11yMenu";
 import { Logo } from "../components/Logo";
@@ -32,6 +33,8 @@ const PANELS = [
   { id: "lp-how", label: "איך זה עובד" },
   { id: "lp-who", label: "למי זה מתאים" },
   { id: "lp-faq", label: "שאלות ותשובות" },
+  { id: "lp-pricing", label: "מחירון" },
+  { id: "lp-contact", label: "יצירת קשר" },
 ] as const;
 
 /**
@@ -222,14 +225,21 @@ export function Landing({
    *
    * אזור שנגלל בעצמו קודם ללוח: טור של שאלות, או לוח שתוכנו גבוה
    * מהמסך. רק כשהוא הגיע לקצה שלו בכיוון הגלילה, הגלגלת מעבירה לוח.
-   * אחרי מעבר יש השהיה, כי תנועת גלגלת אחת מייצרת רצף של אירועים
-   * והייתה מדלגת על כמה לוחות בבת אחת.
+   *
+   * תנועת גלגלת אחת מייצרת רצף ארוך של אירועים, ולכן אחרי מעבר יש
+   * נעילה, וכל אירוע שמגיע בזמן הנעילה מאריך אותה: המעבר הבא קורה
+   * רק אחרי שהגלגלת נחה. הנעילה והלוח הפעיל יושבים ב-ref ולא במשתנה
+   * של האפקט. כשהם היו בתוך האפקט, כל מעבר הריץ אותו מחדש ואיפס את
+   * הנעילה, ותנועה אחת רצה מהלוח הראשון עד האחרון.
    */
+  const activeRef = useRef(active);
+  activeRef.current = active;
+
+  const wheelLock = useRef(0);
+
   useEffect(() => {
     const deck = deckRef.current;
     if (!deck) return;
-
-    let lockedUntil = 0;
 
     function canScroll(from: HTMLElement | null, down: boolean) {
       for (let el = from; el && el !== deck; el = el.parentElement) {
@@ -258,15 +268,21 @@ export function Landing({
       event.preventDefault();
 
       const now = Date.now();
-      if (now < lockedUntil || Math.abs(event.deltaY) < 8) return;
 
-      lockedUntil = now + 700;
-      goTo(active + (down ? 1 : -1));
+      if (now < wheelLock.current) {
+        wheelLock.current = Math.max(wheelLock.current, now + 250);
+        return;
+      }
+
+      if (Math.abs(event.deltaY) < 8) return;
+
+      wheelLock.current = now + 700;
+      goTo(activeRef.current + (down ? 1 : -1));
     }
 
     deck.addEventListener("wheel", onWheel, { passive: false });
     return () => deck.removeEventListener("wheel", onWheel);
-  }, [active, goTo]);
+  }, [goTo]);
 
   /* תווית שיצאה מגבולות הסרגל נגררת בחזרה אל תוך התצוגה */
   useEffect(() => {
@@ -665,6 +681,72 @@ export function Landing({
             <Faq />
           </div>
         </section>
+
+        {/* ─────────────────────────────────────────── מחירון */}
+
+        <section
+          className="lp-panel"
+          id="lp-pricing"
+          role="tabpanel"
+          data-panel={6}
+          aria-label={PANELS[6].label}
+        >
+          <div className="lp-inner lp-pricing">
+            <div className="lp-kicker">מחירון</div>
+
+            <h2 className="lp-h2">מתחילים בחינם.</h2>
+
+            <div className="lp-price-card">
+              <div className="lp-price-name">מנוי ניסיון</div>
+              <div className="lp-price-amount">30 יום חינם</div>
+
+              <p>
+                כל האפשרויות פתוחות, בלי כרטיס אשראי ובלי התחייבות.
+              </p>
+
+              <button className="lp-btn primary" onClick={onStart}>
+                פתיחת חשבון
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* ──────────────────────────────────────── יצירת קשר */}
+
+        <section
+          className="lp-panel"
+          id="lp-contact"
+          role="tabpanel"
+          data-panel={7}
+          aria-label={PANELS[7].label}
+        >
+          <div className="lp-inner">
+            <div className="lp-kicker">יצירת קשר</div>
+
+            <h2 className="lp-h2">נשמח לשמוע מכם.</h2>
+
+            <div className="lp-contact">
+              <ContactForm />
+
+              <div className="lp-contact-info">
+                <div>
+                  <div className="lp-contact-label">דוא"ל</div>
+                  <a href="mailto:support@filterplus.co.il">support@filterplus.co.il</a>
+                </div>
+
+                <div>
+                  <div className="lp-contact-label">טלפון</div>
+                  <a href="tel:0795555550" dir="ltr">079-5555550</a>
+                </div>
+
+                <div>
+                  <div className="lp-contact-label">כתובת</div>
+                  <span>שטנר 3, ירושלים</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
 
       {/* ──────────────────────────────────── פס תחתון וחיצים */}
@@ -707,6 +789,83 @@ export function Landing({
         </button>
       </div>
     </div>
+  );
+}
+
+/**
+ * טופס הפנייה. נשלח לשרת, שמעביר אותו בדוא"ל לתמיכה.
+ *
+ * השדה website הוא מלכודת לבוטים: אדם אינו רואה אותו, ופנייה שהוא
+ * מלא בה נזרקת בשרת.
+ */
+function ContactForm() {
+  const [form, setForm] = useState({ name: "", email: "", phone: "", message: "", website: "" });
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const set = (field: keyof typeof form) =>
+    (e: { target: { value: string } }) => setForm((f) => ({ ...f, [field]: e.target.value }));
+
+  async function submit(event: { preventDefault: () => void }) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+
+    try {
+      await api.post("/api/public/v1/contact", form);
+      setSent(true);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "השליחה נכשלה. נסו שוב, או כתבו לנו במייל.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (sent) {
+    return (
+      <div className="lp-form lp-form-done" role="status">
+        <h4>הפנייה נשלחה.</h4>
+        <p>נחזור אליכם בדוא"ל בהקדם.</p>
+      </div>
+    );
+  }
+
+  return (
+    <form className="lp-form" onSubmit={(e) => void submit(e)}>
+      <label>
+        שם
+        <input type="text" required minLength={2} maxLength={80} autoComplete="name"
+          value={form.name} onChange={set("name")} disabled={busy} />
+      </label>
+
+      <label>
+        דוא"ל
+        <input type="email" required maxLength={254} dir="ltr" autoComplete="email"
+          value={form.email} onChange={set("email")} disabled={busy} />
+      </label>
+
+      <label>
+        טלפון (לא חובה)
+        <input type="tel" maxLength={30} dir="ltr" autoComplete="tel"
+          value={form.phone} onChange={set("phone")} disabled={busy} />
+      </label>
+
+      <label className="lp-form-wide">
+        הודעה
+        <textarea required minLength={5} maxLength={4000} rows={4}
+          value={form.message} onChange={set("message")} disabled={busy} />
+      </label>
+
+      <input className="lp-form-trap" type="text" name="website" tabIndex={-1} autoComplete="off"
+        aria-hidden="true" value={form.website} onChange={set("website")} />
+
+      {error !== null && <p className="lp-form-error" role="alert">{error}</p>}
+
+      <button className="lp-btn primary" type="submit" disabled={busy}>
+        {busy ? "שולח…" : "שליחה"}
+      </button>
+    </form>
   );
 }
 

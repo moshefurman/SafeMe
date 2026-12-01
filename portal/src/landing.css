@@ -1069,6 +1069,135 @@
 .lp-principle .lp-sub { margin-bottom: 0; }
 .lp-principle .lp-ratchet { margin-top: clamp(8px, 1.6vh, 16px); }
 
+/* ─────────────────────────────────────────── מחירון */
+
+.lp-pricing { text-align: center; }
+
+.lp-price-card {
+  width: min(380px, 100%);
+  margin: clamp(10px, 2.4vh, 24px) auto 0;
+  background: var(--panel);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line));
+  border-radius: 14px;
+  padding: clamp(18px, 3.4vh, 32px) 26px;
+}
+
+.lp-price-name {
+  font-size: var(--lp-fine);
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.lp-price-amount {
+  font-size: clamp(24px, 4.6vh, 38px);
+  font-weight: 700;
+  color: var(--accent);
+  margin: 6px 0 clamp(8px, 1.6vh, 14px);
+}
+
+.lp-price-card p {
+  font-size: var(--lp-body);
+  line-height: 1.6;
+  color: var(--ink-2);
+  margin: 0 0 clamp(12px, 2.4vh, 22px);
+}
+
+/* ──────────────────────────────────────── יצירת קשר */
+
+.lp-contact {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: clamp(16px, 3vw, 44px);
+  align-items: start;
+  margin-top: clamp(8px, 1.8vh, 18px);
+}
+
+.lp-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: clamp(8px, 1.6vh, 14px) 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: clamp(14px, 2.6vh, 24px);
+}
+
+.lp-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: var(--lp-fine);
+  color: var(--ink-2);
+}
+
+.lp-form-wide,
+.lp-form-error { grid-column: 1 / -1; }
+
+.lp-form input,
+.lp-form textarea {
+  font: inherit;
+  font-size: var(--lp-body);
+  color: var(--ink);
+  background: var(--ground);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 9px 11px;
+  width: 100%;
+  resize: vertical;
+}
+
+.lp-form input:focus-visible,
+.lp-form textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* מלכודת לבוטים: מחוץ למסך, ולא display:none שבוטים מזהים */
+.lp-form .lp-form-trap {
+  position: absolute;
+  inset-inline-start: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.lp-form-error {
+  font-size: var(--lp-body);
+  color: var(--bad-text);
+  margin: 0;
+}
+
+.lp-form .lp-btn { justify-self: start; }
+
+.lp-form-done { display: block; }
+.lp-form-done h4 { margin: 0 0 6px; font-size: clamp(16px, 2.6vh, 20px); }
+.lp-form-done p { margin: 0; font-size: var(--lp-body); color: var(--ink-2); }
+
+.lp-contact-info {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(12px, 2.4vh, 22px);
+  font-size: var(--lp-lead);
+}
+
+.lp-contact-label {
+  font-size: var(--lp-fine);
+  color: var(--muted);
+  margin-bottom: 2px;
+}
+
+.lp-contact-info a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.lp-contact-info a:hover { text-decoration: underline; }
+
+@media (max-width: 760px) {
+  .lp-contact { grid-template-columns: 1fr; }
+  .lp-form { grid-template-columns: 1fr; }
+}
+
 /* ─────────────────────────────── שאלות ותשובות */
 
 /*
