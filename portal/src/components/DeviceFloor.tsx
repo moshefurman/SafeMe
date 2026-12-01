@@ -39,6 +39,25 @@ const ACTION: Record<FloorSpec["onRedAction"], string> = {
   lockout: "חסימת גלישה",
 };
 
+/**
+ * מה קורה במחשב כשהחיבור אינו מסונן, במשפט אחד.
+ *
+ * שני השדות (מצב האכיפה, והפעולה במצב אדום) הוצגו כשתי שורות
+ * בטבלה: "אכיפה" ו"חסימת גלישה". מי שאינו מכיר את המונחים לא הבין
+ * מאף אחת מהן מה יקרה למחשב. כאן הם מתורגמים לתוצאה.
+ */
+function whenUnfiltered(floor: FloorSpec): string {
+  if (floor.mode === "enforce" && floor.onRedAction === "lockout") {
+    return "הגלישה נחסמת, עד שהמחשב חוזר לחיבור מסונן.";
+  }
+
+  if (floor.mode === "monitor" || floor.onRedAction === "none") {
+    return "המחשב מדווח על כך לחשבון. הגלישה אינה נחסמת.";
+  }
+
+  return "מוצגת התראה במחשב, והחשבון מקבל דיווח. הגלישה אינה נחסמת.";
+}
+
 /** רצפה מהמסד, שעשויה להיות חלקית. שדה חסר מוצג כברירת המחדל שהסוכן מניח. */
 function normalize(raw: Partial<FloorSpec> | null | undefined): FloorSpec {
   return {
@@ -123,50 +142,52 @@ export function DeviceFloor({
       <div className="panel-head">
         <h2>הגנת מינימום</h2>
 
-        {platform && !editing && (
-          <button className="ghost" onClick={begin}>הקלת ההגנה</button>
-        )}
+        {platform && !editing
+          ? <button className="ghost" onClick={begin}>הקלת ההגנה</button>
+          : !platform && <span className="tag">להצגה בלבד</span>}
       </div>
 
-      <div className="panel-body">
+      <div className="panel-body wl">
         <p className="muted small">
-          רמת ההגנה הנמוכה ביותר שהמחשב מסכים לפעול בה. היא נקבעת בהתקנה ונשמרת
-          במחשב עצמו. אפשר להחמיר מעליה בכל רגע, אבל הגדרה שמקלה ממנה נדחית
-          במחשב, גם אם מישהו השיג גישה לחשבון הזה ושלח אותה.
+          זו רמת ההגנה שנקבעה למחשב כשהותקן. בשאר ההגדרות אפשר להחמיר מעליה, אבל אי אפשר
+          להקל ממנה: גם מי שהשיג גישה לחשבון אינו יכול לכבות אותה מהאתר.
         </p>
 
-        <p className="muted small">
+        {/*
+          שלוש עובדות, כל אחת במשפט שלם. המסך להצגה בלבד, ולכן אין
+          בו שדות ואין בו טבלה שנראית כמו טופס: רק מה שנקבע, בשפה
+          של מי שקורא.
+        */}
+        <ul className="info-list">
+          <li>
+            <b>כשהחיבור אינו מסונן</b>
+            <span>{whenUnfiltered(current)}</span>
+          </li>
+
+          <li>
+            <b>מתי החיבור נחשב מסונן</b>
+            <span>
+              כשציון הסינון הוא {current.minScoreForGreen} ומעלה, מתוך 100. מתחת
+              ל-{current.minScoreForYellow} החיבור נחשב לא מסונן, ובין שני המספרים סינון חלקי.
+              הציון נקבע לפי הבדיקות שהתוכנה מריצה על החיבור.
+            </span>
+          </li>
+
+          <li>
+            <b>ספק הסינון</b>
+            <span>
+              {current.requireProvider.length === 0
+                ? "כל ספק סינון מוכר מתקבל."
+                : <>המחשב חייב להיות מחובר דרך: <span dir="ltr">{current.requireProvider.join(", ")}</span>.</>}
+            </span>
+          </li>
+        </ul>
+
+        <p className="wl-hint small">
           {platform
-            ? "הקלה נמסרת למחשב בדיווח הבא שלו, והוא מאמת אותה בעצמו."
-            : "המסך הזה להצגה בלבד. הקלה של הגנת המינימום נעשית דרך התמיכה."}
+            ? "הקלה נמסרת למחשב בדיווח הבא שלו, והוא מאמת אותה בעצמו לפני שהיא נכנסת לתוקף."
+            : "כדי להקל את הגנת המינימום פונים לתמיכה. ההקלה נכנסת לתוקף רק אחרי שהמחשב עצמו מאשר אותה."}
         </p>
-
-        <table className="rows">
-          <tbody>
-            <tr>
-              <th>מה קורה כשהחיבור אינו מסונן</th>
-              <td>{MODE[current.mode]}</td>
-            </tr>
-            <tr>
-              <th>הפעולה במחשב</th>
-              <td>{ACTION[current.onRedAction]}</td>
-            </tr>
-            <tr>
-              <th>ציון סינון נדרש (מוגן / חלקי)</th>
-              <td style={{ fontVariantNumeric: "tabular-nums" }}>
-                {current.minScoreForGreen} / {current.minScoreForYellow}
-              </td>
-            </tr>
-            <tr>
-              <th>ספקי סינון נדרשים</th>
-              <td dir="ltr" style={{ textAlign: "right" }}>
-                {current.requireProvider.length === 0
-                  ? <span className="muted small">ללא דרישה</span>
-                  : current.requireProvider.join(", ")}
-              </td>
-            </tr>
-          </tbody>
-        </table>
 
         {note  !== null && <p className="muted">{note}</p>}
         {error !== null && <p className="error">{error}</p>}

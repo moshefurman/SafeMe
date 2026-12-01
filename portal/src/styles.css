@@ -2562,6 +2562,32 @@ html.a11y-no-motion *::after {
   gap: 8px;
 }
 
+/*
+ * רשימת עובדות, להצגה בלבד: כותרת קצרה ומשפט מתחתיה.
+ * נראית כמו הבחירות שבשאר המסכים, בלי מה שמזמין ללחוץ.
+ */
+.info-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  align-self: stretch;
+  display: grid;
+  gap: 8px;
+}
+
+.info-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-2);
+}
+
+.info-list b { font-size: 14px; font-weight: 600; color: var(--ink); }
+.info-list li > span { font-size: 13.5px; color: var(--ink-2); line-height: 1.6; }
+
 .setup-group-note {
   display: flex;
   align-items: center;
