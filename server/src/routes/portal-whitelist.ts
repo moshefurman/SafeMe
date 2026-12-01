@@ -10,6 +10,7 @@ import type { ActiveSession } from "../auth/session.ts";
 import type { Config } from "../config.ts";
 import type { Signer } from "../crypto/signing.ts";
 import { composeDeviceOverlay } from "../policy/device-overlay.ts";
+import { coveredByAny, planCompanions, reportCompanions } from "../policy/whitelist-companions.ts";
 import {
   MAX_APPROVED_DOMAINS,
   checkDomainsAllowed,
@@ -469,6 +470,21 @@ export async function registerWhitelistRoutes(
       }
 
       /*
+       * הכתובות הנלוות של אתרים מוכרים. ראה whitelist-companions.ts.
+       *
+       * מי שמוסיף youtube.com מקבל גם את השמות שמהם יוטיוב נטען
+       * בפועל. הן נכנסות למועמדים כמו כל שם אחר, ולכן עוברות את
+       * התקרה ואת בדיקת התוכן, ומדווחות בתשובה בשמן.
+       */
+      const companionPlan = planCompanions([...seen], (d) => coveredByAny(d, existing, seen));
+
+      for (const companion of companionPlan) {
+        seen.add(companion.domain);
+        candidates.push(companion.domain);
+        results.push({ input: companion.domain, domain: companion.domain, ok: false });
+      }
+
+      /*
        * התקרה נבדקת לפני הבדיקות החיות, ועל הכול יחד.
        *
        * אישור חלקי עד התקרה היה משאיר את ההורה לנחש אילו נכנסו.
@@ -572,6 +588,7 @@ export async function registerWhitelistRoutes(
         ok: true,
         added: allowed.length,
         results,
+        companions: reportCompanions(companionPlan, new Set(allowed)),
         version,
         ...(allowed.length > 0 ? { note: NOTE } : {}),
       });

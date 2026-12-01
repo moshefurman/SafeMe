@@ -26,7 +26,23 @@ interface AddResult {
 interface AddResponse {
   added: number;
   results: AddResult[];
+  companions?: Companion[];
   note?: string;
+}
+
+/** אתר מוכר שנוסף, והכתובות הנלוות שנוספו איתו. */
+interface Companion {
+  site: string;
+  added: string[];
+}
+
+/** ההסבר על כתובות שנוספו מעצמן, בשורה לכל אתר. */
+function companionNote(companions: Companion[] | undefined): string {
+  if (!companions || companions.length === 0) return "";
+
+  return " " + companions
+    .map((c) => `יחד עם ${c.site} נוספו גם ${c.added.join(", ")}: האתר נטען מהן, ובלעדיהן אינו עובד.`)
+    .join(" ");
 }
 
 /** מתחת לזה הרשימה נראית כולה, ושדה חיפוש רק מוסיף רעש. */
@@ -88,7 +104,7 @@ export function GroupWhitelist({ groupId }: { groupId: string }): JSX.Element {
       setRejected(refused);
       setDraft(refused.map((x) => x.input).join("\n"));
       if (r.added === 0) return refused.length === 0 ? "האתרים האלה כבר ברשימה." : null;
-      return `${r.added === 1 ? "אתר אחד נוסף" : `${r.added} אתרים נוספו`}. ${r.note ?? ""}`;
+      return `${r.added === 1 ? "אתר אחד נוסף" : `${r.added} אתרים נוספו`}.${companionNote(r.companions)} ${r.note ?? ""}`;
     }, "ההוספה נכשלה");
   };
 

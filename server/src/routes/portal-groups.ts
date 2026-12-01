@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { coveredByAny, planCompanions, reportCompanions } from "../policy/whitelist-companions.ts";
 import { targetLabel, trusteeGate } from "../auth/trustee.ts";
 import type pg from "pg";
 import { z } from "zod";
@@ -683,6 +684,21 @@ export async function registerGroupRoutes(
         results.push({ input, domain, ok: false });
       }
 
+      /*
+       * הכתובות הנלוות של אתרים מוכרים. ראה whitelist-companions.ts.
+       *
+       * מי שמוסיף youtube.com מקבל גם את השמות שמהם יוטיוב נטען
+       * בפועל. הן נכנסות למועמדים כמו כל שם אחר, ולכן עוברות את
+       * התקרה ואת בדיקת התוכן, ומדווחות בתשובה בשמן.
+       */
+      const companionPlan = planCompanions([...seen], (d) => coveredByAny(d, existing, seen));
+
+      for (const companion of companionPlan) {
+        seen.add(companion.domain);
+        candidates.push(companion.domain);
+        results.push({ input: companion.domain, domain: companion.domain, ok: false });
+      }
+
       if (existing.size + candidates.length > MAX_APPROVED_DOMAINS) {
         return reply.code(400).send({
           error: `אפשר לאשר עד ${MAX_APPROVED_DOMAINS} אתרים לקבוצה. כרגע מאושרים ${existing.size}, והבקשה מוסיפה ${candidates.length}.`,
@@ -724,6 +740,7 @@ export async function registerGroupRoutes(
 
       return reply.send({
         ok: true, added: allowed.length, results,
+        companions: reportCompanions(companionPlan, new Set(allowed)),
         ...(allowed.length > 0 ? { note: NOTE } : {}),
       });
     },
