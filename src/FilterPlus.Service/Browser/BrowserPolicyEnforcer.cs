@@ -56,6 +56,39 @@ public sealed class BrowserPolicyEnforcer
 
     private (bool AudioOnly, bool HideThumbnails, IReadOnlyList<string>? Channels, bool AiSafeMode, IReadOnlyList<string>? AiBlockedKeywords) _last = (true, true, null, false, null);
 
+    /*
+     * חלון פרטי ומצב אורח.
+     *
+     * התוסף אינו פעיל בהם: Chrome אינו מריץ תוספים בחלון גלישה בסתר
+     * בלי אישור של המשתמש, ובמצב אורח אין תוספים כלל. כל עוד הם
+     * פתוחים, סינון יוטיוב וסינון ה-AI נעקפים בקיצור מקשים אחד.
+     *
+     * לכן, כשאחד מהסינונים האלה פעיל, הסוכן כותב לכל דפדפן את
+     * המדיניות שמכבה אותם. הערכים הם של מדיניות Chromium הרשמית:
+     *   IncognitoModeAvailability = 1   גלישה בסתר אינה זמינה
+     *   InPrivateModeAvailability = 1   אותו דבר, בשם של Edge
+     *   BrowserGuestModeEnabled   = 0   אין מצב אורח
+     *   TorDisabled               = 1   חלון Tor של Brave, שגם בו אין תוסף
+     *
+     * מה שנכתב כאן נרשם במפתח של הסוכן, ורק הוא נמחק כשהסינון כבה.
+     * ערך שמנהל הרשת קבע בעצמו נשאר במקומו.
+     */
+    private static readonly (string Browser, string Value, int Locked)[] PrivateModes =
+    [
+        ("Chrome", "IncognitoModeAvailability", 1),
+        ("Chrome", "BrowserGuestModeEnabled", 0),
+        ("Edge", "InPrivateModeAvailability", 1),
+        ("Edge", "BrowserGuestModeEnabled", 0),
+        ("Brave", "IncognitoModeAvailability", 1),
+        ("Brave", "BrowserGuestModeEnabled", 0),
+        ("Brave", "TorDisabled", 1),
+    ];
+
+    private const string AgentKey = @"SOFTWARE\FilterPlus\Agent";
+    private const string PrivateModesMarker = "BrowserPrivateModesLocked";
+
+    private bool _lockPrivate;
+
     public BrowserPolicyEnforcer(
         ILogger<BrowserPolicyEnforcer> log,
         IOptions<ServerOptions> server,
@@ -140,6 +173,11 @@ public sealed class BrowserPolicyEnforcer
         _last = (audioOnly, hideThumbnails, allowedChannels, aiSafeMode, aiBlockedKeywords);
         Configured = true;
 
+        // דף החסימה של הרשימה הלבנה לבדו אינו סיבה: שם החסימה היא של
+        // שרת השמות, והיא חלה גם בחלון פרטי.
+        _lockPrivate = install && (audioOnly || hideThumbnails || aiSafeMode);
+        EnforcePrivateModes(_lockPrivate);
+
         foreach (var (name, root) in Browsers)
         {
             EnforceForBrowser(ForcelistPath(root), name, install);
@@ -159,7 +197,8 @@ public sealed class BrowserPolicyEnforcer
     /// </summary>
     public bool Verify(bool shouldBeInstalled)
     {
-        return Browsers.All(b => VerifyBrowser(ForcelistPath(b.Root), shouldBeInstalled));
+        return Browsers.All(b => VerifyBrowser(ForcelistPath(b.Root), shouldBeInstalled))
+            && (!_lockPrivate || PrivateModesLocked());
     }
 
     /// <summary>
@@ -299,6 +338,75 @@ public sealed class BrowserPolicyEnforcer
         catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException)
         {
             _log.LogError(ex, "אין הרשאה למחוק managed storage של {Browser}.", browserName);
+        }
+    }
+
+    private static string RootOf(string browser) =>
+        Browsers.First(b => b.Name == browser).Root;
+
+    /// <summary>
+    /// מכבה או מחזיר את החלון הפרטי ואת מצב האורח בכל הדפדפנים.
+    /// </summary>
+    private void EnforcePrivateModes(bool locked)
+    {
+        try
+        {
+            if (locked)
+            {
+                foreach (var (browser, value, lockedValue) in PrivateModes)
+                {
+                    using var key = Registry.LocalMachine.CreateSubKey(RootOf(browser));
+
+                    if (key.GetValue(value) is int current && current == lockedValue) continue;
+
+                    key.SetValue(value, lockedValue, RegistryValueKind.DWord);
+                }
+
+                using (var agent = Registry.LocalMachine.CreateSubKey(AgentKey))
+                    agent.SetValue(PrivateModesMarker, 1, RegistryValueKind.DWord);
+
+                return;
+            }
+
+            // רק מה שהסוכן עצמו כתב. בלי הסימון אין לדעת, ונשארים מחמירים.
+            using var marker = Registry.LocalMachine.OpenSubKey(AgentKey, writable: true);
+
+            if (marker?.GetValue(PrivateModesMarker) is not int written || written != 1) return;
+
+            foreach (var (browser, value, lockedValue) in PrivateModes)
+            {
+                using var key = Registry.LocalMachine.OpenSubKey(RootOf(browser), writable: true);
+
+                if (key?.GetValue(value) is int current && current == lockedValue)
+                    key.DeleteValue(value, throwOnMissingValue: false);
+            }
+
+            marker.DeleteValue(PrivateModesMarker, throwOnMissingValue: false);
+
+            _log.LogInformation("החלון הפרטי ומצב האורח בדפדפנים הוחזרו.");
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            _log.LogError(ex, "אין הרשאה לכתוב את מדיניות החלון הפרטי בדפדפנים.");
+        }
+    }
+
+    private static bool PrivateModesLocked()
+    {
+        try
+        {
+            foreach (var (browser, value, lockedValue) in PrivateModes)
+            {
+                using var key = Registry.LocalMachine.OpenSubKey(RootOf(browser));
+
+                if (key?.GetValue(value) is not int current || current != lockedValue) return false;
+            }
+
+            return true;
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return true;
         }
     }
 
