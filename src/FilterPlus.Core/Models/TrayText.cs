@@ -37,6 +37,16 @@ public static class TrayText
     {
         ArgumentNullException.ThrowIfNull(snapshot);
 
+        /*
+         * רשימה לבנה קודמת לשם הספק.
+         *
+         * מחשב ברשימה לבנה מוגן על ידי הרשימה, לא על ידי הספק. שם
+         * הספק כאן אמר "רימון" למי שהפעיל את ההגנה המחמירה ביותר,
+         * כאילו דבר לא השתנה.
+         */
+        if (snapshot.Status == SecurityStatus.Whitelist)
+            return "FilterPlus · רשימה לבנה" + "\n" + "אתרים מאושרים בלבד";
+
         var head = snapshot.ProviderDisplayName ?? snapshot.ProviderId;
 
         var first = head is null

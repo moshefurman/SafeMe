@@ -77,4 +77,25 @@ public sealed class TrayTooltipTests
         Assert.Null(TrayText.LevelForServer(new FilterPlus.Core.Policy.FilterLevel { Required = -35 }));
         Assert.Null(TrayText.LevelForServer(null));
     }
+
+    /// <summary>
+    /// ברשימה לבנה הכיתוב אומר "רשימה לבנה", ולא את שם הספק.
+    ///
+    /// המחשב מוגן על ידי הרשימה. שם הספק שהופיע כאן נראה כאילו
+    /// הפעלת הרשימה לא שינתה דבר.
+    /// </summary>
+    [Fact]
+    public void WhitelistReplacesTheProvider()
+    {
+        var text = TrayText.Tooltip(new StatusSnapshot
+        {
+            Status = SecurityStatus.Whitelist,
+            ProviderDisplayName = "רימון",
+            Headline = "גלישה לרשימה לבנה בלבד (65 אתרים מאושרים).",
+        });
+
+        Assert.StartsWith("FilterPlus · רשימה לבנה", text);
+        Assert.DoesNotContain("רימון", text);
+        Assert.True(text.Length <= TrayText.MaxTooltip);
+    }
 }
