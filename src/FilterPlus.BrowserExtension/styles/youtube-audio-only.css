@@ -16,7 +16,7 @@ html.filterplus-audio-only .ytp-storyboard-framepreview-img {
 #filterplus-audio-only {
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at center, #1a2a3a 0%, #0a0f18 100%);
+  background: radial-gradient(ellipse at center, #0d3767 0%, #062345 55%, #041a34 100%);
   z-index: 18;
   display: flex;
   flex-direction: column;
@@ -34,17 +34,17 @@ html.filterplus-audio-only .ytp-storyboard-framepreview-img {
 }
 
 .filterplus-logo svg {
-  filter: drop-shadow(0 0 12px rgba(79, 195, 247, .35));
+  filter: drop-shadow(0 0 14px rgba(114, 211, 218, .30));
 }
 
 .filterplus-logo-title {
-  color: #4fc3f7;
-  font: 700 28px/1 'Segoe UI', Arial, sans-serif;
-  letter-spacing: 2px;
+  color: #edfcfd;
+  font: 700 30px/1 'Segoe UI', Arial, sans-serif;
+  direction: ltr;
 }
 
 .filterplus-audio-label {
-  background: rgba(79, 195, 247, .12);
+  background: rgba(114, 211, 218, .12);
   color: rgba(255, 255, 255, .85);
   padding: 10px 22px;
   border-radius: 8px;
@@ -52,7 +52,7 @@ html.filterplus-audio-only .ytp-storyboard-framepreview-img {
   letter-spacing: .3px;
   user-select: none;
   pointer-events: none;
-  border: 1px solid rgba(79, 195, 247, .2);
+  border: 1px solid rgba(114, 211, 218, .25);
 }
 
 /* === Hide Thumbnails === */

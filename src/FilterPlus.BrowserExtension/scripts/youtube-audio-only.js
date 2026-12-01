@@ -43,19 +43,41 @@
     var logo = document.createElement('div');
     logo.className = 'filterplus-logo';
 
-    var shield = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    shield.setAttribute('viewBox', '0 0 24 24');
-    shield.setAttribute('width', '64');
-    shield.setAttribute('height', '64');
-    shield.setAttribute('fill', 'none');
-    var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    path.setAttribute('d', 'M12 2L3 7v5c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-9-5zm0 3.88L16.5 9v3.5c0 3.47-2.04 6.7-4.5 7.94-2.46-1.24-4.5-4.47-4.5-7.94V9L12 5.88z');
-    path.setAttribute('fill', '#4fc3f7');
-    shield.appendChild(path);
-    var check = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    check.setAttribute('d', 'M10 14.2l-2.6-2.6L6 13l4 4 8-8-1.4-1.4L10 14.2z');
-    check.setAttribute('fill', '#4fc3f7');
-    shield.appendChild(check);
+    // הסמל של Filter+: אותם מסלולים כמו בלוגו (assets/filterplus-logo.svg).
+    var NS = 'http://www.w3.org/2000/svg';
+    var shield = document.createElementNS(NS, 'svg');
+    shield.setAttribute('viewBox', '290 205 446 460');
+    shield.setAttribute('width', '93');
+    shield.setAttribute('height', '96');
+
+    var LOGO_PATHS = [
+      'M 341 267 Q 426 263 512 219 Q 566 248 619 260 L 617 284 Q 564 273 512 246 Q 428 289 364 291 L 364 296 L 341 296 Z',
+      'M 304 314 L 566 314 L 566 338 L 359 338 L 394 374 L 617 374 Q 618 394 631 407 L 554 487 L 554 560 L 469 596 L 469 487 Z ' +
+        'M 415 397 L 492 478 L 492 561 L 531 545 L 531 478 L 607 397 Z',
+      'M 341 377 L 364 402 L 364 428 Q 368 545 510 624 Q 652 545 659 414 L 683 398 Q 683 558 510 650 Q 341 558 341 428 Z'
+    ];
+
+    for (var p = 0; p < LOGO_PATHS.length; p++) {
+      var path = document.createElementNS(NS, 'path');
+      path.setAttribute('d', LOGO_PATHS[p]);
+      path.setAttribute('fill', '#72D3DA');
+      path.setAttribute('fill-rule', 'evenodd');
+      shield.appendChild(path);
+    }
+
+    // סימן הפלוס
+    var PLUS = [[638.5, 257, 29, 139], [583.5, 312, 139, 29]];
+
+    for (var q = 0; q < PLUS.length; q++) {
+      var bar = document.createElementNS(NS, 'rect');
+      bar.setAttribute('x', PLUS[q][0]);
+      bar.setAttribute('y', PLUS[q][1]);
+      bar.setAttribute('width', PLUS[q][2]);
+      bar.setAttribute('height', PLUS[q][3]);
+      bar.setAttribute('rx', 14.5);
+      bar.setAttribute('fill', '#DDF7FB');
+      shield.appendChild(bar);
+    }
     logo.appendChild(shield);
 
     var title = document.createElement('div');
