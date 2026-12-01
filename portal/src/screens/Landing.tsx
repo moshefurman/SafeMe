@@ -218,6 +218,57 @@ export function Landing({
     return () => window.removeEventListener("keydown", onKey);
   }, [active, goTo]);
 
+  /**
+   * גלגלת העכבר: גלילה למטה עוברת ללוח הבא, ולמעלה לקודם.
+   *
+   * אזור שנגלל בעצמו קודם ללוח: טור של שאלות, או לוח שתוכנו גבוה
+   * מהמסך. רק כשהוא הגיע לקצה שלו בכיוון הגלילה, הגלגלת מעבירה לוח.
+   * אחרי מעבר יש השהיה, כי תנועת גלגלת אחת מייצרת רצף של אירועים
+   * והייתה מדלגת על כמה לוחות בבת אחת.
+   */
+  useEffect(() => {
+    const deck = deckRef.current;
+    if (!deck) return;
+
+    let lockedUntil = 0;
+
+    function canScroll(from: HTMLElement | null, down: boolean) {
+      for (let el = from; el && el !== deck; el = el.parentElement) {
+        if (el.scrollHeight - el.clientHeight < 2) continue;
+
+        const flow = getComputedStyle(el).overflowY;
+        if (flow !== "auto" && flow !== "scroll") continue;
+
+        const room = down
+          ? el.scrollHeight - el.clientHeight - el.scrollTop
+          : el.scrollTop;
+
+        if (room > 1) return true;
+      }
+
+      return false;
+    }
+
+    function onWheel(event: WheelEvent) {
+      // זום בדפדפן, או החלקה אופקית במשטח מגע שהסיפון כבר מטפל בה
+      if (event.ctrlKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+
+      const down = event.deltaY > 0;
+      if (canScroll(event.target as HTMLElement | null, down)) return;
+
+      event.preventDefault();
+
+      const now = Date.now();
+      if (now < lockedUntil || Math.abs(event.deltaY) < 8) return;
+
+      lockedUntil = now + 700;
+      goTo(active + (down ? 1 : -1));
+    }
+
+    deck.addEventListener("wheel", onWheel, { passive: false });
+    return () => deck.removeEventListener("wheel", onWheel);
+  }, [active, goTo]);
+
   /* תווית שיצאה מגבולות הסרגל נגררת בחזרה אל תוך התצוגה */
   useEffect(() => {
     const tab = tabsRef.current?.querySelector<HTMLElement>(`[data-tab="${active}"]`);
