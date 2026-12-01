@@ -8,6 +8,8 @@ import { createGuards } from "../auth/guards.ts";
 import type { Config } from "../config.ts";
 import type { Signer } from "../crypto/signing.ts";
 import type { DeviceSecretDeriver } from "../crypto/device-secret.ts";
+import { loadContext, sendToAll } from "../notify/alerts.ts";
+import { deviceAlertMessage, type Mailer } from "../notify/mailer.ts";
 import {
   buildSigningInput,
   generateHmacResponse,
@@ -67,14 +69,63 @@ interface Deps {
 
   /** גוזר סוד ההסרה. חסר פירושו שכל הקודים ארוכים. */
   deriver?: DeviceSecretDeriver | undefined;
+
+  /** לשליחת ההודעה על הנפקת קוד. חסר פירושו שלא נשלחת הודעה. */
+  mailer?: Mailer | undefined;
 }
 
 export async function registerUninstallRoutes(
   app: FastifyInstance,
   deps: Deps,
 ): Promise<void> {
-  const { pool, config, uninstallSigner, deriver } = deps;
+  const { pool, config, uninstallSigner, deriver, mailer } = deps;
   const guards = createGuards(pool, config);
+
+  /**
+   * מודיע לבעל החשבון שהונפק קוד הסרה.
+   *
+   * האתר, התנאים והמסך בפורטל אומרים שעל כל הנפקה נשלחת התראה, ועד
+   * כאן שום דבר לא נשלח: ההנפקה נרשמה ביומן, ומי שלא פתח אותו לא
+   * ידע. קוד הסרה הוא ההקלה הגדולה מכולן, ולכן ההודעה יוצאת תמיד,
+   * לכל כתובות ההתראה של החשבון, בלי תלות בהגדרות ההתראות ובשעות
+   * השקט.
+   *
+   * כישלון בשליחה אינו מכשיל את ההנפקה. מי שעומד מול מחשב נעול
+   * וצריך את הקוד לא אמור להיתקע בגלל ספק דואר שלא ענה.
+   */
+  async function notifyIssued(
+    tenantId: string,
+    deviceLabel: string,
+    by: "self_service" | "support",
+    who: string,
+  ): Promise<void> {
+    if (mailer === undefined) return;
+
+    try {
+      const context = await withPlatform(pool, SYSTEM, (tx) => loadContext(tx, tenantId));
+
+      if (context === null || context.recipients.length === 0) return;
+
+      const message = deviceAlertMessage({
+        to: "",
+        deviceName: deviceLabel,
+        headline: "הונפק קוד הסרה",
+        detail: by === "support"
+          ? "התמיכה של Filter+‎ הנפיקה קוד להסרת התוכנה מהמחשב."
+          : `הונפק במרכז הניהול קוד להסרת התוכנה מהמחשב, מהחשבון של ${who}.`,
+        explanation: [
+          "מי שמקליד את הקוד במחשב מסיר ממנו את Filter+‎, והמחשב נשאר בלי הגנה.",
+          "הקוד מתאים למחשב הזה בלבד, ולבקשת ההסרה שהוצגה בו.",
+          "אם לא ביקשתם את ההסרה, כדאי להחליף את סיסמת החשבון ולפנות אלינו.",
+        ],
+        portalUrl: config.PORTAL_URL,
+      });
+
+      await sendToAll(mailer, message, context.recipients);
+    } catch (error) {
+      app.log.warn({ err: error }, "ההודעה על הנפקת קוד הסרה לא נשלחה");
+    }
+  }
 
   /*
    * שער המוקד. פלטפורמה בלבד, עם אימות שני טרי.
@@ -345,6 +396,8 @@ export async function registerUninstallRoutes(
     if (device?.tenant_id) {
       await recordIssuance(
         device.tenant_id, device.id, session.user.userId, "support", parsed.data.reason);
+
+      await notifyIssued(device.tenant_id, device.name, "support", session.user.email);
     }
 
     app.log.warn(
@@ -452,6 +505,9 @@ export async function registerUninstallRoutes(
     });
 
     await recordIssuance(tenantId, device.id, session.user.userId, "self_service", null);
+
+    await notifyIssued(
+      tenantId, device.name, "self_service", session.user.displayName ?? session.user.email);
 
     app.log.warn(
       { device: device.id, by: session.user.email },

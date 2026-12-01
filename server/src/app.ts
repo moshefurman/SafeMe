@@ -50,6 +50,7 @@ import { loadConfig, type Config } from "./config.ts";
 import { startDeadManWorker } from "./workers/deadman-worker.ts";
 import { startDigestWorker } from "./workers/digest-worker.ts";
 import { startEmailChangeWorker } from "./workers/email-change-worker.ts";
+import { startLogPurgeWorker } from "./workers/log-purge-worker.ts";
 import { createMailer, type Mailer } from "./notify/mailer.ts";
 
 export interface App {
@@ -331,7 +332,7 @@ export async function buildApp(options: BuildOptions = {}): Promise<App> {
   await registerPlatformStaffRoutes(fastify, { pool, config, mailer });
   await registerPlatformTicketRoutes(fastify, { pool, config, mailer });
   await registerMailRoutes(fastify, { pool, config, mailer });
-  await registerUninstallRoutes(fastify, { pool, config, uninstallSigner, deriver });
+  await registerUninstallRoutes(fastify, { pool, config, uninstallSigner, deriver, mailer });
   await registerScheduleRoutes(fastify, { pool, config, signer });
   await registerVpnRoutes(fastify, { pool, config, signer });
   await registerWhitelistRoutes(fastify, { pool, config, signer, fetch: options.whitelistFetch });
@@ -369,6 +370,16 @@ export async function buildApp(options: BuildOptions = {}): Promise<App> {
     : startEmailChangeWorker(pool, fastify.log);
 
   /*
+   * מוחק יומני אבחון שתוקפם פג.
+   *
+   * מדיניות הפרטיות מבטיחה מחיקה אוטומטית, והעמודה expires_at הייתה
+   * קיימת בלי שאיש מחק לפיה.
+   */
+  const stopLogPurge = options.skipKeyRegistration
+    ? () => {}
+    : startLogPurgeWorker(pool, fastify.log);
+
+  /*
    * התראות לפני חסימת מחשבים, לחשבונות שהמנוי שלהם נגמר.
    *
    * רק כשהמתג דולק: בלעדיו המחשבים אינם נחסמים, ודוא"ל שמבטיח
@@ -390,6 +401,7 @@ export async function buildApp(options: BuildOptions = {}): Promise<App> {
       stopDeadMan();
       stopDigest();
       stopEmailChange();
+      stopLogPurge();
       stopBillingNotices();
       await fastify.close();
       if (!options.pool) await pool.end();

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ApiError, api } from "../api";
 import { DeviceUnfilteredRow } from "../components/UnfilteredBlock";
 import { DeviceFloor } from "../components/DeviceFloor";
+import { DeviceLogs } from "../components/DeviceLogs";
 import { StatusChip } from "../components/StatusChip";
 import { deviceLabel } from "../fleet";
 import {
@@ -352,6 +353,13 @@ export function DeviceDetail({
               </li>
             </ul>
           </div>
+
+          {/*
+            היומן הטכני, גם לבעל החשבון. האתר אומר שאפשר לשלוח יומן
+            לתמיכה, והכפתור היה רק בממשק הצוות: מי שנתקל בתקלה לא
+            יכול היה לעשות את מה שהתבקש.
+          */}
+          <DeviceLogs deviceId={device.id} />
         </div>
 
         <div>
