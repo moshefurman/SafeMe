@@ -130,10 +130,22 @@ public sealed class WfpEnforcementEngine : IEnforcementEngine, IDynamicDestinati
             {
                 _engine.DeleteAllFilters();
 
-                if (!plan.BlockAllOutbound)
-                    return;
-
                 using var arena = new NativeArena();
+
+                if (!plan.BlockAllOutbound)
+                {
+                    /*
+                     * תוכנית פתוחה יכולה עדיין לחסום תוכנות מסוימות.
+                     *
+                     * כך נחסמים דפדפנים שאין בהם התוסף כשסינון יוטיוב
+                     * או AI פעיל בלי חסימה כללית. כל שאר התעבורה אינה
+                     * נוגעת בחוקים האלה.
+                     */
+                    foreach (var path in plan.BlockedProcessNames)
+                        _engine.AddBlockApplication(path, WeightBlockApp, arena);
+
+                    return;
+                }
 
                 /*
                  * 1. ההיתרים שאסור לשבור, ראשונים ובמשקל הגבוה ביותר.

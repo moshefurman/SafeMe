@@ -427,7 +427,24 @@ public sealed class EnforcementCoordinator
                 if (snapshot.LockoutActive)
                     _log.LogInformation("תנאי החסימה הוסרו. האכיפה משוחררת.");
 
-                _engine.Apply(EnforcementPlan.Disabled);
+                /*
+                 * גם בלי חסימה כללית, הדפדפנים שאין בהם תוסף נחסמים.
+                 *
+                 * סינון יוטיוב או AI בלי חסימת עקיפות ובלי רשימה לבנה
+                 * מגיע לכאן, והתוכנית הייתה ריקה: שום דפדפן לא נחסם,
+                 * בניגוד למה שהמוצר מבטיח. התוכנית נשארת פתוחה לכל
+                 * השאר, ונושאת רק את חסימת הדפדפנים.
+                 */
+                var browsers = _tunnels.Locate(EgressPlanner.BrowsersToBlock(policy.Enforcement.Browser));
+
+                _engine.Apply(browsers.Count == 0
+                    ? EnforcementPlan.Disabled
+                    : new EnforcementPlan
+                    {
+                        BlockAllOutbound = false,
+                        BlockedProcessNames = [.. browsers],
+                        Reason = "דפדפנים בלי התוסף של Filter+ חסומים",
+                    });
 
                 _state.Update(s =>
                 {
@@ -712,20 +729,10 @@ public sealed class EnforcementCoordinator
          * ביוטיוב ובמנועי ה-AI בלי הגבלה, ולכן הוא נחסם. הרשימה מהשרת דורסת
          * את ברירת המחדל; ריק משמעו ברירת המחדל.
          */
-        var allBlocked = plan.BlockedProcessNames;
-
-        if (policy.Enforcement.Browser.YouTubeAudioOnly || policy.Enforcement.Browser.YouTubeHideThumbnails
-            || policy.Enforcement.Browser.AiSafeMode)
-        {
-            var browsers = policy.Enforcement.Browser.BlockedBrowsers is { Count: > 0 } custom
-                ? custom
-                : (IEnumerable<string>)EgressPlanner.BaselineBlockedBrowsers;
-
-            allBlocked = allBlocked
-                .Concat(browsers)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
-        }
+        var allBlocked = plan.BlockedProcessNames
+            .Concat(EgressPlanner.BrowsersToBlock(policy.Enforcement.Browser))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
         /*
          * תרגום שמות הקבצים לנתיבים.

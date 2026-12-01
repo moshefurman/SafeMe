@@ -84,6 +84,27 @@ public static class EgressPlanner
     ];
 
     /// <summary>
+    /// הדפדפנים שצריך לחסום בגלל הסינון שבתוסף, או רשימה ריקה.
+    ///
+    /// סינון יוטיוב וסינון מנועי ה-AI נעשים בתוסף, והתוסף אינו קיים
+    /// בדפדפנים האלה. לכן הם נחסמים בכל פעם שאחד מהסינונים פעיל —
+    /// גם כשחסימת העקיפות כבויה ואין רשימה לבנה. קודם החסימה נבנתה
+    /// רק כחלק מתוכנית default-deny, ומי שהפעיל יוטיוב לשמיעה בלבד
+    /// בלי חסימת עקיפות נשאר עם Firefox פתוח ולא מסונן.
+    /// </summary>
+    public static IReadOnlyList<string> BrowsersToBlock(BrowserRestrictions browser)
+    {
+        ArgumentNullException.ThrowIfNull(browser);
+
+        if (!browser.YouTubeAudioOnly && !browser.YouTubeHideThumbnails && !browser.AiSafeMode)
+            return [];
+
+        return browser.BlockedBrowsers is { Count: > 0 } custom
+            ? custom
+            : BaselineBlockedBrowsers;
+    }
+
+    /// <summary>
     /// פורטים שנחסמים מפורשות.
     ///
     /// רובם מיותרים כשהחסימה הכללית פעילה, והם נרשמים בכל זאת משתי
