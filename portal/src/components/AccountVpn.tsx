@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { api, ApiError } from "../api";
+import { OnOff } from "./OnOff";
 
 /**
  * VPN מאושר, לכל החשבון.
@@ -37,8 +38,18 @@ export function AccountVpn(): JSX.Element {
   const [networks, setNetworks] = useState("");
   const [suffixes, setSuffixes] = useState("");
 
+  /*
+   * האם התיבות פתוחות.
+   *
+   * "כן" אינו נשמר בשרת כדגל נפרד: חיבור מרוחק מאושר כשיש כתובות,
+   * ואינו מאושר כשאין. לכן "לא" מוחק את הכתובות, אחרי אישור, ו"כן"
+   * רק פותח את התיבות עד שנשמר בהן משהו.
+   */
+  const [open, setOpen] = useState(false);
+
   const fill = (v: VpnView) => {
     setView(v);
+    setOpen(v.gateways.length > 0 || v.networks.length > 0 || v.dnsSuffixes.length > 0);
     setGateways(v.gateways.join("\n"));
     setNetworks(v.networks.join("\n"));
     setSuffixes(v.dnsSuffixes.join("\n"));
@@ -49,22 +60,22 @@ export function AccountVpn(): JSX.Element {
       fill(await api.get<VpnView>(base));
       setError(null);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "טעינת הגדרות ה-VPN נכשלה");
+      setError(e instanceof ApiError ? e.message : "טעינת הגדרות החיבורים המרוחקים נכשלה");
     }
   }, []);
 
   useEffect(() => void load(), [load]);
 
-  const save = async () => {
+  const save = async (clear = false) => {
     setBusy(true);
     setError(null);
     setNote(null);
 
     try {
       const r = await api.post<VpnView & { note?: string }>(base, {
-        gateways: lines(gateways),
-        networks: lines(networks),
-        dnsSuffixes: lines(suffixes),
+        gateways: clear ? [] : lines(gateways),
+        networks: clear ? [] : lines(networks),
+        dnsSuffixes: clear ? [] : lines(suffixes),
       });
 
       fill({ available: true, gateways: r.gateways, networks: r.networks, dnsSuffixes: r.dnsSuffixes });
@@ -95,21 +106,44 @@ export function AccountVpn(): JSX.Element {
     || saved[1] !== lines(networks).join("\n")
     || saved[2] !== lines(suffixes).join("\n");
 
-  const active = view.gateways.length > 0 || view.networks.length > 0;
+  const hasSaved = view.gateways.length > 0 || view.networks.length > 0 || view.dnsSuffixes.length > 0;
+
+  const choose = (next: boolean) => {
+    if (next) {
+      setOpen(true);
+      return;
+    }
+
+    if (!hasSaved) {
+      fill(view);
+      setOpen(false);
+      return;
+    }
+
+    if (!window.confirm("לבטל את החיבורים המרוחקים? הכתובות שהוגדרו יימחקו, והחיבור ייחסם במחשבים עם רשימה לבנה או חסימת עקיפות.")) return;
+
+    void save(true);
+  };
 
   return (
     <div className="panel-body wl">
       {error !== null && <p className="error">{error}</p>}
       {note !== null && <p className="ok-note">{note}</p>}
 
-      <p className="muted small">
-        {active
-          ? "יש VPN מאושר לחשבון. הוא פתוח בכל המחשבים, גם כשרשימה לבנה או חסימת עקיפות פעילות."
-          : "לא הוגדר VPN. במחשב עם רשימה לבנה או חסימת עקיפות, תוכנת VPN אינה מצליחה להתחבר."}
-      </p>
+      <OnOff
+        title="לאפשר חיבורים מרוחקים"
+        value={open}
+        disabled={busy}
+        onChange={choose}
+        onLabel="כן"
+        offLabel="לא"
+        on="המחשבים יכולים להתחבר לכתובות שמוגדרות כאן, למשל ל-VPN של המשרד או לשולחן עבודה מרוחק, גם כשרשימה לבנה או חסימת עקיפות פעילות."
+        off="אין חיבור מרוחק מאושר. במחשב עם רשימה לבנה או חסימת עקיפות, תוכנת VPN ושולחן עבודה מרוחק אינם מצליחים להתחבר."
+      />
 
+      {open && (<>
       <section className="wl-section">
-        <h3>חיבורים מרוחקים</h3>
+        <h3>כתובות פתוחות</h3>
         <p className="muted small">
           הכתובות שהמחשב מתחבר אליהן מרחוק: שרת ה-VPN של המשרד, או מחשב שמתחברים אליו
           בשולחן עבודה מרוחק. כל כתובת שרשומה כאן פתוחה בכל פורט. רושמים שם או כתובת IP,
@@ -119,7 +153,7 @@ export function AccountVpn(): JSX.Element {
         <textarea
           dir="ltr" rows={2} value={gateways} disabled={busy}
           onChange={(e) => setGateways(e.target.value)}
-          aria-label="חיבורים מרוחקים"
+          aria-label="כתובות פתוחות"
         />
       </section>
 
@@ -159,9 +193,10 @@ export function AccountVpn(): JSX.Element {
       </div>
 
       <p className="wl-hint small">
-        <b>שימו לב:</b> אישור VPN פותח גישה לכל מה שנמצא ברשת הפנימית שהוגדרה. הרשימה
-        הלבנה ממשיכה לחול על שאר האינטרנט, גם כשהגלישה עוברת דרך ה-VPN.
+        <b>שימו לב:</b> אישור חיבור מרוחק פותח גישה לכל מה שנמצא ברשת הפנימית שהוגדרה.
+        הרשימה הלבנה ממשיכה לחול על שאר האינטרנט, גם כשהגלישה עוברת דרך ה-VPN.
       </p>
+      </>)}
     </div>
   );
 }

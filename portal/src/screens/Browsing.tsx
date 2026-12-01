@@ -22,15 +22,15 @@ import type { DeviceRow } from "../types";
  */
 
 export type BrowsingTopic =
-  | "whitelist" | "schedules" | "networks" | "content" | "bypass" | "vpn" | "floor";
+  | "whitelist" | "schedules" | "networks" | "content" | "bypass" | "floor";
 
 const TOPICS: ReadonlyArray<{ key: BrowsingTopic; label: string }> = [
   { key: "networks", label: "רשתות" },
   { key: "whitelist", label: "רשימה לבנה" },
   { key: "schedules", label: "זמני גלישה" },
   { key: "content", label: "יוטיוב ומנועי AI" },
-  { key: "bypass", label: "חסימת עקיפות" },
-  { key: "vpn", label: "VPN" },
+  // חסימת העקיפות והחיבורים שמותרים למרות החסימה, באותו מסך
+  { key: "bypass", label: "חיבורים מרוחקים" },
   { key: "floor", label: "הגנת מינימום" },
 ];
 
@@ -41,7 +41,6 @@ const KINDS: Record<BrowsingTopic, readonly ScopeKind[]> = {
   networks: ["account"],
   content: ["account", "group"],
   bypass: ["account"],
-  vpn: ["account"],
   floor: ["device"],
 };
 
@@ -201,18 +200,22 @@ export function Browsing({
 
           {/* ─────────────────────────────── חסימת עקיפות */}
 
-          {topic === "bypass" && <Egress section="bypass" />}
+          {/*
+            שני חצאים של אותה שאלה: מה חסום, ומה מותר למרות החסימה.
+            החסימה למעלה, כי היא ברירת המחדל; החריגים מתחתיה.
+          */}
+          {topic === "bypass" && (
+            <>
+              <Egress section="bypass" />
 
-          {/* ─────────────────────────────── VPN מאושר */}
+              <div className="panel" style={{ marginTop: 22 }}>
+                <div className="panel-head">
+                  <h2>חיבורים מרוחקים מאושרים</h2>
+                </div>
 
-          {topic === "vpn" && (
-            <div className="panel">
-              <div className="panel-head">
-                <h2>VPN מאושר: חיבור למשרד מהבית</h2>
+                <AccountVpn />
               </div>
-
-              <AccountVpn />
-            </div>
+            </>
           )}
 
           {/* ─────────────────────────────── הגנת מינימום */}
