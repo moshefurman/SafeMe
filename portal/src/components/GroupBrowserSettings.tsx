@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { OnOff } from "./OnOff";
 import { api, ApiError } from "../api";
 import { customKeywords, effectiveKeywords } from "../data/default-blocked-keywords";
 
@@ -92,22 +93,14 @@ export function GroupBrowserSettings({ groupId }: { groupId: string }): JSX.Elem
       {/* ─── יוטיוב ─── */}
       <h4 style={{ marginTop: 0 }}>יוטיוב</h4>
 
-      <label className="eg-toggle">
-        <input
-          type="checkbox"
-          checked={draft.youtubeAudioOnly}
-          disabled={busy}
-          onChange={(e) => setDraft({ ...draft, youtubeAudioOnly: e.target.checked })}
-        />
-        <span>
-          <b>יוטיוב בשמע בלבד</b>
-          <span className="muted small">
-            {draft.youtubeAudioOnly
-              ? " פעיל: אפשר לשמוע סרטונים אבל לא לצפות בהם."
-              : " כבוי: יוטיוב עובד כרגיל."}
-          </span>
-        </span>
-      </label>
+      <OnOff
+        title="יוטיוב בשמע בלבד"
+        value={draft.youtubeAudioOnly}
+        disabled={busy}
+        onChange={(next) => setDraft({ ...draft, youtubeAudioOnly: next })}
+        on="אפשר לשמוע סרטונים אבל לא לצפות בהם."
+        off="יוטיוב עובד כרגיל."
+      />
 
       {draft.youtubeAudioOnly && (
         <div style={{ marginTop: 8 }}>
@@ -131,42 +124,26 @@ export function GroupBrowserSettings({ groupId }: { groupId: string }): JSX.Elem
         </div>
       )}
 
-      <label className="eg-toggle">
-        <input
-          type="checkbox"
-          checked={draft.youtubeHideThumbnails}
-          disabled={busy}
-          onChange={(e) => setDraft({ ...draft, youtubeHideThumbnails: e.target.checked })}
-        />
-        <span>
-          <b>הסתרת תמונות ממוזערות ביוטיוב</b>
-          <span className="muted small">
-            {draft.youtubeHideThumbnails
-              ? " פעיל: התמונות הממוזערות מוסתרות."
-              : " כבוי: התמונות מוצגות כרגיל."}
-          </span>
-        </span>
-      </label>
+      <OnOff
+        title="הסתרת תמונות ממוזערות ביוטיוב"
+        value={draft.youtubeHideThumbnails}
+        disabled={busy}
+        onChange={(next) => setDraft({ ...draft, youtubeHideThumbnails: next })}
+        on="התמונות הממוזערות מוסתרות."
+        off="התמונות מוצגות כרגיל."
+      />
 
       {/* ─── מנועי AI ─── */}
       <h4>מנועי AI</h4>
 
-      <label className="eg-toggle">
-        <input
-          type="checkbox"
-          checked={draft.aiSafeMode}
-          disabled={busy}
-          onChange={(e) => setDraft({ ...draft, aiSafeMode: e.target.checked })}
-        />
-        <span>
-          <b>סינון במנועי AI</b>
-          <span className="muted small">
-            {draft.aiSafeMode
-              ? " פעיל: תמונות בתשובות AI מוסתרות, ותשובה עם מילה חסומה מטושטשת."
-              : " כבוי: אין סינון באתרי AI."}
-          </span>
-        </span>
-      </label>
+      <OnOff
+        title="סינון במנועי AI"
+        value={draft.aiSafeMode}
+        disabled={busy}
+        onChange={(next) => setDraft({ ...draft, aiSafeMode: next })}
+        on="תמונות בתשובות AI מוסתרות, ותשובה עם מילה חסומה מטושטשת."
+        off="אין סינון באתרי AI."
+      />
 
       {draft.aiSafeMode && (
         <div style={{ marginTop: 8 }}>

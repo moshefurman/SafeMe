@@ -2528,6 +2528,21 @@ html.a11y-no-motion *::after {
 
 .setup-choices b { font-size: 14px; color: var(--ink); font-weight: 500; }
 
+/*
+ * הגדרה של פעיל או כבוי: שם ההגדרה, ומתחתיו שתי הבחירות זו לצד זו.
+ * במסך צר הן יורדות זו מתחת לזו.
+ */
+.onoff { display: flex; flex-direction: column; gap: 8px; }
+.onoff + .onoff,
+.eg-channels + .onoff { margin-top: 18px; }
+.onoff-title { font-size: 14.5px; font-weight: 600; color: var(--ink); }
+
+.onoff-choices {
+  max-width: none;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 8px;
+}
+
 .setup-group-note {
   display: flex;
   align-items: center;

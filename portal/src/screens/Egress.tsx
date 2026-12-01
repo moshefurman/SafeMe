@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { OnOff } from "../components/OnOff";
 
 import { api, ApiError } from "../api";
 import { customKeywords, effectiveKeywords, missingDefaults } from "../data/default-blocked-keywords";
@@ -136,22 +137,14 @@ export function Egress({ section }: { section: "content" | "bypass" }): JSX.Elem
       <section className="eg-main">
         <h3>יוטיוב</h3>
 
-        <label className="eg-toggle">
-          <input
-            type="checkbox"
-            checked={browser.youtubeAudioOnly}
-            disabled={busy}
-            onChange={(e) => setBrowser({ ...browser, youtubeAudioOnly: e.target.checked })}
-          />
-          <span>
-            <b>יוטיוב בשמע בלבד</b>
-            <span className="muted small">
-              {browser.youtubeAudioOnly
-                ? "פעיל: אפשר לשמוע סרטונים אבל לא לצפות בהם. דפדפנים שאינם Chrome או Edge נחסמים."
-                : "כבוי: יוטיוב עובד כרגיל, בלי הגבלה."}
-            </span>
-          </span>
-        </label>
+        <OnOff
+          title="יוטיוב בשמע בלבד"
+          value={browser.youtubeAudioOnly}
+          disabled={busy}
+          onChange={(next) => setBrowser({ ...browser, youtubeAudioOnly: next })}
+          on="אפשר לשמוע סרטונים אבל לא לצפות בהם. דפדפנים שאינם Chrome, Edge או Brave נחסמים."
+          off="יוטיוב עובד כרגיל, בלי הגבלה."
+        />
 
         {browser.youtubeAudioOnly && (
           <div className="eg-channels">
@@ -177,22 +170,14 @@ export function Egress({ section }: { section: "content" | "bypass" }): JSX.Elem
           </div>
         )}
 
-        <label className="eg-toggle">
-          <input
-            type="checkbox"
-            checked={browser.youtubeHideThumbnails}
-            disabled={busy}
-            onChange={(e) => setBrowser({ ...browser, youtubeHideThumbnails: e.target.checked })}
-          />
-          <span>
-            <b>הסתרת תמונות ממוזערות ביוטיוב</b>
-            <span className="muted small">
-              {browser.youtubeHideThumbnails
-                ? "פעיל: התמונות הממוזערות של הסרטונים מוסתרות."
-                : "כבוי: התמונות הממוזערות מוצגות כרגיל."}
-            </span>
-          </span>
-        </label>
+        <OnOff
+          title="הסתרת תמונות ממוזערות ביוטיוב"
+          value={browser.youtubeHideThumbnails}
+          disabled={busy}
+          onChange={(next) => setBrowser({ ...browser, youtubeHideThumbnails: next })}
+          on="התמונות הממוזערות של הסרטונים מוסתרות."
+          off="התמונות הממוזערות מוצגות כרגיל."
+        />
       </section>
 
       {/* ─────────────────────────────── מנועי AI */}
@@ -200,22 +185,14 @@ export function Egress({ section }: { section: "content" | "bypass" }): JSX.Elem
       <section className="eg-main">
         <h3>מנועי AI</h3>
 
-        <label className="eg-toggle">
-          <input
-            type="checkbox"
-            checked={browser.aiSafeMode}
-            disabled={busy}
-            onChange={(e) => setBrowser({ ...browser, aiSafeMode: e.target.checked })}
-          />
-          <span>
-            <b>סינון במנועי AI</b>
-            <span className="muted small">
-              {browser.aiSafeMode
-                ? "פעיל: תמונות בתשובות של מנועי AI (ChatGPT, Claude, Copilot, Gemini ועוד) מוסתרות, ותשובה עם מילה חסומה מטושטשת."
-                : "כבוי: אין סינון באתרי AI."}
-            </span>
-          </span>
-        </label>
+        <OnOff
+          title="סינון במנועי AI"
+          value={browser.aiSafeMode}
+          disabled={busy}
+          onChange={(next) => setBrowser({ ...browser, aiSafeMode: next })}
+          on="תמונות בתשובות של מנועי AI (ChatGPT, Claude, Copilot, Gemini ועוד) מוסתרות, ותשובה עם מילה חסומה מטושטשת."
+          off="אין סינון באתרי AI."
+        />
 
         {browser.aiSafeMode && (
           <div className="eg-channels">
@@ -260,22 +237,14 @@ export function Egress({ section }: { section: "content" | "bypass" }): JSX.Elem
           VPN ותוכנות עקיפה מאפשרים לגלוש בלי שהסינון רואה. ההגדרה הזו חוסמת אותם.
         </p>
 
-        <label className="eg-toggle">
-          <input
-            type="checkbox"
-            checked={draft.enabled}
-            disabled={busy}
-            onChange={(e) => update({ enabled: e.target.checked })}
-          />
-          <span>
-            <b>חסימת VPN ותוכנות עקיפה</b>
-            <span className="muted small">
-              {draft.enabled
-                ? "פעיל: תוכנות עקיפה חסומות בכל המחשבים."
-                : "כבוי: אין חסימה של תוכנות עקיפה."}
-            </span>
-          </span>
-        </label>
+        <OnOff
+          title="חסימת VPN ותוכנות עקיפה"
+          value={draft.enabled}
+          disabled={busy}
+          onChange={(next) => update({ enabled: next })}
+          on="תוכנות עקיפה חסומות בכל המחשבים."
+          off="אין חסימה של תוכנות עקיפה."
+        />
       </section>
 
       {draft.enabled && (
@@ -352,22 +321,16 @@ export function Egress({ section }: { section: "content" | "bypass" }): JSX.Elem
           {/* ─────────────────────────────── גלישה מהירה */}
 
           <section>
-            <label className="eg-toggle">
-              <input
-                type="checkbox"
-                checked={draft.allowQuic}
-                disabled={busy}
-                onChange={(e) => update({ allowQuic: e.target.checked })}
-              />
-              <span>
-                <b>גלישה מהירה</b>
-                <span className="muted small">
-                  {draft.allowQuic
-                    ? "הגלישה מהירה יותר, אבל חלק מהסינון עלול לא לעבוד. כבה אם הספק אומר שצריך."
-                    : "הסינון עובד על כל הגלישה. הפעל רק אם אתרים לא נטענים כמו שצריך."}
-                </span>
-              </span>
-            </label>
+            <OnOff
+              title="גלישה מהירה"
+              value={draft.allowQuic}
+              disabled={busy}
+              onChange={(next) => update({ allowQuic: next })}
+              onLabel="מופעלת"
+              offLabel="כבויה"
+              on="הגלישה מהירה יותר, אבל חלק מהסינון עלול לא לעבוד. כדאי לכבות אם הספק אומר שצריך."
+              off="הסינון עובד על כל הגלישה. כדאי להפעיל רק אם אתרים לא נטענים כמו שצריך."
+            />
           </section>
 
           {/* ─────────────────────────────── מה עוד נחסם */}

@@ -516,7 +516,8 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
               <li key={d.id}>
                 {/* שם מתחם נקרא משמאל לימין גם במסך עברי, כמו כתובת או מספר. */}
                 <span className="wl-domain" dir="ltr">{d.domain}</span>
-                {d.source === "learned" && <span className="tag">נלמד</span>}
+                {/* מאיפה האתר הגיע לרשימה: סומן מתוך מה שנאסף בלמידה, או הוקלד. */}
+                <span className="tag">{d.source === "learned" ? "נוסף בלמידה" : "נוסף ידנית"}</span>
                 <button className="ghost" disabled={busy} onClick={() => removeDomain(d.id)}>
                   הסר
                 </button>
