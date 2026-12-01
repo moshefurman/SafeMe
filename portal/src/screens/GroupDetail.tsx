@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "../api";
+import { GroupUnfiltered } from "../components/UnfilteredBlock";
 import type { DeviceRow, GroupMember } from "../types";
 import { STATUS_LABEL, type SecurityStatus } from "../types";
 
@@ -268,6 +269,8 @@ export function GroupDetail({
                 <button onClick={() => onSettings("content")}>יוטיוב ומנועי AI</button>
               </div>
             </div>
+
+            <GroupUnfiltered groupId={group.id} onError={setError} onNotice={setNote} />
           </div>
         </>
       )}

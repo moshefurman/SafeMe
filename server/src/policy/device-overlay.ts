@@ -31,6 +31,7 @@ import {
   type WhitelistState,
 } from "./whitelist.ts";
 import { loadTenantVpn, vpnAlwaysAllow, vpnIsEmpty, type VpnSettings } from "./vpn.ts";
+import { loadUnfilteredBlockTolerant } from "./unfiltered.ts";
 
 /**
  * השכבה של מחשב אחד: מה שחל עליו ולא על שאר המחשבים של הדייר.
@@ -76,6 +77,9 @@ interface Inputs {
   schedules: ScheduleRow[];
   whitelist: WhitelistState;
   browserOverride: Record<string, unknown> | null;
+
+  /** בעל החשבון בחר לחסום חיבור לא מסונן, למחשב או לקבוצה שלו. */
+  blockUnfiltered: boolean;
   assigned: PolicyRow | null;
   heldVersion: number;
 }
@@ -119,6 +123,7 @@ async function loadWhitelistTolerant(
 
 async function loadInputs(pool: pg.Pool, tenantId: string, deviceId: string): Promise<Inputs> {
   const whitelist = await loadWhitelistTolerant(pool, tenantId, deviceId);
+  const unfiltered = await loadUnfilteredBlockTolerant(pool, tenantId, deviceId);
 
   return withTenant(pool, tenantId, async (tx) => {
     const deviceSchedules = await loadSchedules(tx, deviceId);
@@ -201,6 +206,7 @@ async function loadInputs(pool: pg.Pool, tenantId: string, deviceId: string): Pr
       schedules,
       whitelist: effectiveWhitelist,
       browserOverride,
+      blockUnfiltered: unfiltered.effective,
       assigned: row,
       heldVersion: Math.max(
         reported.rows[0]?.policy_version ?? 0,
@@ -225,7 +231,8 @@ function needsOverlay(inputs: Inputs, now: Date): boolean {
     || !vpnIsEmpty(inputs.vpn)
     || inputs.whitelist.enabled
     || learningActive(inputs.whitelist, now)
-    || inputs.browserOverride !== null;
+    || inputs.browserOverride !== null
+    || inputs.blockUnfiltered;
 }
 
 /**
@@ -332,6 +339,15 @@ export async function composeDeviceOverlay(
         now,
       }),
       ...(inputs.browserOverride !== null ? { browser: inputs.browserOverride } : {}),
+
+      /*
+       * חסימת חיבור לא מסונן, כשבעל החשבון בחר בה.
+       *
+       * הבסיס נושא מצב תצפית. כאן המצב עולה לאכיפה עם נעילה במצב
+       * אדום, וזו החמרה מעל הרצפה, ולכן הסוכן מקבל אותה. כשההגדרה
+       * כבויה השדות אינם נכתבים, והגוף נשאר כפי שהיה.
+       */
+      ...(inputs.blockUnfiltered ? { mode: "enforce", onRedAction: "lockout" } : {}),
     },
   };
 

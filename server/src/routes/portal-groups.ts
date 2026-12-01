@@ -11,6 +11,7 @@ import type { ActiveSession } from "../auth/session.ts";
 import type { Config } from "../config.ts";
 import type { Signer } from "../crypto/signing.ts";
 import { composeDeviceOverlay } from "../policy/device-overlay.ts";
+import { effectiveBlock, loadUnfilteredBlock, NO_UNFILTERED_BLOCK } from "../policy/unfiltered.ts";
 import { loadGroupSchedules, describeSchedule } from "../policy/schedules.ts";
 import {
   MAX_APPROVED_DOMAINS,
@@ -912,6 +913,200 @@ export async function registerGroupRoutes(
   );
 
   // ---------------------------------------------------------------- איפוס הגדרות מחשב + שם
+
+  // ---------------------------------------------------------------- חיבור לא מסונן
+
+  /*
+   * חסימת גלישה כשהחיבור אינו מסונן, בבחירת בעל החשבון.
+   *
+   * ברירת המחדל של כל מחשב היא תצפית: חיבור לא מסונן מדווח ואינו
+   * נחסם. כאן בעל החשבון מחמיר מעל דרישות המינימום, למחשב אחד או
+   * לקבוצה. ההפעלה מיידית; הכיבוי הוא הקלה, ועובר דרך הנאמן.
+   *
+   * הקריאה נפרדת ממסלולי המחשב והקבוצה, ובכוונה: העמודות נוספו
+   * ב-0058, והמיגרציות מורצות ביד. מסלול קריאה נפרד שיודע לומר
+   * "עוד לא זמין" אינו מפיל את דף המחשב כשהקוד עלה לפני המיגרציה.
+   */
+  const NOT_READY = "ההגדרה עוד אינה זמינה בשרת. יש להריץ את מיגרציה 0058.";
+
+  app.get<{ Params: { id: string } }>(
+    "/api/portal/v1/devices/:id/unfiltered",
+    { preHandler: [...base, guards.requirePermission("devices.viewOwn")] },
+    async (request, reply) => {
+      const tenantId = request.portal!.session.user.tenantId;
+
+      if (!tenantId || !z.string().uuid().safeParse(request.params.id).success) {
+        return reply.code(404).send({ error: "המחשב אינו קיים" });
+      }
+
+      try {
+        const state = await withTenant(pool, tenantId, (tx) =>
+          loadUnfilteredBlock(tx, request.params.id));
+
+        if (state === null) return reply.code(404).send({ error: "המחשב אינו קיים" });
+
+        return reply.send(state);
+      } catch (error) {
+        if ((error as { code?: string }).code !== "42703") throw error;
+
+        return reply.send(NO_UNFILTERED_BLOCK);
+      }
+    },
+  );
+
+  app.post<{ Params: { id: string } }>(
+    "/api/portal/v1/devices/:id/unfiltered",
+    { preHandler: [...base, guards.requirePermission("policy.tighten")] },
+    async (request, reply) => {
+      const session = request.portal!.session;
+      const tenantId = session.user.tenantId;
+      if (!tenantId) return reply.code(400).send({ error: "החשבון אינו משויך לדייר" });
+
+      // null מחזיר את המחשב לבחירת הקבוצה
+      const parsed = z.object({ block: z.boolean().nullable() }).safeParse(request.body);
+
+      if (!parsed.success || !z.string().uuid().safeParse(request.params.id).success) {
+        return reply.code(400).send({ error: "בקשה לא תקינה" });
+      }
+
+      const deviceId = request.params.id;
+
+      let before;
+
+      try {
+        before = await withTenant(pool, tenantId, (tx) => loadUnfilteredBlock(tx, deviceId));
+      } catch (error) {
+        if ((error as { code?: string }).code !== "42703") throw error;
+
+        return reply.code(503).send({ error: NOT_READY });
+      }
+
+      if (before === null) return reply.code(404).send({ error: "המחשב אינו קיים" });
+
+      const after = effectiveBlock(parsed.data.block, before.group);
+
+      // רק מעבר מחסימה לדיווח הוא הקלה. כל שינוי אחר עובר מיד.
+      if (before.effective && !after) {
+        if (!can(session.user.role, "networks.approve")) {
+          return reply.code(403).send({ error: "אין הרשאה לפעולה זו.", mfaRequired: false });
+        }
+
+        const where = await targetLabel(tenantId, { deviceId });
+
+        if (await trusteeGate(request, reply,
+          `להפסיק לחסום את הגלישה ${where} כשהחיבור אינו מסונן, כך שחיבור כזה רק ידווח`)) return reply;
+      }
+
+      await withTenant(pool, tenantId, (tx) =>
+        tx.query("UPDATE devices SET block_unfiltered = $2 WHERE id = $1 AND tenant_id = $3",
+          [deviceId, parsed.data.block, tenantId]));
+
+      await composeDeviceOverlay(pool, signer, { tenantId, deviceId, publishedBy: session.user.userId });
+
+      await audit(pool, session, {
+        action: after ? "device.unfiltered.block" : "device.unfiltered.report",
+        targetId: deviceId,
+        payload: { own: parsed.data.block, group: before.group },
+      });
+
+      return reply.send({
+        ok: true,
+        own: parsed.data.block,
+        group: before.group,
+        effective: after,
+        available: true,
+        note: NOTE,
+      });
+    },
+  );
+
+  app.get<{ Params: { id: string } }>(
+    "/api/portal/v1/groups/:id/unfiltered",
+    { preHandler: [...base, guards.requirePermission("devices.viewOwn")] },
+    async (request, reply) => {
+      const tenantId = request.portal!.session.user.tenantId;
+
+      if (!tenantId || !z.string().uuid().safeParse(request.params.id).success) {
+        return reply.code(404).send({ error: "הקבוצה אינה קיימת" });
+      }
+
+      try {
+        const r = await withTenant(pool, tenantId, (tx) =>
+          tx.query<{ block: boolean }>(
+            "SELECT block_unfiltered AS block FROM device_groups WHERE id = $1 AND tenant_id = $2",
+            [request.params.id, tenantId],
+          ));
+
+        if (r.rows.length === 0) return reply.code(404).send({ error: "הקבוצה אינה קיימת" });
+
+        return reply.send({ block: r.rows[0]!.block, available: true });
+      } catch (error) {
+        if ((error as { code?: string }).code !== "42703") throw error;
+
+        return reply.send({ block: false, available: false });
+      }
+    },
+  );
+
+  app.post<{ Params: { id: string } }>(
+    "/api/portal/v1/groups/:id/unfiltered",
+    { preHandler: [...base, guards.requirePermission("policy.tighten")] },
+    async (request, reply) => {
+      const session = request.portal!.session;
+      const tenantId = session.user.tenantId;
+      if (!tenantId) return reply.code(400).send({ error: "החשבון אינו משויך לדייר" });
+
+      const parsed = z.object({ block: z.boolean() }).safeParse(request.body);
+
+      if (!parsed.success || !z.string().uuid().safeParse(request.params.id).success) {
+        return reply.code(400).send({ error: "בקשה לא תקינה" });
+      }
+
+      const groupId = request.params.id;
+
+      let before: boolean | null;
+
+      try {
+        const r = await withTenant(pool, tenantId, (tx) =>
+          tx.query<{ block: boolean }>(
+            "SELECT block_unfiltered AS block FROM device_groups WHERE id = $1 AND tenant_id = $2",
+            [groupId, tenantId],
+          ));
+
+        before = r.rows[0]?.block ?? null;
+      } catch (error) {
+        if ((error as { code?: string }).code !== "42703") throw error;
+
+        return reply.code(503).send({ error: NOT_READY });
+      }
+
+      if (before === null) return reply.code(404).send({ error: "הקבוצה אינה קיימת" });
+
+      if (before && !parsed.data.block) {
+        if (!can(session.user.role, "networks.approve")) {
+          return reply.code(403).send({ error: "אין הרשאה לפעולה זו.", mfaRequired: false });
+        }
+
+        const where = await targetLabel(tenantId, { groupId });
+
+        if (await trusteeGate(request, reply,
+          `להפסיק לחסום את הגלישה ${where} כשהחיבור אינו מסונן, כך שחיבור כזה רק ידווח`)) return reply;
+      }
+
+      await withTenant(pool, tenantId, (tx) =>
+        tx.query("UPDATE device_groups SET block_unfiltered = $2 WHERE id = $1 AND tenant_id = $3",
+          [groupId, parsed.data.block, tenantId]));
+
+      await recomposeGroupDevices(tenantId, groupId, session.user.userId);
+
+      await audit(pool, session, {
+        action: parsed.data.block ? "group.unfiltered.block" : "group.unfiltered.report",
+        targetId: groupId,
+      });
+
+      return reply.send({ ok: true, block: parsed.data.block, available: true, note: NOTE });
+    },
+  );
 
   app.post<{ Params: { id: string } }>(
     "/api/portal/v1/devices/:id/reset-settings",

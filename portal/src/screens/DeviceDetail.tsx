@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, api } from "../api";
+import { DeviceUnfilteredRow } from "../components/UnfilteredBlock";
 import { DeviceFloor } from "../components/DeviceFloor";
 import { StatusChip } from "../components/StatusChip";
 import { deviceLabel } from "../fleet";
@@ -245,6 +246,22 @@ export function DeviceDetail({
                 </div>
                 <button onClick={() => onBrowse("networks")}>שנה</button>
               </li>
+
+              {/*
+                כאן בעל החשבון מחמיר מעל דרישות המינימום שלמטה: חיבור
+                שאינו מסונן נחסם, ולא רק מדווח.
+              */}
+              <DeviceUnfilteredRow
+                deviceId={device.id}
+                floorBlocks={
+                  (device.policy_floor?.mode ?? "enforce") === "enforce"
+                  && (device.policy_floor?.onRedAction ?? "lockout") === "lockout"
+                }
+                hasProvider={Boolean(device.detected_provider)}
+                whitelistOn={whitelist?.enabled === true}
+                onError={setError}
+                onNotice={setNotice}
+              />
 
               <li>
                 <div>
