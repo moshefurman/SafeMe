@@ -546,8 +546,8 @@ export function Landing({
                 <Icon name="lock" />
                 <h4>עמיד לעקיפה</h4>
                 <p>
-                  אפשר לחסום דפדפנים חלופיים, VPN ותוכנות עקיפה. הסרה רק עם קוד
-                  חד-פעמי.
+                  אפשר לחסום VPN ותוכנות עקיפה, וכשסינון יוטיוב או AI פעיל גם
+                  דפדפנים אחרים וחלון פרטי. הסרה רק עם קוד חד-פעמי.
                 </p>
               </div>
             </div>
@@ -615,7 +615,7 @@ export function Landing({
           <div className="lp-inner">
             <div className="lp-kicker">למי זה מתאים</div>
 
-            <h2 className="lp-h2">שלושה מסלולים.</h2>
+            <h2 className="lp-h2">שלושה סוגי שימוש, חשבון אחד.</h2>
 
             <div className="lp-grid-3">
               <div className="lp-card">
@@ -682,8 +682,8 @@ export function Landing({
               <div className="lp-ratchet-side yes">
                 <div className="lp-ratchet-label">אפשר מיד</div>
                 <p className="lp-ratchet-text">
-                  להוסיף חסימות, לצמצם את הרשימה, לנעול מחשב מרחוק, לדרוש אימות
-                  נוסף.
+                  להוסיף חסימות, לצמצם את הרשימה, לנעול מחשב מרחוק, לחסום גלישה
+                  בחיבור לא מסונן.
                 </p>
               </div>
 
@@ -697,7 +697,7 @@ export function Landing({
             </div>
 
             <p className="lp-fineprint">
-              כל בקשת הסרה נרשמת ונשלחת עליה התראה לבעל החשבון, גם אם היא בוטלה.
+              כל הנפקה של קוד הסרה נרשמת, ונשלחת עליה הודעה לכתובות ההתראה של החשבון.
             </p>
           </div>
         </section>

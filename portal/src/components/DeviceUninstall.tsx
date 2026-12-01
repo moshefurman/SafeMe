@@ -138,7 +138,7 @@ export function DeviceUninstall() {
 
             <p className="muted small">
               קוד ההסרה מתאים רק למחשב שהציג את קוד הזיהוי, ורק לזמן קצר. כל הנפקה
-              נרשמת, ונשלחת עליה התראה.
+              נרשמת, ונשלחת עליה הודעה לכל כתובות ההתראה של החשבון.
             </p>
 
             <label className="field">

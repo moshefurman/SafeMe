@@ -191,7 +191,7 @@ export function Signup({
           </button>
 
           <p className="auth-consent">
-            בפתיחת החשבון אתם מאשרים את{" "}
+            בפתיחת החשבון אתם מצהירים שאתם בני 18 ומעלה, ומאשרים את{" "}
             <a href="/terms.html" target="_blank" rel="noopener">תנאי השימוש</a> ואת{" "}
             <a href="/privacy.html" target="_blank" rel="noopener">מדיניות הפרטיות</a>.
           </p>
