@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { AccountVpn } from "../components/AccountVpn";
 import { ConnectionRules } from "../components/ConnectionRules";
 
 import { api } from "../api";
@@ -21,7 +22,7 @@ import type { DeviceRow } from "../types";
  */
 
 export type BrowsingTopic =
-  | "whitelist" | "schedules" | "networks" | "content" | "bypass" | "floor";
+  | "whitelist" | "schedules" | "networks" | "content" | "bypass" | "vpn" | "floor";
 
 const TOPICS: ReadonlyArray<{ key: BrowsingTopic; label: string }> = [
   { key: "networks", label: "רשתות" },
@@ -29,6 +30,7 @@ const TOPICS: ReadonlyArray<{ key: BrowsingTopic; label: string }> = [
   { key: "schedules", label: "זמני גלישה" },
   { key: "content", label: "יוטיוב ומנועי AI" },
   { key: "bypass", label: "חסימת עקיפות" },
+  { key: "vpn", label: "VPN" },
   { key: "floor", label: "הגנת מינימום" },
 ];
 
@@ -39,6 +41,7 @@ const KINDS: Record<BrowsingTopic, readonly ScopeKind[]> = {
   networks: ["account"],
   content: ["account", "group"],
   bypass: ["account"],
+  vpn: ["account"],
   floor: ["device"],
 };
 
@@ -199,6 +202,18 @@ export function Browsing({
           {/* ─────────────────────────────── חסימת עקיפות */}
 
           {topic === "bypass" && <Egress section="bypass" />}
+
+          {/* ─────────────────────────────── VPN מאושר */}
+
+          {topic === "vpn" && (
+            <div className="panel">
+              <div className="panel-head">
+                <h2>VPN מאושר: חיבור למשרד מהבית</h2>
+              </div>
+
+              <AccountVpn />
+            </div>
+          )}
 
           {/* ─────────────────────────────── הגנת מינימום */}
 

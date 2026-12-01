@@ -1,3 +1,4 @@
+import { hasTenantVpn } from "./vpn.ts";
 import type pg from "pg";
 
 import { withPlatform } from "../db/client.ts";
@@ -51,9 +52,13 @@ export async function rebuildAssignedPolicies(
   try {
     candidates = await withPlatform(pool, actor, async (tx) => {
       // שעות של כל החשבון נוגעות לכל מחשביו. התנאי נוסף רק כשהטבלה קיימת.
-      const account = (await hasTenantSchedules(tx))
+      const account = ((await hasTenantSchedules(tx))
         ? "OR EXISTS (SELECT 1 FROM tenant_schedules ts WHERE ts.tenant_id = d.tenant_id)"
-        : "";
+        : "")
+        // VPN מאושר של החשבון נוגע גם הוא לכל מחשביו.
+        + ((await hasTenantVpn(tx))
+          ? " OR EXISTS (SELECT 1 FROM tenant_vpn tv WHERE tv.tenant_id = d.tenant_id)"
+          : "");
 
       const r = await tx.query<{ device_id: string; tenant_id: string }>(
         `SELECT d.id AS device_id, d.tenant_id

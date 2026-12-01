@@ -22,6 +22,7 @@ import { registerMailRoutes } from "./routes/portal-mail.ts";
 import { registerUninstallRoutes } from "./routes/portal-uninstall.ts";
 import { registerScheduleRoutes } from "./routes/portal-schedules.ts";
 import { registerWhitelistRoutes } from "./routes/portal-whitelist.ts";
+import { registerVpnRoutes } from "./routes/portal-vpn.ts";
 import { registerGroupRoutes } from "./routes/portal-groups.ts";
 import { registerTrusteeRoutes } from "./routes/portal-trustees.ts";
 import { registerPlatformSupportRoutes } from "./routes/platform-support.ts";
@@ -332,6 +333,7 @@ export async function buildApp(options: BuildOptions = {}): Promise<App> {
   await registerMailRoutes(fastify, { pool, config, mailer });
   await registerUninstallRoutes(fastify, { pool, config, uninstallSigner, deriver });
   await registerScheduleRoutes(fastify, { pool, config, signer });
+  await registerVpnRoutes(fastify, { pool, config, signer });
   await registerWhitelistRoutes(fastify, { pool, config, signer, fetch: options.whitelistFetch });
   await registerGroupRoutes(fastify, { pool, config, signer, fetch: options.whitelistFetch });
   await registerSetupRoutes(fastify, { pool, config, mailer });

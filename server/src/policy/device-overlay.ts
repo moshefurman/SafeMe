@@ -30,6 +30,7 @@ import {
   whitelistSystemDomains,
   type WhitelistState,
 } from "./whitelist.ts";
+import { loadTenantVpn, vpnAlwaysAllow, vpnIsEmpty, type VpnSettings } from "./vpn.ts";
 
 /**
  * השכבה של מחשב אחד: מה שחל עליו ולא על שאר המחשבים של הדייר.
@@ -70,6 +71,8 @@ export interface OverlayResult {
 }
 
 interface Inputs {
+  /** VPN מאושר של החשבון. חל על כל מחשב בו. */
+  vpn: VpnSettings;
   schedules: ScheduleRow[];
   whitelist: WhitelistState;
   browserOverride: Record<string, unknown> | null;
@@ -194,6 +197,7 @@ async function loadInputs(pool: pg.Pool, tenantId: string, deviceId: string): Pr
     const row = assigned.rows[0] ?? null;
 
     return {
+      vpn: await loadTenantVpn(tx, tenantId),
       schedules,
       whitelist: effectiveWhitelist,
       browserOverride,
@@ -218,6 +222,7 @@ async function loadInputs(pool: pg.Pool, tenantId: string, deviceId: string): Pr
  */
 function needsOverlay(inputs: Inputs, now: Date): boolean {
   return inputs.schedules.length > 0
+    || !vpnIsEmpty(inputs.vpn)
     || inputs.whitelist.enabled
     || learningActive(inputs.whitelist, now)
     || inputs.browserOverride !== null;
@@ -285,10 +290,35 @@ export async function composeDeviceOverlay(
   const enforcement = (baseBody["enforcement"] ?? {}) as Record<string, unknown>;
   const allowed = (enforcement["allowedNetworks"] ?? {}) as Record<string, unknown>;
 
+  /*
+   * VPN מאושר נכנס דרך alwaysAllow, מעל מה שהבסיס כבר מתיר.
+   *
+   * זה השדה שהסוכן פותח בכל מצב, כולל נעילה ורשימה לבנה, ולכן
+   * מחשב שכבר מותקן מקבל את ה-VPN בלי גרסה חדשה. כשאין VPN השדה
+   * אינו נכתב כלל, והגוף נשאר זהה לבסיס — אחרת כל מחשב עם שכבה
+   * היה מקבל גרסה חדשה בפריסה הזו.
+   */
+  const always = (enforcement["alwaysAllow"] ?? {}) as Record<string, unknown>;
+  const vpnAllow = vpnAlwaysAllow(inputs.vpn);
+
+  const strings = (value: unknown): string[] =>
+    Array.isArray(value) ? value.filter((x): x is string => typeof x === "string") : [];
+
+  const alwaysAllow = vpnIsEmpty(inputs.vpn)
+    ? {}
+    : {
+        alwaysAllow: {
+          ...always,
+          hosts: [...new Set([...strings(always["hosts"]), ...vpnAllow.hosts])],
+          ips: [...new Set([...strings(always["ips"]), ...vpnAllow.ips])],
+        },
+      };
+
   const composed: Record<string, unknown> = {
     ...baseBody,
     enforcement: {
       ...enforcement,
+      ...alwaysAllow,
       allowedNetworks: {
         ...allowed,
         blockUntilApproved: await blockUntilApproved(pool, tenantId),

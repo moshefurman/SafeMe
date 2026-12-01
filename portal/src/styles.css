@@ -1793,7 +1793,8 @@ a.dl-url:hover {
 
 .wl-add { align-self: stretch; display: flex; flex-direction: column; gap: 8px; }
 
-.wl-add textarea {
+.wl-add textarea,
+.wl-section > textarea {
   width: 100%;
   box-sizing: border-box;
   background: var(--panel-2);
