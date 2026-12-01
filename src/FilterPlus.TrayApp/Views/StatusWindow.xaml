@@ -131,36 +131,26 @@
         </Border>
 
         <!--
-            יומן הבדיקה האחרונה.
+            מה לא בוצע בסנכרון האחרון.
 
-            מוסתר עד הלחיצה הראשונה. הכפתור עושה שני דברים — מושך
-            הגדרות מהשרת ובודק את החיבור — והיומן הוא מה שאומר מה
-            מהם קרה ומה יצא, במקום שני כפתורים שצריך לדעת להבדיל
-            ביניהם.
+            מוסתר כל עוד הסנכרון מצליח. בזמן הסנכרון מוצג רק סימן
+            פעילות ליד הכפתור, והתוצאה נראית בחלון עצמו. היומן המלא
+            שהתמלא כאן שורה אחר שורה היה רעש למי שרק רצה לדעת
+            שזה נגמר.
         -->
         <Border x:Name="LogPanel" Margin="0,12,0,0" Visibility="Collapsed"
                 Background="{StaticResource BgPanel}" CornerRadius="10" Padding="16">
             <StackPanel>
                 <TextBlock Style="{StaticResource H1}" FontSize="14"
-                           Text="מה נעשה בסנכרון" Margin="0,0,0,10" />
+                           Foreground="{StaticResource StatusBad}"
+                           Text="הסנכרון לא הושלם" Margin="0,0,0,10" />
 
                 <ItemsControl x:Name="LogList">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Grid Margin="0,0,0,6">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="62" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-
-                                <TextBlock Grid.Column="0" Text="{Binding Time}"
-                                           Foreground="#FF95A1B2" FontSize="12"
-                                           FontFamily="Consolas" FlowDirection="LeftToRight"
-                                           HorizontalAlignment="Left" />
-                                <TextBlock Grid.Column="1" Text="{Binding Text}"
-                                           Foreground="#FFEDF1F7" FontSize="12"
-                                           TextWrapping="Wrap" />
-                            </Grid>
+                            <TextBlock Text="{Binding Text}" Margin="0,0,0,6"
+                                       Foreground="#FFEDF1F7" FontSize="12"
+                                       TextWrapping="Wrap" />
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
@@ -187,8 +177,22 @@
             <Button x:Name="CheckButton" Content="סנכרן עכשיו" Click="OnCheckClick" />
             <Button Content="סגור" Margin="8,0,0,0" Click="OnCloseClick" />
 
+            <!-- סימן פעילות: מסתובב כל עוד הסנכרון רץ. -->
+            <Grid x:Name="Spinner" Width="18" Height="18" Margin="12,0,0,0"
+                  VerticalAlignment="Center" Visibility="Collapsed"
+                  RenderTransformOrigin="0.5,0.5">
+                <Grid.RenderTransform>
+                    <RotateTransform x:Name="SpinnerRotation" />
+                </Grid.RenderTransform>
+
+                <Ellipse Stroke="{StaticResource BgSubtle}" StrokeThickness="2.5" />
+                <Path Stroke="{StaticResource Accent}" StrokeThickness="2.5"
+                      StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                      Data="M 9,1.25 A 7.75,7.75 0 0 1 16.75,9" />
+            </Grid>
+
             <TextBlock x:Name="FooterText" Style="{StaticResource Muted}"
-                       VerticalAlignment="Center" Margin="12,0,0,0" Text="" />
+                       VerticalAlignment="Center" Margin="8,0,0,0" Text="" />
           </StackPanel>
         </StackPanel>
     </Grid>

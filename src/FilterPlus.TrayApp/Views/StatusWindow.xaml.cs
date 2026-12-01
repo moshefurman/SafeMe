@@ -211,10 +211,11 @@ public partial class StatusWindow : Window
     private async void OnCheckClick(object sender, RoutedEventArgs e) => await RunCheckAsync();
 
     /// <summary>
-    /// מריץ את הבדיקה המלאה ומציג את היומן שלה.
+    /// מריץ את הסנכרון המלא. בזמן הריצה מוצג סימן פעילות בלבד,
+    /// ובסופה רק מה שלא בוצע, אם היה כזה.
     ///
-    /// נקרא גם מתפריט המגש ומתפריט התג: שם אין מקום ליומן, ולכן
-    /// הם פותחים את החלון הזה ומפעילים את הבדיקה בו.
+    /// נקרא גם מתפריט המגש ומתפריט התג: הם פותחים את החלון הזה
+    /// ומפעילים את הסנכרון בו.
     /// </summary>
     public async Task RunCheckAsync()
     {
@@ -225,11 +226,16 @@ public partial class StatusWindow : Window
         FooterText.Text = "מסנכרן…";
 
         _log.Clear();
-        LogPanel.Visibility = Visibility.Visible;
+        LogPanel.Visibility = Visibility.Collapsed;
+        SetSpinner(true);
 
         try
         {
-            var ran = await _poller.RunFullCheckAsync(AddLogLine);
+            // רק שורות שמדווחות על תקלה נשמרות; השאר היו יומן התקדמות.
+            var ran = await _poller.RunFullCheckAsync(line =>
+            {
+                if (CheckLog.IsProblem(line)) AddLogLine(line);
+            });
 
             if (!ran) AddLogLine("סנכרון אחר כבר רץ. יש לחכות שיסתיים.");
         }
@@ -241,9 +247,26 @@ public partial class StatusWindow : Window
         {
             _checking = false;
             CheckButton.IsEnabled = true;
+            SetSpinner(false);
 
             Render(_poller.Current);
+
+            LogPanel.Visibility = _log.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
+    }
+
+    private void SetSpinner(bool on)
+    {
+        Spinner.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+
+        SpinnerRotation.BeginAnimation(
+            System.Windows.Media.RotateTransform.AngleProperty,
+            on
+                ? new System.Windows.Media.Animation.DoubleAnimation(0, 360, TimeSpan.FromSeconds(0.9))
+                {
+                    RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever
+                }
+                : null);
     }
 
     private void AddLogLine(string text)

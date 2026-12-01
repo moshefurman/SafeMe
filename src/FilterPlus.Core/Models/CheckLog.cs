@@ -20,6 +20,22 @@ public static class CheckLog
     public const string Auditing = "בודק דרך איזה סינון המחשב מחובר…";
     public const string AuditFailed = "בדיקת החיבור לא הושלמה: השירות לא החזיר תשובה.";
 
+    public const string ServerSilent =
+        "השרת לא ענה בזמן. ההגדרות נשארו כמו שהיו, והסוכן ינסה שוב מעצמו.";
+
+    public const string NoNetwork = "אי אפשר היה לבדוק את ספק הסינון: אין חיבור לרשת.";
+
+    /// <summary>
+    /// האם השורה מדווחת שחלק מהסנכרון לא בוצע.
+    ///
+    /// חלון המצב מציג בזמן הסנכרון רק סימן פעילות, ובסופו רק את
+    /// השורות האלה. סנכרון שהצליח אינו מציג דבר: התוצאה שלו כבר
+    /// מופיעה בחלון עצמו. בדיקה שנכשלה אינה תקלה בסנכרון, ויש לה
+    /// חלק משלה בחלון.
+    /// </summary>
+    public static bool IsProblem(string line) =>
+        line is ServiceSilent or AuditFailed or ServerSilent or NoNetwork;
+
     /// <summary>
     /// מה יצא מהפנייה לשרת.
     ///
@@ -34,10 +50,7 @@ public static class CheckLog
 
         if (!HeartbeatLanded(before, after))
         {
-            return
-            [
-                "השרת לא ענה בזמן. ההגדרות נשארו כמו שהיו, והסוכן ינסה שוב מעצמו."
-            ];
+            return [ServerSilent];
         }
 
         var lines = new List<string>(3);
@@ -95,7 +108,7 @@ public static class CheckLog
         {
             lines.Add(detection.DetectionRan
                 ? "לא זוהה ספק סינון."
-                : "אי אפשר היה לבדוק את ספק הסינון: אין חיבור לרשת.");
+                : NoNetwork);
         }
         else
         {
