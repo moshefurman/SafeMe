@@ -60,7 +60,7 @@
 
     var title = document.createElement('div');
     title.className = 'filterplus-logo-title';
-    title.textContent = 'FilterPlus';
+    title.textContent = 'Filter+';
     logo.appendChild(title);
 
     overlay.appendChild(logo);

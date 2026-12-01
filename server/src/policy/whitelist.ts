@@ -50,6 +50,11 @@ export const WHITELIST_SYSTEM_DOMAINS: readonly string[] = [
   "msftncsi.com",
   "time.windows.com",
   "filterplus.co.il",
+
+  // התוסף מותקן ומתעדכן מחנות Chrome. בלי שני אלה מחשב ברשימה
+  // לבנה לא היה מצליח להתקין אותו, ודף החסימה לא היה מופיע.
+  "clients2.google.com",
+  "clients2.googleusercontent.com",
 ];
 
 /** כמה אתרים מאושרים למחשב אחד. גבול שפוי, לא מגבלה עסקית. */

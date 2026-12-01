@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "FilterPlus Guard",
+  "name": "Filter+",
   "version": "1.2.0",
-  "description": "YouTube audio-only mode, thumbnail hiding, AI image filtering, and the approved-sites block page, managed by FilterPlus.",
+  "description": "YouTube audio-only mode, thumbnail hiding, AI image filtering, and the approved-sites block page, managed by Filter+.",
 
   "permissions": [
     "declarativeNetRequest",

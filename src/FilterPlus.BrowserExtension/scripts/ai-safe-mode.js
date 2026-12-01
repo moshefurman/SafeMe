@@ -101,7 +101,7 @@
     var ph = document.createElement('div');
     ph.className = PLACEHOLDER_CLASS;
     ph.dir = 'rtl';
-    ph.textContent = '🛡️ FilterPlus: תמונה הוסתרה';
+    ph.textContent = '🛡️ Filter+: תמונה הוסתרה';
     el.parentNode.insertBefore(ph, el.nextSibling);
   }
 
@@ -131,7 +131,7 @@
     var overlay = document.createElement('div');
     overlay.className = BLUR_OVERLAY_CLASS;
     overlay.dir = 'rtl';
-    overlay.textContent = '🛡️ FilterPlus: תוכן הוסתר';
+    overlay.textContent = '🛡️ Filter+: תוכן הוסתר';
     block.style.position = block.style.position || 'relative';
     block.appendChild(overlay);
   }

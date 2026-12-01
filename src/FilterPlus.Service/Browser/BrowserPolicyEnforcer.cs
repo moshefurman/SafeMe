@@ -50,11 +50,38 @@ public sealed class BrowserPolicyEnforcer
         _log = log;
         _events = events;
 
-        var baseUrl = server.Value.BaseUrl.TrimEnd('/');
-        _updateUrl = $"{baseUrl}/extension/update.xml";
-        _extensionId = server.Value.BrowserExtensionId
-                       ?? "omoghjemibdpdpfdnbfajkejbfhhcogp";
+        _extensionId = server.Value.BrowserExtensionId ?? StoreExtensionId;
+
+        // מזהה שהוגדר במפורש כמזהה הישן ממשיך להתעדכן מהשרת שלנו:
+        // זה המסלול של מחשבים בדומיין ושל סביבת פיתוח.
+        _updateUrl = _extensionId == SelfHostedExtensionId
+            ? $"{server.Value.BaseUrl.TrimEnd('/')}/extension/update.xml"
+            : StoreUpdateUrl;
     }
+
+    /*
+     * התוסף מותקן מחנות Chrome, ולא מהשרת שלנו.
+     *
+     * Chrome ו-Edge ב-Windows מתקינים בכפייה תוסף שאינו מהחנות רק
+     * במחשב שמצורף לדומיין. במחשב רגיל הם מתעלמים מההוראה בשקט:
+     * הרישום נכתב, והתוסף לא הופיע. נמדד בשטח, אחרי שסינון יוטיוב,
+     * סינון ה-AI ודף החסימה נבנו כולם על תוסף שלא היה מותקן.
+     *
+     * המזהה בחנות שונה מזה של האריזה העצמית, כי החנות חותמת במפתח
+     * משלה.
+     */
+    private const string StoreExtensionId = "fpemgidgnkghmdccmnlfjcoonjdnpnog";
+    private const string StoreUpdateUrl = "https://clients2.google.com/service/update2/crx";
+
+    /// <summary>המזהה של האריזה העצמית, שהופצה מהשרת עד 1.1.70.</summary>
+    private const string SelfHostedExtensionId = "omoghjemibdpdpfdnbfajkejbfhhcogp";
+
+    /// <summary>
+    /// המזהים שמקבלים את ההגדרות. המזהה הישן נשאר כדי שעותק שנטען
+    /// ביד לבדיקה (artifacts/extension-test) יקבל אותן גם הוא.
+    /// </summary>
+    private IEnumerable<string> PolicyIds =>
+        new[] { _extensionId, SelfHostedExtensionId }.Distinct(StringComparer.Ordinal);
 
     private bool _blockPageActive;
     private bool _blockPageWanted;
@@ -108,15 +135,18 @@ public sealed class BrowserPolicyEnforcer
         EnforceForBrowser(ChromeForcelistPath, "Chrome", install);
         EnforceForBrowser(EdgeForcelistPath, "Edge", install);
 
-        if (install)
+        foreach (var id in PolicyIds)
         {
-            WriteManagedStorage(string.Format(ChromeManagedPath, _extensionId), "Chrome", audioOnly, hideThumbnails, channels, aiSafeMode, keywords);
-            WriteManagedStorage(string.Format(EdgeManagedPath, _extensionId), "Edge", audioOnly, hideThumbnails, channels, aiSafeMode, keywords);
-        }
-        else
-        {
-            RemoveManagedStorage(string.Format(ChromeManagedPath, _extensionId), "Chrome");
-            RemoveManagedStorage(string.Format(EdgeManagedPath, _extensionId), "Edge");
+            if (install)
+            {
+                WriteManagedStorage(string.Format(ChromeManagedPath, id), "Chrome", audioOnly, hideThumbnails, channels, aiSafeMode, keywords);
+                WriteManagedStorage(string.Format(EdgeManagedPath, id), "Edge", audioOnly, hideThumbnails, channels, aiSafeMode, keywords);
+            }
+            else
+            {
+                RemoveManagedStorage(string.Format(ChromeManagedPath, id), "Chrome");
+                RemoveManagedStorage(string.Format(EdgeManagedPath, id), "Edge");
+            }
         }
     }
 
@@ -154,10 +184,14 @@ public sealed class BrowserPolicyEnforcer
     {
         try
         {
+            // הוראת ההתקנה של האריזה העצמית, שנכתבה עד 1.1.70.
+            if (_extensionId != SelfHostedExtensionId)
+                RemoveEntry(policyPath, browserName, SelfHostedExtensionId);
+
             if (install)
                 EnsureEntry(policyPath, browserName);
             else
-                RemoveEntry(policyPath, browserName);
+                RemoveEntry(policyPath, browserName, _extensionId);
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException)
         {
@@ -192,7 +226,7 @@ public sealed class BrowserPolicyEnforcer
             browserName, next);
     }
 
-    private void RemoveEntry(string policyPath, string browserName)
+    private void RemoveEntry(string policyPath, string browserName, string extensionId)
     {
         using var key = Registry.LocalMachine.OpenSubKey(policyPath, writable: true);
         if (key is null) return;
@@ -200,7 +234,7 @@ public sealed class BrowserPolicyEnforcer
         foreach (var name in key.GetValueNames())
         {
             if (key.GetValue(name) is string val &&
-                val.StartsWith(_extensionId, StringComparison.OrdinalIgnoreCase))
+                val.StartsWith(extensionId, StringComparison.OrdinalIgnoreCase))
             {
                 key.DeleteValue(name);
 

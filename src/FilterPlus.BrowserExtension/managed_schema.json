@@ -23,7 +23,7 @@
     },
     "whitelistActive": {
       "type": "boolean",
-      "description": "The device opens approved sites only. A failed navigation to any other site shows the FilterPlus block page."
+      "description": "The device opens approved sites only. A failed navigation to any other site shows the Filter+ block page."
     },
     "whitelistDomains": {
       "type": "string",
