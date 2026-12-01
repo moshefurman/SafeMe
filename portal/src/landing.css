@@ -460,25 +460,6 @@
   min-height: 2.9em;
 }
 
-.lp-badge-meter {
-  display: flex;
-  gap: 4px;
-  margin-top: clamp(10px, 2.2vh, 20px);
-}
-
-.lp-badge-meter i {
-  flex: 1;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--line);
-
-  /* בלי מעבר על הצבע.
-   *
-   * מעבר של 0.4 שניות השאיר את המד על צבע המצב הקודם בזמן שהמגן
-   * והכותרת כבר התחלפו — כלומר מצב "לא מוגן" באדום הוצג עם מד ירוק
-   * כמעט מלא. מד שסותר את הסטטוס גרוע מהיעדר מד. */
-}
-
 /* ───────────────────────────────────────── כותרות מקטע */
 
 .lp-kicker {
@@ -659,7 +640,7 @@
 }
 
 .lp-ratchet-side.no .lp-ratchet-label {
-  color: var(--bad);
+  color: var(--bad-text);
 }
 
 .lp-ratchet-text {
@@ -757,9 +738,6 @@
     margin: 10px 0 4px;
   }
 
-  .lp-badge-meter {
-    margin-top: 12px;
-  }
 
   .lp-card li {
     padding: 4px 0;
@@ -1030,9 +1008,6 @@
     min-height: 2.8em;
   }
 
-  .lp-badge-meter {
-    margin-top: 10px;
-  }
 
   .lp-fineprint {
     margin-top: 6px;
@@ -1041,7 +1016,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .lp-badge::before,
-  .lp-badge-meter i,
   .lp-rail-dots i {
     transition: none;
   }

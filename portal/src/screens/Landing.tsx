@@ -23,7 +23,6 @@ interface Stage {
   state: string;
   title: string;
   sub: string;
-  score: number;
 }
 
 /**
@@ -38,38 +37,35 @@ const STAGES: Stage[] = [
     state: "בודק",
     title: "מזהה את הרשת",
     sub: "Filter+‎ בודק לאיזו רשת המחשב מחובר ומה מותר בה.",
-    score: 2,
   },
   {
     status: "unfiltered",
     state: "לא מוגן",
     title: "רשת פתוחה, בלי סינון",
     sub: "כך נראה מחשב משרדי רגיל: כל אתר נפתח, ואיש אינו יודע.",
-    score: 1,
   },
   {
     status: "whitelist",
     state: "רשימה לבנה",
     title: "נפתחים רק אתרים שאושרו",
     sub: "המחשב גולש לרשימה שהגדרתם. כל השאר פשוט אינו נפתח.",
-    score: 5,
   },
   {
     status: "safe",
     state: "מוגן",
     title: "ספק הסינון מאומת",
     sub: "בבית: Filter+‎ מאמת שהמחשב גולש דרך ספק סינון.",
-    score: 5,
   },
 ];
 
 /*
  * רק ספקים שהזיהוי שלהם נמדד מול מחשב מסונן אמיתי.
  *
- * אתרוג ונתיב הופיעו כאן בעבר, ואין להם עדיין כללי זיהוי: מחשב
- * שמחובר דרכם היה מדווח "אינו מסונן". שם ברשימה הזו הוא הבטחה.
+ * אתרוג נוספה אחרי שכללי הזיהוי שלה נמדדו על קו של אתרוג
+ * (29.11.2026). לנתיב עדיין אין כללים: מחשב שמחובר דרכה היה מדווח
+ * "אינו מסונן". שם ברשימה הזו הוא הבטחה.
  */
-const PROVIDERS = ["נטפרי", "רימון"];
+const PROVIDERS = ["נטפרי", "רימון", "אתרוג"];
 
 /** התוויות שבסרגל — לוח אחד לכל אחת, באותו סדר. */
 const PANELS = [
@@ -413,15 +409,6 @@ export function Landing({
                 </div>
 
                 <div className="lp-badge-sub">{stage.sub}</div>
-
-                <div className="lp-badge-meter">
-                  {[0, 1, 2, 3, 4].map((i) => (
-                    <i
-                      key={i}
-                      style={i < stage.score ? { background: color } : undefined}
-                    />
-                  ))}
-                </div>
               </div>
             </div>
           </div>
