@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { AccountVpn } from "./AccountVpn";
 
 import { ApiError, api } from "../api";
 import { Egress } from "../screens/Egress";
@@ -33,7 +34,7 @@ const TITLES: Record<StepKey, string> = {
   whitelist: "רשימה לבנה",
   networks: "רשתות",
   content: "יוטיוב ומנועי AI",
-  bypass: "חסימת עקיפות",
+  bypass: "חיבורים מרוחקים",
   done: "סיום",
 };
 
@@ -319,10 +320,19 @@ export function DeviceSetup({
       {step === "bypass" && (
         <>
           <p className="muted small scope-note">
-            חסימת VPN ותוכנות שמאפשרות לגלוש בלי שהסינון רואה.
+            חסימת VPN ותוכנות שמאפשרות לגלוש בלי שהסינון רואה, והחיבורים המרוחקים
+            שמותרים למרות החסימה, למשל ה-VPN של המשרד.
           </p>
 
           <Egress section="bypass" />
+
+          <div className="panel" style={{ marginTop: 22 }}>
+            <div className="panel-head">
+              <h2>חיבורים מרוחקים מאושרים</h2>
+            </div>
+
+            <AccountVpn />
+          </div>
         </>
       )}
 

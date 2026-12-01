@@ -122,7 +122,8 @@ const ACTION: Record<string, string> = {
   "support.trustee_removed": "המוקד הסיר נאמן",
   "device.settings_reset": "איפוס הגדרות מחשב",
   "settings.egress.enabled": "שמירת הגדרות סינון",
-  "settings.egress.disabled": "כיבוי חסימת עקיפות",
+  "settings.egress.disabled": "כיבוי חסימת VPN ותוכנות עקיפה",
+  "account.vpn.saved": "שינוי בחיבורים המרוחקים המאושרים",
 };
 
 const ACTOR: Record<string, string> = {
