@@ -203,7 +203,7 @@ export function DeviceDetail({
             <div className="panel-head">
               <h2>ההגדרות של המחשב</h2>
               <div className="spacer" />
-              <button className="ghost" onClick={onSetup}>עבור על כל ההגדרות</button>
+              <button className="ghost" onClick={onSetup}>הגדרה שלב אחר שלב</button>
             </div>
 
             <ul className="settings-list">
