@@ -109,15 +109,17 @@ export function AccountVpn(): JSX.Element {
       </p>
 
       <section className="wl-section">
-        <h3>שרת ה-VPN</h3>
+        <h3>חיבורים מרוחקים</h3>
         <p className="muted small">
-          הכתובת שמוגדרת בתוכנת ה-VPN: שם או כתובת IP. אפשר להדביק אותה עם הפורט,
-          למשל <span dir="ltr">vpn.example.co.il:10443</span>. שורה לכל שרת.
+          הכתובות שהמחשב מתחבר אליהן מרחוק: שרת ה-VPN של המשרד, או מחשב שמתחברים אליו
+          בשולחן עבודה מרוחק. כל כתובת שרשומה כאן פתוחה בכל פורט. רושמים שם או כתובת IP,
+          ואפשר להדביק עם הפורט, למשל <span dir="ltr">vpn.example.co.il:10443</span>.
+          שורה לכל כתובת.
         </p>
         <textarea
           dir="ltr" rows={2} value={gateways} disabled={busy}
           onChange={(e) => setGateways(e.target.value)}
-          aria-label="שרתי VPN"
+          aria-label="חיבורים מרוחקים"
         />
       </section>
 
