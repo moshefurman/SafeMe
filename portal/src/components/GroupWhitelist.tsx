@@ -29,6 +29,9 @@ interface AddResponse {
   note?: string;
 }
 
+/** מתחת לזה הרשימה נראית כולה, ושדה חיפוש רק מוסיף רעש. */
+const SEARCH_FROM = 8;
+
 function splitInput(text: string): string[] {
   return text.split(/[\s,;]+/).map((s) => s.trim()).filter((s) => s !== "");
 }
@@ -42,6 +45,7 @@ export function GroupWhitelist({ groupId }: { groupId: string }): JSX.Element {
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState("");
   const [rejected, setRejected] = useState<AddResult[]>([]);
+  const [query, setQuery] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -111,6 +115,7 @@ export function GroupWhitelist({ groupId }: { groupId: string }): JSX.Element {
   }
 
   const draftCount = splitInput(draft).length;
+  const shown = view.domains.filter((d) => d.domain.includes(query.trim().toLowerCase()));
 
   return (
     <div className="panel-body wl">
@@ -167,11 +172,25 @@ export function GroupWhitelist({ groupId }: { groupId: string }): JSX.Element {
           </div>
         )}
 
+        {view.domains.length >= SEARCH_FROM && (
+          <input
+            className="wl-search"
+            type="search"
+            dir="ltr"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="חיפוש באתרים המאושרים"
+            aria-label="חיפוש באתרים המאושרים"
+          />
+        )}
+
         {view.domains.length === 0 ? (
           <p className="muted small">עוד לא אושרו אתרים.</p>
+        ) : shown.length === 0 ? (
+          <p className="muted small">אין אתר מאושר שמתאים לחיפוש.</p>
         ) : (
           <ul className="wl-list">
-            {view.domains.map((d) => (
+            {shown.map((d) => (
               <li key={d.id}>
                 <span className="wl-domain" dir="ltr">{d.domain}</span>
                 <button className="ghost" disabled={busy} onClick={() => removeDomain(d.id)}>הסר</button>

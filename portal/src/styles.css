@@ -1869,6 +1869,30 @@ a.dl-url:hover {
 
 .wl-groups { align-self: stretch; display: flex; flex-direction: column; gap: 6px; }
 
+/*
+ * הרשימות נגללות בתוך עצמן.
+ *
+ * רשימה של מאות אתרים דחפה את שאר המסך למטה, ומי שרצה להגיע
+ * ללמידה או לתיבת ההוספה גלל דרך כולה.
+ */
+.wl-list,
+.wl-groups {
+  max-height: 340px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.wl-search {
+  align-self: stretch;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 360px;
+  padding: 7px 10px;
+  text-align: left;
+}
+
+.wl-search::placeholder { direction: rtl; text-align: right; }
+
 .wl-group {
   border: 1px solid var(--line-soft);
   border-radius: 8px;

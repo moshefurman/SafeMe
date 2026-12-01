@@ -89,6 +89,9 @@ const LEARN_CAP_MINUTES = 120;
 /** בזמן למידה הרשימה מתרעננת לבד, כדי שההורה יראה אותה מתמלאת. */
 const REFRESH_MS = 15_000;
 
+/** מתחת לזה הרשימה נראית כולה, ושדה חיפוש רק מוסיף רעש. */
+const SEARCH_FROM = 8;
+
 /** רווחים, פסיקים, נקודה־פסיק ושורות. הורה מדביק רשימה כמו שהיא. */
 function splitInput(text: string): string[] {
   return text.split(/[\s,;]+/).map((s) => s.trim()).filter((s) => s !== "");
@@ -102,11 +105,18 @@ function countdown(ms: number): string {
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
 
-/** מקבץ את מה שנצפה לפי האתר, והנפוץ ביותר ראשון. */
+/**
+ * מקבץ את מה שנצפה לפי האתר, והנפוץ ביותר ראשון.
+ *
+ * מה שכבר אושר אינו מוצג כאן. הוא מופיע ב"אתרים מאושרים", והצגתו
+ * פעמיים נראתה כמו שתי רשימות של אותו דבר.
+ */
 function groupObserved(observed: ObservedDomain[]): Group[] {
   const map = new Map<string, Group>();
 
   for (const row of observed) {
+    if (row.approved) continue;
+
     let group = map.get(row.registrable);
 
     if (group === undefined) {
@@ -140,6 +150,8 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
   const [draft, setDraft] = useState("");
   const [rejected, setRejected] = useState<AddResult[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [approvedQuery, setApprovedQuery] = useState("");
+  const [observedQuery, setObservedQuery] = useState("");
 
   /*
    * ההפרש בין שעון השרת לשעון הדפדפן, לספירה לאחור.
@@ -330,7 +342,17 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
     }, "הניקוי נכשל");
   };
 
-  const groups = useMemo(() => groupObserved(view?.observed ?? []), [view]);
+  const allGroups = useMemo(() => groupObserved(view?.observed ?? []), [view]);
+
+  // חיפוש במה שנצפה: לפי שם האתר, או לפי אחת הכתובות שתחתיו.
+  const groups = useMemo(() => {
+    const q = observedQuery.trim().toLowerCase();
+
+    if (q === "") return allGroups;
+
+    return allGroups.filter((g) =>
+      g.registrable.includes(q) || g.rows.some((r) => r.domain.includes(q)));
+  }, [allGroups, observedQuery]);
 
   const toggle = (domains: string[], on: boolean) =>
     setSelected((prev) => {
@@ -357,9 +379,13 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
   const requests = view.requests ?? [];
   const chosen = [...selected];
 
-  // כל מה שעוד אפשר לסמן, בכל הקבוצות.
+  // כל מה שעוד אפשר לסמן, בקבוצות שמוצגות כרגע. בזמן חיפוש "בחר
+  // הכול" בוחר רק את מה שנמצא.
   const selectable = groups.flatMap((g) => g.open);
-  const allChosen = selectable.length > 0 && chosen.length === selectable.length;
+  const allChosen = selectable.length > 0 && selectable.every((d) => selected.has(d));
+
+  const approvedShown = view.domains.filter((d) =>
+    d.domain.includes(approvedQuery.trim().toLowerCase()));
   const draftCount = splitInput(draft).length;
 
   return (
@@ -468,11 +494,25 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
           </div>
         )}
 
+        {view.domains.length >= SEARCH_FROM && (
+          <input
+            className="wl-search"
+            type="search"
+            dir="ltr"
+            value={approvedQuery}
+            onChange={(e) => setApprovedQuery(e.target.value)}
+            placeholder="חיפוש באתרים המאושרים"
+            aria-label="חיפוש באתרים המאושרים"
+          />
+        )}
+
         {view.domains.length === 0 ? (
           <p className="muted small">עוד לא אושרו אתרים.</p>
+        ) : approvedShown.length === 0 ? (
+          <p className="muted small">אין אתר מאושר שמתאים לחיפוש.</p>
         ) : (
           <ul className="wl-list">
-            {view.domains.map((d) => (
+            {approvedShown.map((d) => (
               <li key={d.id}>
                 {/* שם מתחם נקרא משמאל לימין גם במסך עברי, כמו כתובת או מספר. */}
                 <span className="wl-domain" dir="ltr">{d.domain}</span>
@@ -572,15 +612,37 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
       <section className="wl-section">
         <h3>
           מה שהמחשב ביקש
-          {groups.length > 0 && <span className="muted small"> · {groups.length} אתרים</span>}
+          {allGroups.length > 0 && <span className="muted small"> · {allGroups.length} אתרים</span>}
         </h3>
 
-        {groups.length === 0 ? (
+        {allGroups.length > 0 && (
+          <p className="muted small">
+            כתובות שהמחשב ביקש בזמן למידה ועוד לא אושרו. מה שמאשרים עובר מכאן ל"אתרים מאושרים".
+          </p>
+        )}
+
+        {allGroups.length >= SEARCH_FROM && (
+          <input
+            className="wl-search"
+            type="search"
+            dir="ltr"
+            value={observedQuery}
+            onChange={(e) => setObservedQuery(e.target.value)}
+            placeholder="חיפוש במה שהמחשב ביקש"
+            aria-label="חיפוש במה שהמחשב ביקש"
+          />
+        )}
+
+        {allGroups.length === 0 ? (
           <p className="muted small">
             {learning
               ? "עוד לא הגיע דבר. הרשימה מתעדכנת לבד, והשמות הראשונים מגיעים כמה דקות אחרי שהמחשב מתחיל ללמוד."
-              : "אין מה להציג. הפעילו למידה וגלשו במחשב."}
+              : (view.observed.length > 0
+                ? "כל מה שהמחשב ביקש כבר אושר."
+                : "אין מה להציג. הפעילו למידה וגלשו במחשב.")}
           </p>
+        ) : groups.length === 0 ? (
+          <p className="muted small">אין כתובת שמתאימה לחיפוש.</p>
         ) : (
           <>
             <div className="wl-actions wl-bar">
@@ -626,7 +688,6 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
                         {" · "}{group.hits.toLocaleString("he-IL")} בקשות
                       </span>
                       {group.blocked && <span className="tag wl-blocked-tag">חסום</span>}
-                      {!group.blocked && group.open.length === 0 && <span className="tag ok">מאושר</span>}
                     </summary>
 
                     {group.blocked && (
@@ -648,7 +709,6 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
                             <span className="wl-domain" dir="ltr">{row.domain}</span>
                           </label>
                           <span className="muted small">{row.hits.toLocaleString("he-IL")}</span>
-                          {row.approved && <span className="tag ok">מאושר</span>}
                           {row.blocked && !group.blocked && (
                             <span className="tag wl-blocked-tag" title={row.reason}>חסום</span>
                           )}
