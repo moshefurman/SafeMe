@@ -1,62 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FAQ } from "../data/faq";
-import { A11Y_EVENT, motionReduced } from "../components/A11yMenu";
+import { motionReduced } from "../components/A11yMenu";
 import { Logo } from "../components/Logo";
-import { Shield, STATUS_COLOR } from "../components/Shield";
-import type { SecurityStatus } from "../types";
 import "../landing.css";
 
 /**
  * דף הנחיתה.
  *
- * הרעיון המרכזי: להראות את המוצר עצמו במקום לתאר אותו. תג המצב
- * שבגיבור הוא אותו תג שרץ בפינת המסך אצל המשתמש, עם אותם צבעים
- * ואותו מגן — כך שמי שנכנס לאתר כבר ראה את הדבר שהוא מתקין.
+ * הלוח הפותח מציג כותרת אחת לשני השימושים, ומתחתיה שני ריבועים:
+ * משרד ובית. מי שנכנס צריך לראות מיד שהמוצר מיועד גם לו.
  *
  * הדף אינו נגלל למטה אלא הצידה: כל מקטע הוא לוח בגובה המסך המלא,
  * והמעבר ביניהם הוא גלילה אופקית שנעצרת על כל לוח. שורת התוויות
  * שמעל היא גם הניווט וגם מד המיקום.
  */
-
-interface Stage {
-  status: SecurityStatus;
-  state: string;
-  title: string;
-  sub: string;
-}
-
-/**
- * מחזור המצבים בגיבור.
- *
- * הסדר מספר את הסיפור של המוצר: מחשב ברשת פתוחה, ואז שתי הדרכים
- * שבהן הוא מוגן — רשימה לבנה במשרד, ספק סינון מאומת בבית.
- */
-const STAGES: Stage[] = [
-  {
-    status: "unknown",
-    state: "בודק",
-    title: "מזהה את הרשת",
-    sub: "Filter+‎ בודק לאיזו רשת המחשב מחובר ומה מותר בה.",
-  },
-  {
-    status: "unfiltered",
-    state: "לא מוגן",
-    title: "רשת פתוחה, בלי סינון",
-    sub: "כך נראה מחשב משרדי רגיל: כל אתר נפתח, ואיש אינו יודע.",
-  },
-  {
-    status: "whitelist",
-    state: "רשימה לבנה",
-    title: "נפתחים רק אתרים שאושרו",
-    sub: "המחשב גולש לרשימה שהגדרתם. כל השאר פשוט אינו נפתח.",
-  },
-  {
-    status: "safe",
-    state: "מוגן",
-    title: "ספק הסינון מאומת",
-    sub: "בבית: Filter+‎ מאמת שהמחשב גולש דרך ספק סינון.",
-  },
-];
 
 /*
  * רק ספקים שהזיהוי שלהם נמדד מול מחשב מסונן אמיתי.
@@ -167,36 +124,10 @@ export function Landing({
   onStart: () => void;
   onLogin: () => void;
 }) {
-  const [step, setStep] = useState(0);
   const [active, setActive] = useState(0);
 
   const deckRef = useRef<HTMLDivElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
-
-  // "עצירת תנועה" בתפריט הנגישות יכולה להשתנות בזמן שהדף פתוח,
-  // ולכן המחזור מקשיב לה ולא בודק פעם אחת בטעינה.
-  const [still, setStill] = useState(prefersReducedMotion);
-
-  useEffect(() => {
-    const sync = () => setStill(prefersReducedMotion());
-
-    window.addEventListener(A11Y_EVENT, sync);
-    return () => window.removeEventListener(A11Y_EVENT, sync);
-  }, []);
-
-  useEffect(() => {
-    // מי שביקש פחות תנועה רואה את מצב הרשימה הלבנה בלבד, בלי מחזור.
-    if (still) {
-      setStep(2);
-      return;
-    }
-
-    const timer = window.setInterval(() => {
-      setStep((s) => (s + 1) % STAGES.length);
-    }, 2600);
-
-    return () => window.clearInterval(timer);
-  }, [still]);
 
   const goTo = useCallback((index: number) => {
     const deck = deckRef.current;
@@ -298,9 +229,6 @@ export function Landing({
     });
   }, [active]);
 
-  const stage = STAGES[step]!;
-  const color = STATUS_COLOR[stage.status];
-
   return (
     <div className="lp">
       {/* ─────────────────────────────────────────── סרגל עליון */}
@@ -354,63 +282,62 @@ export function Landing({
           data-panel={0}
           aria-label={PANELS[0].label}
         >
-          <div className="lp-inner lp-hero">
-            <div>
-              <span className="lp-eyebrow">30 יום ניסיון · ללא כרטיס אשראי</span>
+          <div className="lp-inner lp-open">
+            {/*
+              * שתי שורות נפרדות ולא <br> בתוך כותרת אחת: שבירה ידנית
+              * בעברית מייצרת שורה יתומה ברוחבי מסך מסוימים. הנקודה
+              * בתוך ה-em: ב-RTL פיסוק שמחוץ להדגשה מתנתק ממנה.
+              */}
+            <h1 className="lp-h1">
+              <span className="lp-h1-line">הסטנדרט החדש של סינון האינטרנט</span>
+              <span className="lp-h1-line">
+                <em>הגנה מתקדמת בכל סביבת גלישה.</em>
+              </span>
+            </h1>
 
-              {/*
-                * שתי שורות נפרדות ולא <br> בתוך כותרת אחת: שבירה ידנית
-                * בעברית מייצרת שורה יתומה ברוחבי מסך מסוימים.
-                */}
-              <h1 className="lp-h1">
-                <span className="lp-h1-line">סינון אינטרנט למשרד,</span>
-                <span className="lp-h1-line">
-                  {/*
-                    * הנקודה בתוך ה-em ולא אחריו: ב-RTL סימן פיסוק שיושב
-                    * מחוץ להדגשה מנותק ממנה ברווח, ונוחת בקצה השורה
-                    * כאילו הוא איבר עצמאי.
-                    */}
-                  <em>בלי לגעת באבטחת המידע.</em>
-                </span>
-              </h1>
+            <span className="lp-eyebrow">30 יום ניסיון · ללא כרטיס אשראי</span>
 
-              <p className="lp-lead">
-                Filter+‎ מסנן מחשבים שאי אפשר להתקין בהם סינון רגיל. הוא פועל על
-                המחשב עצמו: בלי תעודת אבטחה, בלי לפענח תעבורה מוצפנת ובלי
-                להעביר את הגלישה דרך שרת חיצוני — בדיוק הדברים שבגללם ארגונים
-                דוחים סינון רגיל.
-              </p>
+            <div className="lp-open-grid">
+              <article className="lp-open-card">
+                <h2 className="lp-open-title">
+                  <span className="lp-h1-line">סינון אינטרנט למשרד,</span>
+                  <span className="lp-h1-line"><em>בלי לגעת באבטחת המידע.</em></span>
+                </h2>
 
-              <div className="lp-cta-row">
-                {/* קישור עוגן היה גורר את הדף במאונך. כאן זה מעבר לוח. */}
-                <button className="lp-btn" onClick={() => goTo(2)}>
-                  מה מקבלים
-                </button>
-              </div>
+                <p className="lp-lead">
+                  Filter+‎ מסנן מחשבים שאי אפשר להתקין בהם סינון רגיל. הוא פועל על
+                  המחשב עצמו: בלי תעודת אבטחה, בלי לפענח תעבורה מוצפנת ובלי
+                  להעביר את הגלישה דרך שרת חיצוני — בדיוק הדברים שבגללם ארגונים
+                  דוחים סינון רגיל.
+                </p>
+              </article>
 
-              <p className="lp-fineprint">
-                ל-Windows 10 ומעלה. ההתקנה לוקחת דקות ספורות, ואין צורך בפרטי
-                תשלום כדי להתחיל.
-              </p>
+              <article className="lp-open-card">
+                <h2 className="lp-open-title">
+                  <span className="lp-h1-line">סינון אינטרנט לבית,</span>
+                  <span className="lp-h1-line"><em>בלי להשאיר פתח לעקיפה.</em></span>
+                </h2>
+
+                <p className="lp-lead">
+                  Filter+‎ שומר שהסינון במחשב יישאר פעיל בכל רשת: בבית, בנקודה
+                  חמה מהטלפון או ברשת ציבורית. הוא יושב על המחשב עצמו, בודק
+                  שהגלישה עוברת דרך ספק הסינון שלכם, ומתריע או חוסם כשמנסים
+                  לעקוף אותו.
+                </p>
+              </article>
             </div>
 
-            <div className="lp-badge-stage">
-              <div
-                className="lp-badge"
-                style={{ ["--glow" as string]: `${color}26` }}
-                aria-live="polite"
-              >
-                <div className="lp-badge-state">{stage.state}</div>
-
-                <Shield status={stage.status} size={78} />
-
-                <div className="lp-badge-title" style={{ color }}>
-                  {stage.title}
-                </div>
-
-                <div className="lp-badge-sub">{stage.sub}</div>
-              </div>
+            <div className="lp-cta-row">
+              {/* קישור עוגן היה גורר את הדף במאונך. כאן זה מעבר לוח. */}
+              <button className="lp-btn" onClick={() => goTo(2)}>
+                מה מקבלים
+              </button>
             </div>
+
+            <p className="lp-fineprint">
+              ל-Windows 10 ומעלה. ההתקנה לוקחת דקות ספורות, ואין צורך בפרטי
+              תשלום כדי להתחיל.
+            </p>
           </div>
         </section>
 

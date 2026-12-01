@@ -287,25 +287,9 @@
 
 /* ─────────────────────────────────────────────── גיבור */
 
-.lp-hero {
-  /* 1.15 ולא פחות: הטור הטקסטואלי צריך להכיל את "Filter+‎ דואג שזה
-     יישאר כך." בשורה אחת. יחס מאוזן יותר גזל ממנו כשלושים פיקסלים,
-     והשורה נשברה לשתיים — כלומר כותרת בת שלוש שורות במקום שתיים. */
-  display: grid;
-  grid-template-columns: 1.15fr 0.85fr;
-  gap: clamp(24px, 6vw, 72px);
-  align-items: center;
-}
-
 /* 1040 ולא 900: מעל 900 הטור הטקסטואלי צר מדי לכותרת בגודל הזה,
    והשורות נשברות אחרי מילה או שתיים. */
 @media (max-width: 1040px) {
-  .lp-hero {
-    grid-template-columns: 1fr;
-    gap: clamp(16px, 3vh, 30px);
-    text-align: center;
-  }
-
   /* בלי justify-items: center.
    *
    * הוא משנה פריטי רשת מ-stretch ל-auto, כלומר הם מתכווצים לרוחב
@@ -402,62 +386,51 @@
   margin: clamp(8px, 1.6vh, 14px) 0 0;
 }
 
-/* ─────────────────────── תג המצב החי שבגיבור */
+/* ─────────────────────────────────────────── הלוח הפותח */
 
-.lp-badge-stage {
-  display: flex;
-  justify-content: center;
+/* כותרת אחת לשני השימושים, ומתחתיה שני ריבועים: משרד ובית */
+.lp-open { text-align: center; }
+
+.lp-open .lp-eyebrow { margin-bottom: clamp(10px, 2.2vh, 22px); }
+
+.lp-open-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(14px, 2vw, 28px);
+  text-align: start;
+  margin-bottom: var(--lp-step);
 }
 
-.lp-badge {
-  width: min(300px, 100%);
+.lp-open-card {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 14px;
-  padding: clamp(16px, 2.8vh, 26px) 22px;
-  text-align: center;
-  position: relative;
-  overflow: hidden;
+  padding: clamp(14px, 2.6vh, 26px) clamp(16px, 2vw, 28px);
 }
 
-/* המגן מקבל את גודלו בתכונת SVG, וכאן הוא נכנס לקנה המידה של
-   הדף: במסך נמוך הוא מתכווץ יחד עם כל השאר. */
-.lp-badge svg {
-  width: clamp(46px, 9.5vh, 78px);
-  height: auto;
-}
-
-.lp-badge::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(120% 80% at 50% 0%, var(--glow, transparent), transparent 70%);
-  opacity: 0.5;
-  pointer-events: none;
-  transition: background 0.6s;
-}
-
-.lp-badge-state {
-  font-size: var(--lp-fine);
-  font-weight: 500;
-  color: var(--muted);
-  margin-bottom: clamp(8px, 1.8vh, 16px);
-}
-
-.lp-badge-title {
-  font-size: clamp(15px, 2.4vh, 19px);
+.lp-open-title {
+  font-size: clamp(18px, min(2.5vw, 3.6vh), 30px);
+  line-height: 1.2;
   font-weight: 700;
-  margin: clamp(8px, 1.8vh, 16px) 0 6px;
+  letter-spacing: -0.015em;
+  margin: 0 0 clamp(8px, 1.5vh, 14px);
 }
 
-.lp-badge-sub {
-  font-size: var(--lp-body);
-  color: var(--ink-2);
-  line-height: 1.5;
+.lp-open-title em {
+  font-style: normal;
+  color: var(--accent);
+}
 
-  /* גובה שמור לשלוש שורות: בלעדיו הכרטיס קפץ בגובהו בכל החלפת
-     מצב, וגרר איתו את כל הגיבור. */
-  min-height: 2.9em;
+.lp-open-card .lp-lead {
+  font-size: var(--lp-body);
+  max-width: none;
+  margin: 0;
+}
+
+.lp-open .lp-cta-row { justify-content: center; }
+
+@media (max-width: 760px) {
+  .lp-open-grid { grid-template-columns: 1fr; }
 }
 
 /* ───────────────────────────────────────── כותרות מקטע */
@@ -718,26 +691,6 @@
     padding-block: 16px;
   }
 
-  .lp-hero {
-    gap: 16px;
-  }
-
-  .lp-badge {
-    padding: 16px;
-  }
-
-  .lp-badge svg {
-    width: 54px;
-  }
-
-  .lp-badge-state {
-    margin-bottom: 8px;
-  }
-
-  .lp-badge-title {
-    margin: 10px 0 4px;
-  }
-
 
   .lp-card li {
     padding: 4px 0;
@@ -777,10 +730,6 @@
    * כותרת ממורכזת מעל פסקה מיושרת נראית כמו שתי החלטות שונות,
    * וטקסט עברי ארוך שממורכז קשה לקריאה: העין מאבדת את תחילת
    * השורה בכל מעבר. */
-  .lp-hero {
-    text-align: right;
-  }
-
   .lp-lead {
     margin-inline: 0;
   }
@@ -812,11 +761,6 @@
  * הפריסה היחידה שגלשה מלמטה.
  */
 @media (max-height: 700px) and (min-width: 640px) {
-  .lp-hero {
-    grid-template-columns: 1.15fr 0.85fr;
-    text-align: right;
-  }
-
   .lp-lead {
     margin-inline: 0;
   }
@@ -987,27 +931,6 @@
     padding: 5px 12px;
   }
 
-  .lp-badge {
-    padding: 12px;
-  }
-
-  .lp-badge svg {
-    width: 42px;
-  }
-
-  .lp-badge-state {
-    margin-bottom: 6px;
-  }
-
-  .lp-badge-title {
-    margin: 8px 0 4px;
-  }
-
-  .lp-badge-sub {
-    line-height: 1.4;
-    min-height: 2.8em;
-  }
-
 
   .lp-fineprint {
     margin-top: 6px;
@@ -1015,7 +938,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lp-badge::before,
   .lp-rail-dots i {
     transition: none;
   }
@@ -1041,10 +963,6 @@
 
   .lp-card {
     padding: 10px 12px;
-  }
-
-  .lp-badge svg {
-    width: 38px;
   }
 
   .lp-cta-row .lp-btn {
