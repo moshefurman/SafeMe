@@ -81,6 +81,36 @@ public sealed class DnsGate : IDisposable
 
     private const int MaxRequests = 50;
 
+    /*
+     * מארחים שהסוכן גילה תוך כדי בדיקה, ולא היו ידועים מראש.
+     *
+     * נמדד: דף החסימה של רימון הוא הפניה אל safepage.neto.net.il, ושם
+     * הדרגה יושב רק שם. המארח הזה אינו כתוב במדיניות — הוא נקרא מגוף
+     * התשובה — ולכן לא היה ברשימת הסוכן, נענה "לא קיים", והרמה הוצגה
+     * כמספר בלי שם בדיוק במצב רשימה לבנה.
+     *
+     * כמו שאר מארחי הסוכן: השם נפתר, ושום כתובת אינה נפתחת ב-WFP.
+     */
+    private readonly ConcurrentDictionary<string, byte> _agentExtra =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    private const int MaxAgentExtra = 16;
+
+    /// <summary>
+    /// מרשה לסוכן לפתור שם שגילה בעצמו, למשל יעד ההפניה של דף חסימה.
+    /// </summary>
+    public void AllowAgentHost(string? host)
+    {
+        if (DomainMatcher.Normalize(host) is not { } name) return;
+        if (_agentExtra.Count >= MaxAgentExtra && !_agentExtra.ContainsKey(name)) return;
+
+        _agentExtra.TryAdd(name, 0);
+    }
+
+    private bool IsAgentHost(Config config, string name) =>
+        config.AgentOnly.Matches(name)
+        || (DomainMatcher.Normalize(name) is { } n && _agentExtra.ContainsKey(n));
+
     private (DateTime At, List<IPAddress> Servers) _systemResolvers = (DateTime.MinValue, []);
 
     /// <summary>חלון הלמידה נגמר. מי שמחזיק את תוכנית האכיפה צריך לבנות אותה מחדש.</summary>
@@ -826,7 +856,7 @@ public sealed class DnsGate : IDisposable
                         permitMs = clock.Elapsed.TotalMilliseconds;
                     }
 
-                    if (learning && !config.Quiet.Matches(name) && !config.AgentOnly.Matches(name))
+                    if (learning && !config.Quiet.Matches(name) && !IsAgentHost(config, name))
                         Observe(name);
                 }
 
@@ -840,7 +870,7 @@ public sealed class DnsGate : IDisposable
             }
         }
 
-        if (config.AgentOnly.Matches(name))
+        if (IsAgentHost(config, name))
         {
             // לבדיקות של הסוכן עצמו. נפתר דרך שרתי הרשת, כי זה מה
             // שהבדיקות באות למדוד — ושום כתובת אינה נפתחת.

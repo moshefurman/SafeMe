@@ -45,15 +45,18 @@ public sealed partial class FilterLevelReader
 
     private readonly TlsIssuerAuditor _tls;
     private readonly IHttpClientFactory _httpFactory;
+    private readonly DnsFilter.DnsGate _gate;
     private readonly ILogger<FilterLevelReader> _log;
 
     public FilterLevelReader(
         TlsIssuerAuditor tls,
         IHttpClientFactory httpFactory,
+        DnsFilter.DnsGate gate,
         ILogger<FilterLevelReader> log)
     {
         _tls = tls;
         _httpFactory = httpFactory;
+        _gate = gate;
         _log = log;
     }
 
@@ -167,6 +170,16 @@ public sealed partial class FilterLevelReader
         if (!match.Success) return null;
 
         var url = match.Value;
+
+        /*
+         * במצב רשימה לבנה יעד ההפניה אינו נפתר בלי זה.
+         *
+         * המארח נקרא מגוף התשובה ואינו כתוב במדיניות, ולכן שרת השמות
+         * של הרשימה הלבנה אינו מכיר אותו. מגיעים לכאן רק אחרי שהגוף
+         * נשא רמה — כלומר רק מדף חסימה של ספק שהקו הוכח כשלו.
+         */
+        if (Uri.TryCreate(url, UriKind.Absolute, out var target))
+            _gate.AllowAgentHost(target.Host);
 
         try
         {
