@@ -42,6 +42,27 @@ export function Login({
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [secret, setSecret] = useState("");
+
+  /** כתובת הדואר (מוסתרת) שאליה נשלח הקוד. null פירושו שהקוד מהאפליקציה. */
+  const [mailedTo, setMailedTo] = useState<string | null>(null);
+  const [resent, setResent] = useState(false);
+
+  /**
+   * מבקש מהשרת לשלוח קוד בדואר, אם זו השיטה של המשתמש.
+   *
+   * המסך אינו יודע מראש באיזו שיטה המשתמש עובד; התשובה אומרת לו.
+   */
+  async function requestMailCode(): Promise<void> {
+    try {
+      const r = await api.post<{ method: "app" | "email"; to?: string }>(
+        "/api/portal/v1/auth/mfa/email/send");
+
+      setMailedTo(r.method === "email" ? r.to ?? "" : null);
+    } catch (caught) {
+      setMailedTo("");
+      setError(caught instanceof ApiError ? caught.message : "הקוד לא נשלח");
+    }
+  }
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -64,6 +85,7 @@ export function Login({
       }
 
       if (result.mfaEnrolled) {
+        await requestMailCode();
         setStage("code");
         return;
       }
@@ -278,7 +300,11 @@ export function Login({
         {stage === "code" && (
           <>
             <h1>אימות דו-שלבי</h1>
-            <p className="sub">הקלד את הקוד מאפליקציית האימות שלך.</p>
+            <p className="sub">
+              {mailedTo === null
+                ? "הקלד את הקוד מאפליקציית האימות שלך."
+                : <>שלחנו קוד בן שש ספרות לכתובת <span dir="ltr">{mailedTo}</span>. הוא תקף עשר דקות.</>}
+            </p>
 
             {error && <div className="error">{error}</div>}
 
@@ -305,6 +331,20 @@ export function Login({
                 {busy ? "בודק..." : "אישור"}
               </button>
             </form>
+
+            {mailedTo !== null && (
+              <p className="sub" style={{ marginTop: 14 }}>
+                <button
+                  type="button"
+                  className="link"
+                  disabled={busy}
+                  onClick={() => { setResent(true); void requestMailCode(); }}
+                >
+                  לא הגיע? שלח קוד חדש
+                </button>
+                {resent && " · אם עברה חצי דקה, נשלח קוד חדש."}
+              </p>
+            )}
           </>
         )}
       </div>

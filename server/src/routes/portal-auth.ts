@@ -10,6 +10,7 @@ import { passwordProblem } from "../auth/password-policy.ts";
 import { EASE_MINUTES, markEased } from "../auth/ease.ts";
 import { passwordResetMessage, type Mailer } from "../notify/mailer.ts";
 import { buildOtpAuthUri, generateSecret, verifyTotp } from "../auth/totp.ts";
+import { emailMfaEnabled, maskEmail, sendEmailCode, verifyEmailCode } from "../auth/mfa-email.ts";
 import {
   CSRF_COOKIE,
   SESSION_COOKIE,
@@ -752,6 +753,51 @@ export async function registerPortalAuthRoutes(
 
   // ---------------------------------------------------------------- אימות MFA
 
+  /**
+   * שולח קוד אימות בדואר, למי שהאימות שלו מוגדר כך.
+   *
+   * המסך קורא לכאן בכל פעם שהוא עומד לבקש קוד, בלי לדעת מראש באיזו
+   * שיטה המשתמש עובד: התשובה אומרת לו. method "app" פירושו שאין מה
+   * לשלוח, והקוד מגיע מהאפליקציה.
+   */
+  app.post(
+    "/api/portal/v1/auth/mfa/email/send",
+    { preHandler: requireSession },
+    async (request, reply) => {
+      const session = request.portal!.session;
+
+      const outcome = await sendEmailCode(pool, mailer, {
+        userId: session.user.userId,
+        email: session.user.email,
+      });
+
+      if (outcome === "off") return reply.send({ method: "app" });
+
+      const to = maskEmail(session.user.email);
+
+      if (outcome === "failed") {
+        app.log.error({ userId: session.user.userId }, "שליחת קוד אימות בדואר נכשלה.");
+
+        return reply.code(502).send({
+          method: "email", to,
+          error: "הקוד לא נשלח. אפשר לנסות שוב בעוד רגע, ואם זה חוזר, לפנות למנהל המערכת.",
+        });
+      }
+
+      if (outcome === "sent") {
+        await audit(pool, {
+          action: "auth.mfa.email_sent",
+          actorId: session.user.userId,
+          tenantId: session.user.tenantId,
+          ip: request.ip,
+        });
+      }
+
+      // wait: קוד נשלח לפני רגע והוא עדיין תקף. אין מה לשלוח שוב.
+      return reply.send({ method: "email", to, sent: outcome === "sent" });
+    },
+  );
+
   app.post(
     "/api/portal/v1/auth/mfa/verify",
     { preHandler: requireSession },
@@ -770,7 +816,26 @@ export async function registerPortalAuthRoutes(
         return r.rows[0]?.mfa_secret ?? null;
       });
 
-      if (!secret || !verifyTotp(secret, parsed.data.code)) {
+      /*
+       * קוד בדואר, למי שהאימות שלו מוגדר כך.
+       *
+       * אפליקציה שנרשמה קודם ממשיכה להתקבל: מי שעבר לדואר ועדיין
+       * מחזיק באפליקציה אינו ננעל אם הדואר מתעכב.
+       */
+      const byEmail = await emailMfaEnabled(pool, session.user.userId)
+        && await verifyEmailCode(pool, session.user.userId, parsed.data.code);
+
+      if (byEmail) {
+        // איש צוות שהוזמן ומעולם לא רשם אפליקציה הופך לפעיל בכניסה
+        // הראשונה שאומתה, כפי שקורה בסוף רישום האפליקציה.
+        await withPlatform(pool, SYSTEM_ACTOR, (tx) =>
+          tx.query(
+            "UPDATE users SET status = 'active' WHERE id = $1 AND status = 'invited' AND mfa_enrolled_at IS NOT NULL",
+            [session.user.userId],
+          ));
+      }
+
+      if (!byEmail && (!secret || !verifyTotp(secret, parsed.data.code))) {
         await recordAttempt(pool, session.user.email, request.ip, false, "mfa");
 
         await audit(pool, {

@@ -27,12 +27,16 @@ interface Member {
   admin: boolean;
   status: string;
   mfa: boolean;
+  /** איך הוא מאמת: באפליקציה, או בקוד שנשלח בדואר. */
+  mfaMethod?: "app" | "email";
   lastLoginAt: string | null;
   permissions: string[];
 }
 
 interface View {
   available: boolean;
+  /** האם אפשר להעביר איש צוות לאימות בדואר (מיגרציה 0057). */
+  emailMfaAvailable?: boolean;
   areas: Area[];
   me: string;
   staff: Member[];
@@ -176,6 +180,32 @@ export function Staff(): JSX.Element {
                       >
                         שלח קישור סיסמה
                       </button>
+
+                      {/*
+                        אימות בדואר במקום באפליקציה. רק לאיש צוות, ורק
+                        בהחלטה של מנהל מערכת: קוד בדואר חלש מאפליקציה.
+                      */}
+                      {!m.admin && view.emailMfaAvailable !== false && (
+                        <button
+                          disabled={busy || m.status === "disabled"}
+                          onClick={() => {
+                            const toEmail = m.mfaMethod !== "email";
+
+                            const question = toEmail
+                              ? `להעביר את ${m.email} לאימות בקוד שנשלח בדואר?\n\nבכל כניסה הוא יקבל קוד בדואר במקום להשתמש באפליקציה. זה נוח יותר ומאובטח פחות: מי שמשתלט על תיבת הדואר שלו יוכל להיכנס.`
+                              : `להחזיר את ${m.email} לאימות באפליקציה?`;
+
+                            if (!window.confirm(question)) return;
+
+                            void run(() =>
+                              api.post<{ note: string }>(
+                                `/api/portal/v1/platform/staff/${m.id}/mfa-method`,
+                                { method: toEmail ? "email" : "app" }));
+                          }}
+                        >
+                          {m.mfaMethod === "email" ? "אימות: בדואר" : "אימות: באפליקציה"}
+                        </button>
+                      )}
 
                       {m.mfa && (
                         <button

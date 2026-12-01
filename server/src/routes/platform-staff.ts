@@ -170,8 +170,25 @@ export async function registerPlatformStaffRoutes(app: FastifyInstance, deps: De
       available = false;
     }
 
+    // מי שהאימות שלו הוא קוד בדואר. ריק כשהטבלה (0057) עוד אינה קיימת.
+    let byEmail = new Set<string>();
+    let emailMfaAvailable = true;
+
+    try {
+      byEmail = await withPlatform(pool, actor, async (tx) => {
+        const r = await tx.query<{ user_id: string }>("SELECT user_id FROM user_mfa_email");
+
+        return new Set(r.rows.map((row) => row.user_id));
+      });
+    } catch (error) {
+      if (!missingTable(error)) throw error;
+
+      emailMfaAvailable = false;
+    }
+
     return reply.send({
       available,
+      emailMfaAvailable,
       areas: ADMIN_AREAS,
       me: session.user.userId,
       staff: users.map((u) => ({
@@ -181,6 +198,7 @@ export async function registerPlatformStaffRoutes(app: FastifyInstance, deps: De
         admin: u.role === "platform_admin",
         status: u.status,
         mfa: u.mfa_enrolled_at !== null,
+        mfaMethod: byEmail.has(u.id) ? "email" : "app",
         lastLoginAt: u.last_login_at?.toISOString() ?? null,
         createdAt: u.created_at.toISOString(),
         permissions: grants.get(u.id) ?? [],
@@ -499,6 +517,116 @@ export async function registerPlatformStaffRoutes(app: FastifyInstance, deps: De
       return reply.send({
         ok: true,
         note: `האימות הדו-שלבי של ${done.email} אופס. בכניסה הבאה הוא ירשום אותו מחדש.`,
+      });
+    },
+  );
+
+  /**
+   * קובע איך איש צוות מאמת: באפליקציה, או בקוד שנשלח בדואר.
+   *
+   * דואר: מסומן שהוא רשום לאימות, כך שבכניסה הבאה הוא מתבקש לקוד
+   * ואינו נשלח לרשום אפליקציה. אפליקציה שכבר נרשמה נשארת.
+   *
+   * אפליקציה: הסימון מוסר. מי שמעולם לא רשם אפליקציה חוזר למצב
+   * "מוזמן" ורושם אותה בכניסה הבאה, בדיוק כמו אחרי איפוס.
+   *
+   * רק לאנשי צוות, לא למנהלי מערכת: חשבון שיכול להעניק הרשאות
+   * ולשנות את האימות של אחרים נשאר על אפליקציה.
+   */
+  app.post<{ Params: { id: string } }>(
+    "/api/portal/v1/platform/staff/:id/mfa-method",
+    { preHandler: staff },
+    async (request, reply) => {
+      const session = request.portal!.session;
+      const parsed = z.object({ method: z.enum(["app", "email"]) }).safeParse(request.body);
+
+      if (!parsed.success) return reply.code(400).send({ error: "בקשה לא תקינה" });
+
+      if (!uuid.safeParse(request.params.id).success) {
+        return reply.code(404).send({ error: "איש הצוות אינו קיים" });
+      }
+
+      const email = parsed.data.method === "email";
+
+      let done: { email: string; reenroll: boolean } | null;
+
+      try {
+        done = await withPlatform(
+          pool,
+          { userId: session.user.userId, reason: "שינוי שיטת האימות של איש צוות" },
+          async (tx) => {
+            const u = await tx.query<{ email: string; mfa_secret: string | null }>(
+              `SELECT email::text AS email, mfa_secret
+                 FROM users
+                WHERE id = $1 AND tenant_id IS NULL AND role = 'support_operator'`,
+              [request.params.id],
+            );
+
+            const user = u.rows[0];
+
+            if (!user) return null;
+
+            let reenroll = false;
+
+            if (email) {
+              await tx.query(
+                `INSERT INTO user_mfa_email (user_id, enabled_by) VALUES ($1, $2)
+                 ON CONFLICT (user_id) DO NOTHING`,
+                [request.params.id, session.user.userId],
+              );
+
+              await tx.query(
+                "UPDATE users SET mfa_enrolled_at = COALESCE(mfa_enrolled_at, now()) WHERE id = $1",
+                [request.params.id],
+              );
+            } else {
+              await tx.query("DELETE FROM user_mfa_email WHERE user_id = $1", [request.params.id]);
+
+              if (user.mfa_secret === null) {
+                reenroll = true;
+
+                await tx.query(
+                  `UPDATE users
+                      SET mfa_enrolled_at = NULL,
+                          status = CASE WHEN status = 'disabled' THEN status ELSE 'invited'::user_status END
+                    WHERE id = $1`,
+                  [request.params.id],
+                );
+
+                await tx.query(
+                  "UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL",
+                  [request.params.id],
+                );
+              }
+            }
+
+            await tx.query(
+              `INSERT INTO audit_log (actor_type, actor_id, actor_ip, action, payload)
+               VALUES ('platform_user', $1, $2::inet, 'staff.mfa_method', $3)`,
+              [session.user.userId, request.ip,
+                JSON.stringify({ user: user.email, method: parsed.data.method })],
+            );
+
+            return { email: user.email, reenroll };
+          },
+        );
+      } catch (error) {
+        if (!missingTable(error)) throw error;
+
+        return reply.code(503).send({ error: "ההגדרה הזו עוד לא זמינה בשרת. יש להריץ את מיגרציה 0057." });
+      }
+
+      if (done === null) {
+        return reply.code(404).send({ error: "איש הצוות אינו קיים, או שהוא מנהל מערכת." });
+      }
+
+      return reply.send({
+        ok: true,
+        note: email
+          ? `מעכשיו ${done.email} יקבל את קוד האימות בדואר, בכל כניסה.`
+          : done.reenroll
+            ? `${done.email} חזר לאימות באפליקציה. בכניסה הבאה הוא ירשום אותה.`
+            : `${done.email} חזר לאימות באפליקציה.`,
       });
     },
   );

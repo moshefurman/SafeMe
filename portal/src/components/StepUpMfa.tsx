@@ -23,6 +23,9 @@ export function StepUpMfa(): JSX.Element | null {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  /** כתובת הדואר (מוסתרת) שאליה נשלח הקוד. null פירושו שהקוד מהאפליקציה. */
+  const [mailedTo, setMailedTo] = useState<string | null>(null);
+
   /*
    * ההבטחה של הבקשה הממתינה.
    *
@@ -38,6 +41,15 @@ export function StepUpMfa(): JSX.Element | null {
       setCode("");
       setError(null);
       setOpen(true);
+
+      // מי שהאימות שלו בדואר מקבל קוד עכשיו. למי שעובד עם אפליקציה
+      // הקריאה אינה שולחת דבר, ורק אומרת זאת.
+      api.post<{ method: "app" | "email"; to?: string }>("/api/portal/v1/auth/mfa/email/send")
+        .then((r) => setMailedTo(r.method === "email" ? r.to ?? "" : null))
+        .catch(() => {
+          setMailedTo("");
+          setError("הקוד לא נשלח בדואר. אפשר לסגור ולנסות שוב.");
+        });
     }));
 
     return () => setStepUpHandler(null);
@@ -74,8 +86,11 @@ export function StepUpMfa(): JSX.Element | null {
         <h3>נדרש אימות דו-שלבי</h3>
 
         <p className="muted small">
-          הפעולה שביקשת משנה הגדרות מערכת, ולכן היא דורשת קוד עדכני מאפליקציית
-          האימות. אחרי האישור הפעולה תימשך מעצמה.
+          {mailedTo === null
+            ? "הפעולה שביקשת משנה הגדרות מערכת, ולכן היא דורשת קוד עדכני מאפליקציית האימות."
+            : <>הפעולה שביקשת משנה הגדרות מערכת, ולכן היא דורשת קוד עדכני. שלחנו אותו
+                לכתובת <span dir="ltr">{mailedTo}</span>.</>}
+          {" "}אחרי האישור הפעולה תימשך מעצמה.
         </p>
 
         <label className="field">
