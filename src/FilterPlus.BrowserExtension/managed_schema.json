@@ -20,6 +20,14 @@
     "aiBlockedKeywords": {
       "type": "string",
       "description": "JSON array of keywords/phrases. AI responses containing a match are blurred."
+    },
+    "whitelistActive": {
+      "type": "boolean",
+      "description": "The device opens approved sites only. A failed navigation to any other site shows the FilterPlus block page."
+    },
+    "whitelistDomains": {
+      "type": "string",
+      "description": "JSON array of approved domains. Each entry covers its subdomains."
     }
   }
 }

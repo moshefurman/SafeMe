@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Filter+ · האתר אינו מאושר</title>
+  <link rel="stylesheet" href="styles/blocked.css">
+</head>
+<body>
+  <main>
+    <img class="logo" src="icons/icon128.png" alt="" width="64" height="64">
+    <p class="brand">Filter+</p>
+
+    <h1>האתר אינו ברשימת האתרים המאושרים</h1>
+
+    <p class="host" id="host" dir="ltr"></p>
+
+    <p class="lead">המחשב הזה פותח רק אתרים שאושרו מראש.</p>
+
+    <div class="actions" id="actions">
+      <button id="ask" type="button">בקש אישור לאתר</button>
+      <button id="back" type="button" class="ghost">חזרה</button>
+    </div>
+
+    <div class="sent" id="sent" hidden>
+      <p><b>הבקשה נשלחה</b> למי שמנהל את Filter+ במחשב הזה.</p>
+      <p>האתר ייפתח רק אחרי שיאשרו אותו. גם אחרי האישור עוברות כמה דקות עד שהמחשב מתעדכן.</p>
+      <div class="actions">
+        <button id="retry" type="button">נסה שוב</button>
+        <button id="back2" type="button" class="ghost">חזרה</button>
+      </div>
+    </div>
+  </main>
+
+  <script src="scripts/blocked.js"></script>
+</body>
+</html>

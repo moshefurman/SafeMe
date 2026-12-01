@@ -13,6 +13,7 @@ import { composeDeviceOverlay } from "../policy/device-overlay.ts";
 import {
   MAX_APPROVED_DOMAINS,
   checkDomainsAllowed,
+  hasSiteRequests,
   learningActive,
   loadWhitelist,
   looksAdult,
@@ -200,6 +201,7 @@ export async function registerWhitelistRoutes(
         serverTime: new Date().toISOString(),
         domains: [],
         observed: [],
+        requests: [],
         systemDomains: whitelistSystemDomains(),
         maxDomains: MAX_APPROVED_DOMAINS,
       };
@@ -208,7 +210,7 @@ export async function registerWhitelistRoutes(
         return reply.send(empty);
       }
 
-      const { state, observed } = await withTenant(pool, tenantId, async (tx) => {
+      const { state, observed, requests } = await withTenant(pool, tenantId, async (tx) => {
         const state = await loadWhitelist(tx, request.params.id);
 
         /*
@@ -232,7 +234,19 @@ export async function registerWhitelistRoutes(
           [request.params.id],
         );
 
-        return { state, observed: rows.rows };
+        // בקשות מדף החסימה. האחרונה ראשונה: זו שמחכים לה עכשיו.
+        const asked = (await hasSiteRequests(tx))
+          ? await tx.query<{ domain: string; hits: string; last_requested_at: Date }>(
+              `SELECT domain, hits, last_requested_at
+                 FROM device_whitelist_requests
+                WHERE device_id = $1
+                ORDER BY last_requested_at DESC, domain
+                LIMIT 200`,
+              [request.params.id],
+            )
+          : { rows: [] };
+
+        return { state, observed: rows.rows, requests: asked.rows };
       });
 
       const now = new Date();
@@ -282,6 +296,20 @@ export async function registerWhitelistRoutes(
             approved: coveredBy(o.domain, approved),
           };
         }),
+
+        /*
+         * בקשה שכבר מכוסה ברשימה אינה מוצגת.
+         *
+         * היא נמחקת ברגע האישור, אבל הסוכן שולח בקשות בפעימה, ובקשה
+         * שנלחצה רגע לפני האישור מגיעה אחריו.
+         */
+        requests: requests
+          .filter((q) => !coveredBy(q.domain, approved))
+          .map((q) => ({
+            domain: q.domain,
+            hits: Number(q.hits),
+            requestedAt: q.last_requested_at,
+          })),
 
         systemDomains: whitelistSystemDomains(),
         maxDomains: MAX_APPROVED_DOMAINS,
@@ -499,6 +527,22 @@ export async function registerWhitelistRoutes(
               WHERE device_id = $1 AND domain = ANY($2::text[])`,
             [deviceId, names, verdict],
           );
+        }
+
+        /*
+         * בקשה שנענתה יורדת מהרשימה: מה שאושר, וכל מה שתחתיו.
+         * גם מה שנפסל יורד — אין טעם להמשיך להציג בקשה שהתשובה
+         * עליה היא "אי אפשר".
+         */
+        if (await hasSiteRequests(tx)) {
+          for (const name of [...allowed, ...refused]) {
+            await tx.query(
+              `DELETE FROM device_whitelist_requests
+                WHERE device_id = $1
+                  AND (domain = $2 OR right(domain, length($2) + 1) = '.' || $2)`,
+              [deviceId, name],
+            );
+          }
         }
       });
 
@@ -765,6 +809,49 @@ export async function registerWhitelistRoutes(
         targetId: request.params.id,
         tenantId,
         payload: { count: dismissed },
+      });
+
+      return reply.send({ ok: true, dismissed });
+    },
+  );
+
+  /**
+   * דוחה בקשות לאישור אתר: הן נמחקות, והאתר נשאר חסום.
+   *
+   * נמחקות ולא מסומנות. מי שביקש שוב אחרי דחייה מבקש באמת שוב, וזה
+   * מידע; ההגנה מפני הצפה היא הדואר, שיוצא פעם ביממה לאתר.
+   */
+  app.post<{ Params: { id: string } }>(
+    "/api/portal/v1/devices/:id/whitelist/requests/dismiss",
+    { preHandler: tighten },
+    async (request, reply) => {
+      const session = request.portal!.session;
+      const parsed = dismissBody.safeParse(request.body);
+
+      if (!parsed.success) return reply.code(400).send({ error: "בקשה לא תקינה" });
+
+      const tenantId = await scope(session, request.params.id, reply);
+
+      if (tenantId === null) return reply;
+
+      const names = parsed.data.domains.map((d) => d.trim().toLowerCase());
+
+      const dismissed = await withTenant(pool, tenantId, async (tx) => {
+        if (!(await hasSiteRequests(tx))) return 0;
+
+        const r = await tx.query(
+          "DELETE FROM device_whitelist_requests WHERE device_id = $1 AND domain = ANY($2::text[])",
+          [request.params.id, names],
+        );
+
+        return r.rowCount ?? 0;
+      });
+
+      await audit(pool, session, {
+        action: "device.whitelist.requests_dismissed",
+        targetId: request.params.id,
+        tenantId,
+        payload: { domains: names.slice(0, 50), count: dismissed },
       });
 
       return reply.send({ ok: true, dismissed });

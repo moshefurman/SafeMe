@@ -7,9 +7,16 @@ import { buildEnvelope, envelopeFromStored, type Signer } from "../crypto/signin
 import type { Config } from "../config.ts";
 import { sampleReason, type DeviceSnapshot } from "../telemetry/retention.ts";
 import { canonicalTamperKind, describeTamper, severityFor, type Severity } from "../telemetry/severity.ts";
-import { MAX_OBSERVED_DOMAINS, OBSERVED_GRACE_MS, normalizeObserved } from "../policy/whitelist.ts";
+import {
+  MAX_OBSERVED_DOMAINS,
+  MAX_SITE_REQUESTS,
+  OBSERVED_GRACE_MS,
+  hasSiteRequests,
+  looksAdult,
+  normalizeObserved,
+} from "../policy/whitelist.ts";
 import { trackNetwork } from "../network/track.ts";
-import { raiseAlert, resolveAlert, type Notify } from "../notify/alerts.ts";
+import { deviceName, loadContext, raiseAlert, resolveAlert, sendToAll, type Notify } from "../notify/alerts.ts";
 import { buildUpdateOffer } from "../updates/offer.ts";
 import { isAtLeastAsStrict, type PolicyFloor } from "../policy/floor.ts";
 import { hwidHashHex } from "../crypto/challenge.ts";
@@ -142,6 +149,11 @@ const heartbeatBody = z.object({
  * פגום מדולג — בקשה שלמה שנדחית בגלל שורה אחת הייתה מאבדת את כל
  * השאר, והסוכן היה שולח אותה שוב ושוב.
  */
+/** בקשות לאישור אתר מדף החסימה. מעט, ושם בלבד. */
+const siteRequestsBody = z.object({
+  domains: z.array(z.string().max(253)).max(50),
+});
+
 const observedBody = z.object({
   domains: z.array(
     z.object({
@@ -1743,6 +1755,119 @@ export async function registerDeviceRoutes(
     if (accepted === null) return reply.send({ ok: true, ignored: true });
 
     return reply.send({ ok: true, accepted });
+  });
+
+  /**
+   * בקשות לאישור אתר, מדף החסימה שבמחשב.
+   *
+   * מי שיושב מול המחשב לחץ "בקש אישור" על אתר שאינו ברשימה. הבקשה
+   * נרשמת, ומי שמנהל את החשבון מקבל דואר ורואה אותה בפורטל. דבר
+   * כאן אינו מאשר: האישור הוא לחיצה בפורטל, עם בדיקת התוכן והנאמן
+   * כמו בכל הוספה.
+   *
+   * דואר יוצא פעם ביממה לכל אתר. לחיצות חוזרות על אותו כפתור
+   * נספרות, ואינן שולחות שוב.
+   *
+   * התשובה היא תמיד 200. סוכן שמקבל שגיאה מחזיר את הבקשות לתור
+   * ושולח שוב, ובקשה שהשרת אינו רוצה הייתה חוזרת לנצח.
+   */
+  app.post("/api/v1/whitelist/requests", { preHandler: requireDevice }, async (request, reply) => {
+    const device = request.device!;
+    const parsed = siteRequestsBody.safeParse(request.body);
+
+    if (!parsed.success) return reply.code(400).send({ error: "רשימת השמות אינה תקינה" });
+
+    const names = [...new Set(
+      parsed.data.domains
+        .map((d) => normalizeObserved(d))
+        // אתר שממילא אי אפשר לאשר אינו נרשם, ואינו שולח דואר.
+        .filter((d): d is string => d !== null && d.includes(".") && !looksAdult(d)),
+    )];
+
+    if (names.length === 0) return reply.send({ ok: true, accepted: 0 });
+
+    const outcome = await withTenant(pool, device.tenantId, async (tx) => {
+      if (!(await hasSiteRequests(tx))) return null;
+
+      const existing = await tx.query<{ domain: string }>(
+        "SELECT domain FROM device_whitelist_requests WHERE device_id = $1",
+        [device.deviceId],
+      );
+
+      // מעל התקרה שמות חדשים אינם נוספים; הקיימים ממשיכים להיספר.
+      const known = new Set(existing.rows.map((r) => r.domain));
+      let room = Math.max(0, MAX_SITE_REQUESTS - known.size);
+
+      const accepted = names.filter((n) => {
+        if (known.has(n)) return true;
+        if (room === 0) return false;
+
+        room--;
+        return true;
+      });
+
+      if (accepted.length === 0) return { accepted: 0, due: [] as string[], name: "", recipients: [] as string[] };
+
+      const r = await tx.query<{ domain: string; due: boolean }>(
+        `INSERT INTO device_whitelist_requests AS q (device_id, tenant_id, domain)
+         SELECT $1, $2, d FROM unnest($3::text[]) AS d
+         ON CONFLICT (device_id, domain) DO UPDATE
+            SET hits = q.hits + 1, last_requested_at = now()
+         RETURNING q.domain,
+                   (q.notified_at IS NULL OR q.notified_at < now() - interval '24 hours') AS due`,
+        [device.deviceId, device.tenantId, accepted],
+      );
+
+      const due = r.rows.filter((x) => x.due).map((x) => x.domain);
+
+      if (due.length > 0) {
+        await tx.query(
+          `UPDATE device_whitelist_requests SET notified_at = now()
+            WHERE device_id = $1 AND domain = ANY($2::text[])`,
+          [device.deviceId, due],
+        );
+      }
+
+      const context = due.length > 0 ? await loadContext(tx, device.tenantId) : null;
+
+      return {
+        accepted: accepted.length,
+        due,
+        name: due.length > 0 ? await deviceName(tx, device.deviceId) : "",
+        recipients: context?.recipients ?? [],
+      };
+    });
+
+    if (outcome === null) return reply.send({ ok: true, ignored: true });
+
+    if (notify !== null && outcome.due.length > 0 && outcome.recipients.length > 0) {
+      try {
+        await sendToAll(notify.mailer, {
+          to: "",
+          subject: outcome.due.length === 1
+            ? `Filter+: בקשה לאשר את האתר ${outcome.due[0]}`
+            : `Filter+: בקשה לאשר ${outcome.due.length} אתרים`,
+          body: [
+            "שלום,",
+            "",
+            `במחשב "${outcome.name}" ביקשו לאשר גלישה ${outcome.due.length === 1 ? "לאתר שאינו" : "לאתרים שאינם"} ברשימה הלבנה:`,
+            "",
+            ...outcome.due.map((d) => `  ${d}`),
+            "",
+            "האתר נשאר חסום עד שתאשרו אותו. כדי לאשר או לדחות, היכנסו למרכז הניהול,",
+            "פתחו את המחשב, ובחרו \"רשימה לבנה\". הבקשות מופיעות בראש המסך.",
+            "",
+            `מרכז הניהול: ${notify.portalUrl}`,
+            "",
+            "— Filter+",
+          ].join("\n"),
+        }, outcome.recipients);
+      } catch (error) {
+        app.log.warn({ err: error, deviceId: device.deviceId }, "דואר על בקשת אישור אתר נכשל");
+      }
+    }
+
+    return reply.send({ ok: true, accepted: outcome.accepted });
   });
 
   /**

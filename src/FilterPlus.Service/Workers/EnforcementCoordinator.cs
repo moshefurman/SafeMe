@@ -215,6 +215,16 @@ public sealed class EnforcementCoordinator
         if (!sent) _gate.RestoreObserved(observed);
     }
 
+    /// <summary>שולח לשרת את האתרים שביקשו לאשר מדף החסימה.</summary>
+    public async Task ReportSiteRequestsAsync(IManagementServerClient server, CancellationToken ct)
+    {
+        var requests = _gate.DrainRequests();
+
+        if (requests.Count == 0) return;
+
+        if (!await server.SendSiteRequestsAsync(requests, ct)) _gate.RestoreRequests(requests);
+    }
+
     /// <summary>תקרת משך לנעילה יזומה יחידה. ראה MaxLockout למטה.</summary>
     public const int MaxLockoutMinutes = 24 * 60;
 
@@ -320,7 +330,21 @@ public sealed class EnforcementCoordinator
             var leftWhitelist = false;
 
             var br = policy.Enforcement.Browser;
-            var installExtension = br.YouTubeAudioOnly || br.YouTubeHideThumbnails || br.AiSafeMode;
+            /*
+             * דף החסימה של הרשימה הלבנה מוצג על ידי התוסף.
+             *
+             * לכן רשימה פעילה מתקינה את התוסף גם בלי סינון יוטיוב או
+             * AI. בלמידה הכול פתוח, והתוסף מקבל "לא פעילה" כדי שלא
+             * יציג דף חסימה על כתובת שהוקלדה בשגיאה.
+             */
+            var wl = policy.Enforcement.Whitelist;
+            var blockPage = WhitelistActive(policy) && wl.Enabled;
+
+            _browser.SetBlockPage(
+                blockPage && !WhitelistLearning(policy),
+                blockPage ? wl.Domains.Concat(wl.SystemDomains).ToList() : []);
+
+            var installExtension = br.YouTubeAudioOnly || br.YouTubeHideThumbnails || br.AiSafeMode || blockPage;
             _browser.Enforce(installExtension, br.YouTubeAudioOnly, br.YouTubeHideThumbnails, br.YouTubeAllowedChannels, br.AiSafeMode, br.AiBlockedKeywords);
 
             SyncDnsGate();

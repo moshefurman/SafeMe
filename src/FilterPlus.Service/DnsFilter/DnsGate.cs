@@ -76,6 +76,11 @@ public sealed class DnsGate : IDisposable
 
     private readonly ConcurrentDictionary<string, int> _observed = new(StringComparer.Ordinal);
 
+    /// <summary>אתרים שביקשו לאשר מדף החסימה, ועוד לא נשלחו לשרת.</summary>
+    private readonly ConcurrentDictionary<string, byte> _requests = new(StringComparer.Ordinal);
+
+    private const int MaxRequests = 50;
+
     private (DateTime At, List<IPAddress> Servers) _systemResolvers = (DateTime.MinValue, []);
 
     /// <summary>חלון הלמידה נגמר. מי שמחזיק את תוכנית האכיפה צריך לבנות אותה מחדש.</summary>
@@ -334,6 +339,25 @@ public sealed class DnsGate : IDisposable
         }
 
         return drained;
+    }
+
+    /// <summary>האתרים שביקשו לאשר מדף החסימה מאז הפעם הקודמת.</summary>
+    public List<string> DrainRequests()
+    {
+        var drained = new List<string>();
+
+        foreach (var name in _requests.Keys.ToList())
+        {
+            if (_requests.TryRemove(name, out _)) drained.Add(name);
+        }
+
+        return drained;
+    }
+
+    /// <summary>מחזיר בקשות שלא הצליחו להישלח.</summary>
+    public void RestoreRequests(IEnumerable<string> names)
+    {
+        foreach (var name in names) _requests.TryAdd(name, 0);
     }
 
     /// <summary>מחזיר מה שלא הצליח להישלח, כדי שלא ילך לאיבוד בניתוק.</summary>
@@ -716,6 +740,29 @@ public sealed class DnsGate : IDisposable
             return type == DnsWire.TypeA
                 ? DnsWire.BuildAddress(query, questionEnd, ListenAddress, ttl: 1)
                 : DnsWire.BuildEmpty(query, questionEnd, DnsWire.RcodeOk);
+        }
+
+        /*
+         * בקשה לאשר אתר, מדף החסימה. ראה SiteRequestName.
+         *
+         * נבדק לפני הרשימה: השם יושב תחת filterplus.co.il, שתמיד
+         * מותר, והיה נשלח הלאה כשאלה רגילה. התשובה תמיד "אין שם
+         * כזה", ושום כתובת אינה נפתחת.
+         *
+         * נרשם רק כשהרשימה פעילה והאתר באמת אינו בה. בלמידה הכול
+         * פתוח, ואין מה לבקש.
+         */
+        if (SiteRequestName.IsRequestName(name))
+        {
+            if (config.Rule.Enabled
+                && SiteRequestName.TryParse(name, out var asked)
+                && !config.Allowed.Matches(asked)
+                && (_requests.Count < MaxRequests || _requests.ContainsKey(asked)))
+            {
+                _requests.TryAdd(asked, 0);
+            }
+
+            return DnsWire.BuildEmpty(query, questionEnd, DnsWire.RcodeNameError);
         }
 
         var listed = config.Allowed.Matches(name);

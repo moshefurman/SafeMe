@@ -61,6 +61,32 @@ export const MAX_OBSERVED_DOMAINS = 5000;
 /** אחרי סוף הלמידה הסוכן עוד רשאי לשלוח את מה שצבר. */
 export const OBSERVED_GRACE_MS = 10 * 60 * 1000;
 
+/** תקרת הבקשות הפתוחות למחשב, מדף החסימה. */
+export const MAX_SITE_REQUESTS = 200;
+
+let requestsReady = false;
+let requestsCheckedAt = 0;
+
+/**
+ * האם טבלת הבקשות (0055) קיימת.
+ *
+ * המיגרציות מורצות ביד, והקוד עולה לפניהן. "קיימת" נשמר לתמיד,
+ * "חסרה" נבדק שוב אחרי חצי דקה.
+ */
+export async function hasSiteRequests(
+  tx: { query: pg.ClientBase["query"] },
+): Promise<boolean> {
+  if (requestsReady) return true;
+  if (Date.now() - requestsCheckedAt < 30_000) return false;
+
+  const r = await tx.query("SELECT 1 WHERE to_regclass('device_whitelist_requests') IS NOT NULL");
+
+  requestsReady = r.rows.length > 0;
+  requestsCheckedAt = Date.now();
+
+  return requestsReady;
+}
+
 // ---------------------------------------------------------------- נרמול
 
 const LABEL = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;

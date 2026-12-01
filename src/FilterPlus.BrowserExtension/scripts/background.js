@@ -290,6 +290,68 @@ function evaluateTab(tabId) {
   });
 }
 
+/* ───────────────────────────── דף החסימה של הרשימה הלבנה */
+
+/*
+ * התוסף אינו חוסם אתרים. במחשב ברשימה לבנה הסוכן עונה "אין שם כזה"
+ * על כל אתר שאינו ברשימה, והדפדפן מציג שגיאת חיבור. כאן השגיאה
+ * מוחלפת בדף שמסביר מה קרה.
+ *
+ * הדף מוצג רק כשהניווט באמת נכשל, וגם האתר אינו ברשימה. כך אתר
+ * מאושר שנפל בגלל תקלת רשת נשאר עם שגיאת הדפדפן הרגילה, ואתר
+ * שהסוכן פתח לעולם אינו מוחלף בדף חסימה.
+ */
+
+var BLOCK_ERRORS = [
+  'net::ERR_NAME_NOT_RESOLVED',
+  'net::ERR_ADDRESS_UNREACHABLE',
+  'net::ERR_CONNECTION_REFUSED',
+  'net::ERR_CONNECTION_TIMED_OUT',
+  'net::ERR_CONNECTION_RESET',
+  'net::ERR_NETWORK_ACCESS_DENIED'
+];
+
+function onWhitelist(host, domains) {
+  for (var i = 0; i < domains.length; i++) {
+    var d = String(domains[i]).toLowerCase();
+    if (host === d || host.slice(-(d.length + 1)) === '.' + d) return true;
+  }
+  return false;
+}
+
+function handleNavigationError(details) {
+  if (details.frameId !== 0) return;
+  if (BLOCK_ERRORS.indexOf(details.error) === -1) return;
+
+  var host;
+  try {
+    var u = new URL(details.url);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return;
+    host = u.hostname.toLowerCase();
+  } catch (e) {
+    return;
+  }
+
+  // כתובת IP, או שם בלי נקודה (מחשב ברשת המקומית): לא אתר שמאשרים.
+  if (host.indexOf('.') === -1 || /^[0-9.]+$/.test(host) || host.indexOf(':') !== -1) return;
+
+  chrome.storage.managed.get(['whitelistActive', 'whitelistDomains'], function (items) {
+    if (chrome.runtime.lastError || !items || items.whitelistActive !== true) return;
+    if (onWhitelist(host, parseChannels(items.whitelistDomains))) return;
+
+    var page = chrome.runtime.getURL('blocked.html') +
+      '?h=' + encodeURIComponent(host) + '&u=' + encodeURIComponent(details.url);
+
+    chrome.tabs.update(details.tabId, { url: page }).catch(function () {});
+  });
+}
+
+try {
+  chrome.webNavigation.onErrorOccurred.addListener(handleNavigationError);
+} catch (e) {
+  // דפדפן שלא נתן את ההרשאה: שאר התוסף ממשיך לעבוד.
+}
+
 /* ───────────────────────────── אירועים */
 
 chrome.runtime.onInstalled.addListener(function () { clearAllowRules().catch(function () {}); refresh(); });

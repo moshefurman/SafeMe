@@ -517,6 +517,7 @@ public sealed class HeartbeatWorker : BackgroundService
 
         // מה שנצפה בלמידה יוצא עם כל פעימה שהצליחה.
         await _enforcement.ReportObservedAsync(_server, ct);
+        await _enforcement.ReportSiteRequestsAsync(_server, ct);
 
 
         _deviceStore.Update(state =>

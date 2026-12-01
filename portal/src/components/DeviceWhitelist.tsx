@@ -37,12 +37,21 @@ interface ObservedDomain {
   approved: boolean;
 }
 
+/** אתר שביקשו לאשר מדף החסימה שבמחשב. */
+interface SiteRequest {
+  domain: string;
+  hits: number;
+  requestedAt: string;
+}
+
 interface WhitelistView {
   enabled: boolean;
   learningUntil: string | null;
   serverTime: string;
   domains: ApprovedDomain[];
   observed: ObservedDomain[];
+  /** חסר בשרת שעוד לא עודכן. */
+  requests?: SiteRequest[];
   systemDomains: string[];
   maxDomains: number;
 }
@@ -250,6 +259,30 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
     void run(() => submit(domains, "learned"), "האישור נכשל");
   };
 
+  /** מאשר בקשות מדף החסימה. עובר את אותה בדיקת תוכן כמו כל הוספה. */
+  const approveRequests = (domains: string[]) => {
+    if (domains.length === 0) return;
+
+    void run(async () => {
+      const r = await api.post<AddResponse>(`${base}/domains`, { domains, source: "manual" });
+
+      setRejected(r.results.filter((x) => !x.ok));
+
+      if (r.added === 0) return null;
+
+      return `${r.added === 1 ? "אתר אחד נוסף" : `${r.added} אתרים נוספו`}. ${r.note ?? ""}`;
+    }, "האישור נכשל");
+  };
+
+  const dismissRequests = (domains: string[]) => {
+    if (domains.length === 0) return;
+
+    void run(async () => {
+      await api.post(`${base}/requests/dismiss`, { domains });
+      return null;
+    }, "הדחייה נכשלה");
+  };
+
   const removeDomain = (id: string) =>
     void run(async () => (await api.del<{ note: string }>(`${base}/domains/${id}`)).note, "ההסרה נכשלה");
 
@@ -321,6 +354,7 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
     );
   }
 
+  const requests = view.requests ?? [];
   const chosen = [...selected];
 
   // כל מה שעוד אפשר לסמן, בכל הקבוצות.
@@ -370,6 +404,52 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
           הרשימה ריקה, ולכן המחשב אינו פותח כרגע שום אתר מלבד מרכז הניהול של Filter+‎.
           הוסיפו אתרים למטה, או הפעילו למידה.
         </p>
+      )}
+
+      {/* ─────────────────────────────── בקשות מדף החסימה */}
+
+      {requests.length > 0 && (
+        <section className="wl-section wl-requests">
+          <h3>
+            בקשות מהמחשב
+            <span className="muted small"> · {requests.length}</span>
+          </h3>
+
+          <p className="muted small">
+            אתרים שביקשו לאשר מדף החסימה שבמחשב. הם חסומים עד שתאשרו.
+          </p>
+
+          {requests.length > 1 && (
+            <div className="wl-actions wl-bar">
+              <button disabled={busy} onClick={() => approveRequests(requests.map((q) => q.domain))}>
+                אשר הכול
+              </button>
+              <button
+                className="ghost"
+                disabled={busy}
+                onClick={() => dismissRequests(requests.map((q) => q.domain))}
+              >
+                דחה הכול
+              </button>
+            </div>
+          )}
+
+          <ul className="wl-list">
+            {requests.map((q) => (
+              <li key={q.domain}>
+                <span className="wl-domain" dir="ltr">{q.domain}</span>
+                <span className="muted small">
+                  {new Date(q.requestedAt).toLocaleString("he-IL", { dateStyle: "short", timeStyle: "short" })}
+                  {q.hits > 1 ? ` · ${q.hits} בקשות` : ""}
+                </span>
+                <button disabled={busy} onClick={() => approveRequests([q.domain])}>אשר</button>
+                <button className="ghost" disabled={busy} onClick={() => dismissRequests([q.domain])}>
+                  דחה
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {/* ─────────────────────────────── האתרים המאושרים */}

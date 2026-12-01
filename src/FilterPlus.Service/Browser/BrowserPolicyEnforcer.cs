@@ -56,6 +56,30 @@ public sealed class BrowserPolicyEnforcer
                        ?? "omoghjemibdpdpfdnbfajkejbfhhcogp";
     }
 
+    private bool _blockPageActive;
+    private bool _blockPageWanted;
+    private string _blockPageDomains = "[]";
+
+    /// <summary>האם Enforce כבר רץ פעם אחת מאז עליית השירות.</summary>
+    public bool Configured { get; private set; }
+
+    /// <summary>האם הרשימה הלבנה דורשת את התוסף, בשביל דף החסימה.</summary>
+    public bool BlockPageWanted => _blockPageWanted;
+
+    /// <summary>
+    /// מה התוסף צריך לדעת על הרשימה הלבנה. נכתב ב-Enforce הבא.
+    ///
+    /// התוסף אינו חוסם דבר: החסימה היא של שרת השמות ושל WFP. הוא
+    /// מקבל את הרשימה רק כדי לדעת מתי ניווט שנכשל הוא "אינו ברשימה"
+    /// ולא תקלת רשת, ואז להציג דף חסימה במקום שגיאת הדפדפן.
+    /// </summary>
+    public void SetBlockPage(bool active, IReadOnlyList<string> domains)
+    {
+        _blockPageActive = active;
+        _blockPageWanted = active || domains.Count > 0;
+        _blockPageDomains = JsonSerializer.Serialize(domains);
+    }
+
     private const string ChromeManagedPath =
         @"SOFTWARE\Policies\Google\Chrome\3rdparty\extensions\{0}\policy";
 
@@ -79,6 +103,7 @@ public sealed class BrowserPolicyEnforcer
         var channels = JsonSerializer.Serialize(allowedChannels ?? Array.Empty<string>());
         var keywords = JsonSerializer.Serialize(aiBlockedKeywords ?? Array.Empty<string>());
         _last = (audioOnly, hideThumbnails, allowedChannels, aiSafeMode, aiBlockedKeywords);
+        Configured = true;
 
         EnforceForBrowser(ChromeForcelistPath, "Chrome", install);
         EnforceForBrowser(EdgeForcelistPath, "Edge", install);
@@ -218,6 +243,9 @@ public sealed class BrowserPolicyEnforcer
             // בדיוק כמו הבוליאנים, בלי תלות בייצוג רשימות ברישום.
             key.SetValue("allowedChannels", channelsJson, RegistryValueKind.String);
             key.SetValue("aiBlockedKeywords", keywordsJson, RegistryValueKind.String);
+
+            key.SetValue("whitelistActive", _blockPageActive ? 1 : 0, RegistryValueKind.DWord);
+            key.SetValue("whitelistDomains", _blockPageDomains, RegistryValueKind.String);
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException)
         {

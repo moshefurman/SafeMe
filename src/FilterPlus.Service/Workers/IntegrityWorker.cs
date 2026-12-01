@@ -281,7 +281,13 @@ public sealed class IntegrityWorker : BackgroundService
         try
         {
             var br = _policy.Current.Enforcement.Browser;
-            var wanted = br.YouTubeAudioOnly || br.YouTubeHideThumbnails || br.AiSafeMode;
+            // לפני ההערכה הראשונה של האכיפה לא ידוע אם הרשימה הלבנה
+            // דורשת את התוסף, ובדיקה כאן הייתה מסירה אותו ומדווחת על שיבוש.
+            if (!_browser.Configured) return;
+
+            // רשימה לבנה פעילה מתקינה את התוסף בשביל דף החסימה.
+            var wanted = br.YouTubeAudioOnly || br.YouTubeHideThumbnails || br.AiSafeMode
+                         || _browser.BlockPageWanted;
             _browser.VerifyAndRestore(wanted);
         }
         catch (Exception ex)

@@ -201,6 +201,9 @@ public interface IManagementServerClient
 
     /// <summary>שולח את השמות שנצפו בחלון הלמידה של הרשימה הלבנה.</summary>
     Task<bool> SendObservedDomainsAsync(IReadOnlyList<ObservedDomain> domains, CancellationToken ct);
+
+    /// <summary>שולח את האתרים שביקשו לאשר מדף החסימה.</summary>
+    Task<bool> SendSiteRequestsAsync(IReadOnlyList<string> domains, CancellationToken ct);
 }
 
 /// <summary>שם שנפתר בזמן הלמידה, וכמה פעמים.</summary>

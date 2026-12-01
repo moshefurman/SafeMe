@@ -273,6 +273,29 @@ public sealed class ManagementServerClient : IManagementServerClient
         }
     }
 
+    public async Task<bool> SendSiteRequestsAsync(IReadOnlyList<string> domains, CancellationToken ct)
+    {
+        if (domains.Count == 0) return true;
+
+        try
+        {
+            using var client = CreateClient();
+
+            using var response = await client.PostAsJsonAsync(
+                "api/v1/whitelist/requests", new { domains }, FilterPlusJson.Options, ct);
+
+            // שרת שעוד אינו מכיר את הנתיב עונה 404. אין טעם לשמור
+            // את הבקשות ולשלוח אותן שוב בכל פעימה.
+            return response.IsSuccessStatusCode
+                   || response.StatusCode == System.Net.HttpStatusCode.NotFound;
+        }
+        catch (Exception ex)
+        {
+            _log.LogDebug(ex, "שליחת בקשות לאישור אתר נכשלה.");
+            return false;
+        }
+    }
+
     public async Task<bool> ReportUninstalledAsync(CancellationToken ct)
     {
         try
