@@ -72,7 +72,8 @@ public static class EgressPlanner
     /// </summary>
     public static readonly string[] BaselineBlockedBrowsers =
     [
-        "firefox.exe", "brave.exe", "vivaldi.exe", "opera.exe",
+        // Brave אינו כאן: התוסף מותקן גם בו, מחנות Chrome.
+        "firefox.exe", "vivaldi.exe", "opera.exe",
         "operagx.exe", "waterfox.exe", "basilisk.exe", "palemoon.exe",
         "seamonkey.exe", "librewolf.exe", "floorp.exe", "thorium.exe",
         "chromium.exe", "iron.exe", "slimjet.exe", "maxthon.exe",

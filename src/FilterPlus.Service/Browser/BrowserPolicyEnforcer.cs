@@ -23,11 +23,25 @@ namespace FilterPlus.Service.Browser;
 [SupportedOSPlatform("windows")]
 public sealed class BrowserPolicyEnforcer
 {
-    private const string ChromeForcelistPath =
-        @"SOFTWARE\Policies\Google\Chrome\ExtensionInstallForcelist";
+    /// <summary>
+    /// הדפדפנים שהתוסף מותקן בהם, לפי שורש המדיניות של כל אחד ברישום.
+    ///
+    /// Brave בנוי על Chromium: הוא קורא מדיניות באותו מבנה, משורש
+    /// משלו, ומתקין תוספים מחנות Chrome. Edge מתקין בכפייה מהחנות
+    /// של Chrome רק במחשב בדומיין; במחשב רגיל הוא מתעלם מההוראה,
+    /// ועד שהתוסף יפורסם גם בחנות של Edge הוא אינו מותקן שם.
+    /// </summary>
+    private static readonly (string Name, string Root)[] Browsers =
+    [
+        ("Chrome", @"SOFTWARE\Policies\Google\Chrome"),
+        ("Edge", @"SOFTWARE\Policies\Microsoft\Edge"),
+        ("Brave", @"SOFTWARE\Policies\BraveSoftware\Brave"),
+    ];
 
-    private const string EdgeForcelistPath =
-        @"SOFTWARE\Policies\Microsoft\Edge\ExtensionInstallForcelist";
+    private static string ForcelistPath(string root) => root + @"\ExtensionInstallForcelist";
+
+    private static string ManagedPath(string root, string extensionId) =>
+        $@"{root}\3rdparty\extensions\{extensionId}\policy";
 
     /// <summary>
     /// מזהה התוסף.
@@ -107,12 +121,6 @@ public sealed class BrowserPolicyEnforcer
         _blockPageDomains = JsonSerializer.Serialize(domains);
     }
 
-    private const string ChromeManagedPath =
-        @"SOFTWARE\Policies\Google\Chrome\3rdparty\extensions\{0}\policy";
-
-    private const string EdgeManagedPath =
-        @"SOFTWARE\Policies\Microsoft\Edge\3rdparty\extensions\{0}\policy";
-
     private string ForcelistEntry => $"{_extensionId};{_updateUrl}";
 
     /// <summary>
@@ -132,20 +140,16 @@ public sealed class BrowserPolicyEnforcer
         _last = (audioOnly, hideThumbnails, allowedChannels, aiSafeMode, aiBlockedKeywords);
         Configured = true;
 
-        EnforceForBrowser(ChromeForcelistPath, "Chrome", install);
-        EnforceForBrowser(EdgeForcelistPath, "Edge", install);
-
-        foreach (var id in PolicyIds)
+        foreach (var (name, root) in Browsers)
         {
-            if (install)
+            EnforceForBrowser(ForcelistPath(root), name, install);
+
+            foreach (var id in PolicyIds)
             {
-                WriteManagedStorage(string.Format(ChromeManagedPath, id), "Chrome", audioOnly, hideThumbnails, channels, aiSafeMode, keywords);
-                WriteManagedStorage(string.Format(EdgeManagedPath, id), "Edge", audioOnly, hideThumbnails, channels, aiSafeMode, keywords);
-            }
-            else
-            {
-                RemoveManagedStorage(string.Format(ChromeManagedPath, id), "Chrome");
-                RemoveManagedStorage(string.Format(EdgeManagedPath, id), "Edge");
+                if (install)
+                    WriteManagedStorage(ManagedPath(root, id), name, audioOnly, hideThumbnails, channels, aiSafeMode, keywords);
+                else
+                    RemoveManagedStorage(ManagedPath(root, id), name);
             }
         }
     }
@@ -155,8 +159,7 @@ public sealed class BrowserPolicyEnforcer
     /// </summary>
     public bool Verify(bool shouldBeInstalled)
     {
-        return VerifyBrowser(ChromeForcelistPath, shouldBeInstalled)
-            && VerifyBrowser(EdgeForcelistPath, shouldBeInstalled);
+        return Browsers.All(b => VerifyBrowser(ForcelistPath(b.Root), shouldBeInstalled));
     }
 
     /// <summary>
