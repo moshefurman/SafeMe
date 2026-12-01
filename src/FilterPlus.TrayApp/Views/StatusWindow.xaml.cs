@@ -211,11 +211,11 @@ public partial class StatusWindow : Window
     private async void OnCheckClick(object sender, RoutedEventArgs e) => await RunCheckAsync();
 
     /// <summary>
-    /// מריץ את הסנכרון המלא. בזמן הריצה מוצג סימן פעילות בלבד,
+    /// מריץ את הרענון המלא. בזמן הריצה מוצג סימן פעילות בלבד,
     /// ובסופה רק מה שלא בוצע, אם היה כזה.
     ///
     /// נקרא גם מתפריט המגש ומתפריט התג: הם פותחים את החלון הזה
-    /// ומפעילים את הסנכרון בו.
+    /// ומפעילים את הרענון בו.
     /// </summary>
     public async Task RunCheckAsync()
     {
@@ -223,7 +223,7 @@ public partial class StatusWindow : Window
 
         _checking = true;
         CheckButton.IsEnabled = false;
-        FooterText.Text = "מסנכרן…";
+        FooterText.Text = "מרענן…";
 
         _log.Clear();
         LogPanel.Visibility = Visibility.Collapsed;
@@ -237,11 +237,11 @@ public partial class StatusWindow : Window
                 if (CheckLog.IsProblem(line)) AddLogLine(line);
             });
 
-            if (!ran) AddLogLine("סנכרון אחר כבר רץ. יש לחכות שיסתיים.");
+            if (!ran) AddLogLine("רענון אחר כבר רץ. יש לחכות שיסתיים.");
         }
         catch (Exception)
         {
-            AddLogLine("הסנכרון נקטע בגלל תקלה.");
+            AddLogLine("הרענון נקטע בגלל תקלה.");
         }
         finally
         {

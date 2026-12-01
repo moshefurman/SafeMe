@@ -22,7 +22,7 @@
         רשימת כשלים ארוכה במיוחד לא יגלשו מחוץ למסך — ורק אז, כמוצא
         אחרון, הגלילה חוזרת.
 
-        הכפתורים מחוץ לאזור הגליל במכוון: "סנכרן עכשיו" ו"סגור"
+        הכפתורים מחוץ לאזור הגליל במכוון: "רענן עכשיו" ו"סגור"
         צריכים להיות במקום קבוע.
     -->
     <Grid Margin="18">
@@ -131,9 +131,9 @@
         </Border>
 
         <!--
-            מה לא בוצע בסנכרון האחרון.
+            מה לא בוצע ברענון האחרון.
 
-            מוסתר כל עוד הסנכרון מצליח. בזמן הסנכרון מוצג רק סימן
+            מוסתר כל עוד הרענון מצליח. בזמן הרענון מוצג רק סימן
             פעילות ליד הכפתור, והתוצאה נראית בחלון עצמו. היומן המלא
             שהתמלא כאן שורה אחר שורה היה רעש למי שרק רצה לדעת
             שזה נגמר.
@@ -143,7 +143,7 @@
             <StackPanel>
                 <TextBlock Style="{StaticResource H1}" FontSize="14"
                            Foreground="{StaticResource StatusBad}"
-                           Text="הסנכרון לא הושלם" Margin="0,0,0,10" />
+                           Text="הרענון לא הושלם" Margin="0,0,0,10" />
 
                 <ItemsControl x:Name="LogList">
                     <ItemsControl.ItemTemplate>
@@ -171,13 +171,13 @@
                 ולכן הם נאמרים כאן, תמיד.
             -->
             <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"
-                       Text="הסנכרון מביא מהשרת את ההגדרות העדכניות של החשבון, ואז בודק מחדש אם המחשב מחובר דרך אינטרנט מסונן. כדאי לסנכרן אחרי שינוי בפורטל, או כשהמצב שמוצג כאן לא נראה נכון." />
+                       Text="הרענון מביא מהשרת את ההגדרות העדכניות של החשבון, ואז בודק מחדש אם המחשב מחובר דרך אינטרנט מסונן. כדאי לרענן אחרי שינוי בפורטל, או כשהמצב שמוצג כאן לא נראה נכון." />
 
           <StackPanel Orientation="Horizontal">
-            <Button x:Name="CheckButton" Content="סנכרן עכשיו" Click="OnCheckClick" />
+            <Button x:Name="CheckButton" Content="רענן עכשיו" Click="OnCheckClick" />
             <Button Content="סגור" Margin="8,0,0,0" Click="OnCloseClick" />
 
-            <!-- סימן פעילות: מסתובב כל עוד הסנכרון רץ. -->
+            <!-- סימן פעילות: מסתובב כל עוד הרענון רץ. -->
             <Grid x:Name="Spinner" Width="18" Height="18" Margin="12,0,0,0"
                   VerticalAlignment="Center" Visibility="Collapsed"
                   RenderTransformOrigin="0.5,0.5">

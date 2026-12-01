@@ -619,7 +619,7 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
 
         <p className="wl-hint small">
           <b>שימו לב:</b> המחשב מתעדכן מהשרת אחת לשלוש דקות, ולכן הלמידה מתחילה אצלו עד שלוש
-          דקות אחרי הלחיצה. כדי להתחיל מיד, לחצו <b>"רענן מהשרת"</b> ב-Filter+‎ שליד השעון,
+          דקות אחרי הלחיצה. כדי להתחיל מיד, לחצו <b>"רענן עכשיו"</b> ב-Filter+‎ שליד השעון,
           במחשב עצמו.
         </p>
       </section>
