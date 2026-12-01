@@ -398,7 +398,6 @@
   grid-template-columns: 1fr 1fr;
   gap: clamp(14px, 2vw, 28px);
   text-align: start;
-  margin-bottom: var(--lp-step);
 }
 
 .lp-open-card {
@@ -426,8 +425,6 @@
   max-width: none;
   margin: 0;
 }
-
-.lp-open .lp-cta-row { justify-content: center; }
 
 @media (max-width: 760px) {
   .lp-open-grid { grid-template-columns: 1fr; }

@@ -377,13 +377,6 @@ export function Landing({
               </article>
             </div>
 
-            <div className="lp-cta-row">
-              {/* קישור עוגן היה גורר את הדף במאונך. כאן זה מעבר לוח. */}
-              <button className="lp-btn" onClick={() => goTo(2)}>
-                מה מקבלים
-              </button>
-            </div>
-
             <p className="lp-fineprint">
               ל-Windows 10 ומעלה. ההתקנה לוקחת דקות ספורות, ואין צורך בפרטי
               תשלום כדי להתחיל.
