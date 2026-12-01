@@ -48,14 +48,14 @@ const ACTION: Record<FloorSpec["onRedAction"], string> = {
  */
 function whenUnfiltered(floor: FloorSpec): string {
   if (floor.mode === "enforce" && floor.onRedAction === "lockout") {
-    return "המחשב נדרש לגלוש דרך חיבור מסונן. כשהחיבור אינו מסונן, הגלישה נחסמת עד שהוא חוזר לחיבור מסונן.";
+    return "חסימה. במקרה של חיבור לא מסונן, הגלישה נחסמת עד לחזרה לחיבור מסונן.";
   }
 
   if (floor.mode === "monitor" || floor.onRedAction === "none") {
-    return "אין דרישה שחוסמת. כשהחיבור אינו מסונן, המחשב מדווח על כך לחשבון והגלישה נמשכת.";
+    return "ללא חסימה. במקרה של חיבור לא מסונן, הגלישה נמשכת ונשלח דיווח לחשבון.";
   }
 
-  return "כשהחיבור אינו מסונן מוצגת התראה במחשב, והחשבון מקבל דיווח. הגלישה נמשכת.";
+  return "התראה בלבד. במקרה של חיבור לא מסונן, מוצגת התראה במחשב, הגלישה נמשכת ונשלח דיווח לחשבון.";
 }
 
 /** רצפה מהמסד, שעשויה להיות חלקית. שדה חסר מוצג כברירת המחדל שהסוכן מניח. */
@@ -149,8 +149,7 @@ export function DeviceFloor({
 
       <div className="panel-body wl">
         <p className="muted small">
-          מה שהמחשב הזה נדרש לעמוד בו. הדרישות נקבעו כשהמחשב הותקן. בהגדרות אפשר
-          להחמיר מעליהן, ואי אפשר להקל מהן מהאתר.
+          תנאי הסף שנקבעו בהתקנה. בהגדרות ניתן להחמיר אותם, אך לא להקל בהם.
         </p>
 
         {/*
@@ -167,9 +166,10 @@ export function DeviceFloor({
           <li>
             <b>ציון סינון</b>
             <span>
-              החיבור נחשב מסונן מציון {current.minScoreForGreen} ומעלה, מתוך 100. מתחת
-              ל-{current.minScoreForYellow} הוא נחשב לא מסונן, ובין שני המספרים סינון חלקי.
-              הציון נקבע לפי הבדיקות שהתוכנה מריצה על החיבור.
+              {current.minScoreForGreen} ומעלה – מסונן
+              {" | "}{current.minScoreForYellow}–{current.minScoreForGreen - 1} – חלקי
+              {" | "}מתחת ל-{current.minScoreForYellow} – לא מסונן.
+              {" "}הציון (מתוך 100) נקבע אוטומטית לפי בדיקות התוכנה.
             </span>
           </li>
 
@@ -177,8 +177,8 @@ export function DeviceFloor({
             <b>ספק סינון</b>
             <span>
               {current.requireProvider.length === 0
-                ? "כל ספק סינון מוכר מתקבל."
-                : <>המחשב חייב להיות מחובר דרך: <span dir="ltr">{current.requireProvider.join(", ")}</span>.</>}
+                ? "כל ספק סינון המוכר במערכת מתקבל."
+                : <>נדרש חיבור דרך: <span dir="ltr">{current.requireProvider.join(", ")}</span>.</>}
             </span>
           </li>
         </ul>
@@ -186,7 +186,7 @@ export function DeviceFloor({
         <p className="wl-hint small">
           {platform
             ? "הקלה נמסרת למחשב בדיווח הבא שלו, והוא מאמת אותה בעצמו לפני שהיא נכנסת לתוקף."
-            : "כדי להקל את הדרישות פונים לתמיכה. ההקלה נכנסת לתוקף רק אחרי שהמחשב עצמו מאשר אותה."}
+            : "להקלה בדרישות יש לפנות לתמיכה. השינוי ייכנס לתוקף רק לאחר אישור מתוך המחשב עצמו."}
         </p>
 
         {note  !== null && <p className="muted">{note}</p>}
