@@ -48,14 +48,14 @@ const ACTION: Record<FloorSpec["onRedAction"], string> = {
  */
 function whenUnfiltered(floor: FloorSpec): string {
   if (floor.mode === "enforce" && floor.onRedAction === "lockout") {
-    return "הגלישה נחסמת, עד שהמחשב חוזר לחיבור מסונן.";
+    return "המחשב נדרש לגלוש דרך חיבור מסונן. כשהחיבור אינו מסונן, הגלישה נחסמת עד שהוא חוזר לחיבור מסונן.";
   }
 
   if (floor.mode === "monitor" || floor.onRedAction === "none") {
-    return "המחשב מדווח על כך לחשבון. הגלישה אינה נחסמת.";
+    return "אין דרישה שחוסמת. כשהחיבור אינו מסונן, המחשב מדווח על כך לחשבון והגלישה נמשכת.";
   }
 
-  return "מוצגת התראה במחשב, והחשבון מקבל דיווח. הגלישה אינה נחסמת.";
+  return "כשהחיבור אינו מסונן מוצגת התראה במחשב, והחשבון מקבל דיווח. הגלישה נמשכת.";
 }
 
 /** רצפה מהמסד, שעשויה להיות חלקית. שדה חסר מוצג כברירת המחדל שהסוכן מניח. */
@@ -138,19 +138,19 @@ export function DeviceFloor({
   }
 
   return (
-    <div className="panel" style={{ marginBottom: 16 }}>
+    <div className="panel" style={{ marginBottom: 18 }}>
       <div className="panel-head">
-        <h2>הגנת מינימום</h2>
+        <h2>דרישות מינימום</h2>
 
         {platform && !editing
-          ? <button className="ghost" onClick={begin}>הקלת ההגנה</button>
+          ? <button className="ghost" onClick={begin}>הקלת הדרישות</button>
           : !platform && <span className="tag">להצגה בלבד</span>}
       </div>
 
       <div className="panel-body wl">
         <p className="muted small">
-          זו רמת ההגנה שנקבעה למחשב כשהותקן. בשאר ההגדרות אפשר להחמיר מעליה, אבל אי אפשר
-          להקל ממנה: גם מי שהשיג גישה לחשבון אינו יכול לכבות אותה מהאתר.
+          מה שהמחשב הזה נדרש לעמוד בו. הדרישות נקבעו כשהמחשב הותקן. בהגדרות אפשר
+          להחמיר מעליהן, ואי אפשר להקל מהן מהאתר.
         </p>
 
         {/*
@@ -160,21 +160,21 @@ export function DeviceFloor({
         */}
         <ul className="info-list">
           <li>
-            <b>כשהחיבור אינו מסונן</b>
+            <b>חיבור מסונן</b>
             <span>{whenUnfiltered(current)}</span>
           </li>
 
           <li>
-            <b>מתי החיבור נחשב מסונן</b>
+            <b>ציון סינון</b>
             <span>
-              כשציון הסינון הוא {current.minScoreForGreen} ומעלה, מתוך 100. מתחת
-              ל-{current.minScoreForYellow} החיבור נחשב לא מסונן, ובין שני המספרים סינון חלקי.
+              החיבור נחשב מסונן מציון {current.minScoreForGreen} ומעלה, מתוך 100. מתחת
+              ל-{current.minScoreForYellow} הוא נחשב לא מסונן, ובין שני המספרים סינון חלקי.
               הציון נקבע לפי הבדיקות שהתוכנה מריצה על החיבור.
             </span>
           </li>
 
           <li>
-            <b>ספק הסינון</b>
+            <b>ספק סינון</b>
             <span>
               {current.requireProvider.length === 0
                 ? "כל ספק סינון מוכר מתקבל."
@@ -186,7 +186,7 @@ export function DeviceFloor({
         <p className="wl-hint small">
           {platform
             ? "הקלה נמסרת למחשב בדיווח הבא שלו, והוא מאמת אותה בעצמו לפני שהיא נכנסת לתוקף."
-            : "כדי להקל את הגנת המינימום פונים לתמיכה. ההקלה נכנסת לתוקף רק אחרי שהמחשב עצמו מאשר אותה."}
+            : "כדי להקל את הדרישות פונים לתמיכה. ההקלה נכנסת לתוקף רק אחרי שהמחשב עצמו מאשר אותה."}
         </p>
 
         {note  !== null && <p className="muted">{note}</p>}

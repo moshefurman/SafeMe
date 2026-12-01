@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, api } from "../api";
+import { DeviceFloor } from "../components/DeviceFloor";
 import { StatusChip } from "../components/StatusChip";
 import { deviceLabel } from "../fleet";
 import {
   HEALTH_LABEL,
-  MODE_LABEL,
   relativeTime,
   type DeviceRow,
   type SecurityStatus,
@@ -21,7 +21,7 @@ import {
  * יושבת בלשונית של הנושא שלה, וכאן יש שורת סיכום עם קישור אליה.
  */
 
-type BrowseTopic = "whitelist" | "schedules" | "networks" | "floor";
+type BrowseTopic = "whitelist" | "schedules" | "networks";
 type SettingsTopic = "uninstall" | "retire";
 
 interface WhitelistSummary {
@@ -135,7 +135,6 @@ export function DeviceDetail({
 
   const status: SecurityStatus = device.lockout_active ? "blocked" : device.last_status ?? "unknown";
   const named = Boolean(device.display_name?.trim());
-  const floorMode = device.policy_floor?.mode ?? "enforce";
 
   return (
     <>
@@ -257,18 +256,15 @@ export function DeviceDetail({
                   </span>
                 </div>
               </li>
-
-              <li>
-                <div>
-                  <b>הגנת מינימום</b>
-                  <span>
-                    {MODE_LABEL[floorMode] ?? floorMode}. נקבעה בהתקנה, ואי אפשר להקל ממנה מרחוק.
-                  </span>
-                </div>
-                <button onClick={() => onBrowse("floor")}>פרטים</button>
-              </li>
             </ul>
           </div>
+
+          {/*
+            דרישות המינימום שייכות למחשב, ולא להגדרות: הן נקבעו
+            בהתקנה, ומכאן אי אפשר לשנות אותן. לכן הן מוצגות כאן,
+            ליד ההגדרות, ולא כלשונית בין ההגדרות.
+          */}
+          <DeviceFloor deviceId={device.id} floor={device.policy_floor} onIssued={() => void load()} />
 
           {/* ─────────────────────────────── פעולות */}
 

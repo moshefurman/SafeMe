@@ -1,9 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AccountVpn } from "../components/AccountVpn";
 import { ConnectionRules } from "../components/ConnectionRules";
 
-import { api } from "../api";
-import { DeviceFloor } from "../components/DeviceFloor";
 import { DeviceNetworks } from "../components/DeviceNetworks";
 import { AccountSchedules, DeviceSchedules, GroupSchedules } from "../components/DeviceSchedules";
 import { DeviceWhitelist } from "../components/DeviceWhitelist";
@@ -12,7 +10,6 @@ import { GroupWhitelist } from "../components/GroupWhitelist";
 import { ScopePicker, SubTabs, type Fleet, type Scope, type ScopeKind } from "../fleet";
 import { Egress } from "./Egress";
 import { Networks } from "./Networks";
-import type { DeviceRow } from "../types";
 
 /**
  * הגדרות גלישה: כל מה שקובע מה מותר למחשב לעשות ברשת.
@@ -22,7 +19,7 @@ import type { DeviceRow } from "../types";
  */
 
 export type BrowsingTopic =
-  | "whitelist" | "schedules" | "networks" | "content" | "bypass" | "floor";
+  | "whitelist" | "schedules" | "networks" | "content" | "bypass";
 
 const TOPICS: ReadonlyArray<{ key: BrowsingTopic; label: string }> = [
   { key: "networks", label: "רשתות" },
@@ -31,7 +28,6 @@ const TOPICS: ReadonlyArray<{ key: BrowsingTopic; label: string }> = [
   { key: "content", label: "יוטיוב ומנועי AI" },
   // חסימת העקיפות והחיבורים שמותרים למרות החסימה, באותו מסך
   { key: "bypass", label: "חיבורים מרוחקים" },
-  { key: "floor", label: "הגנת מינימום" },
 ];
 
 /** על מי כל נושא יכול לחול. הראשון הוא ברירת המחדל. */
@@ -41,7 +37,6 @@ const KINDS: Record<BrowsingTopic, readonly ScopeKind[]> = {
   networks: ["account"],
   content: ["account", "group"],
   bypass: ["account"],
-  floor: ["device"],
 };
 
 export function Browsing({
@@ -217,10 +212,6 @@ export function Browsing({
               </div>
             </>
           )}
-
-          {/* ─────────────────────────────── הגנת מינימום */}
-
-          {topic === "floor" && device !== null && <FloorFor key={device.id} deviceId={device.id} />}
         </>
       )}
     </>
@@ -313,29 +304,4 @@ function NetworksForDevice({
       <DeviceNetworks key={current.id} deviceId={current.id} />
     </section>
   );
-}
-
-/**
- * הגנת המינימום של מחשב אחד.
- *
- * רשימת המחשבים אינה נושאת את הרצפה, ולכן היא נטענת כאן מפרטי
- * המחשב עצמו.
- */
-function FloorFor({ deviceId }: { deviceId: string }): JSX.Element {
-  const [device, setDevice] = useState<DeviceRow | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  const load = () => {
-    api.get<DeviceRow>(`/api/portal/v1/devices/${deviceId}`)
-      .then(setDevice)
-      .catch(() => setFailed(true));
-  };
-
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(load, [deviceId]);
-
-  if (failed) return <p className="error">טעינת פרטי המחשב נכשלה</p>;
-  if (device === null) return <p className="muted">טוען…</p>;
-
-  return <DeviceFloor deviceId={deviceId} floor={device.policy_floor} onIssued={load} />;
 }
