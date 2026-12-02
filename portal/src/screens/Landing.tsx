@@ -719,11 +719,6 @@ export function Landing({
             <div className="lp-principle">
               <h3 className="lp-h3">העיקרון: להחמיר — כן. להקל — לא לבד.</h3>
 
-              <p className="lp-sub">
-                אפשר תמיד להדק את ההגנה, מרחוק ומיד. כשממנים נאמן, שום הקלה ושום
-                הסרה אינן מתבצעות בלי אישורו — גם כשמבקש אותן בעל החשבון עצמו.
-              </p>
-
               <div className="lp-ratchet">
                 <div className="lp-ratchet-side yes">
                   <div className="lp-ratchet-label">אפשר מיד</div>
@@ -734,17 +729,16 @@ export function Landing({
                 </div>
 
                 <div className="lp-ratchet-side no">
-                  <div className="lp-ratchet-label">דורש אישור של הנאמן</div>
+                  <div className="lp-ratchet-label">דורש אישור או ידיעה של הנאמן</div>
                   <p className="lp-ratchet-text">
-                    להקל את ההגדרות, לאשר רשת, לבטל חסימה ולהסיר את התוכנה. בחשבון
-                    בלי נאמן, בעל החשבון מאשר בסיסמה שלו.
+                    להקל את ההגדרות, לאשר רשת, לבטל חסימה ולהסיר את התוכנה.
+                    {/* שורה משלה: זה מקרה נפרד, ולא המשך של הרשימה שלפניו */}
+                    <span className="lp-ratchet-line">
+                      בחשבון בלי נאמן, בעל החשבון מאשר בסיסמה שלו.
+                    </span>
                   </p>
                 </div>
               </div>
-
-              <p className="lp-fineprint">
-                כל הנפקה של קוד הסרה נרשמת, ונשלחת עליה הודעה לכתובות ההתראה של החשבון.
-              </p>
             </div>
           </div>
         </section>
