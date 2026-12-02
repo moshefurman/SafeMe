@@ -70,6 +70,57 @@ export interface NetworkContext extends NetworkFingerprint {
 
   /** רמת הסינון כפי שהספק מדווח, כשהסוכן קרא אותה. */
   filterLevel?: string | null;
+
+  /**
+   * הסינון שנצפה ברשתות שכבר אושרו בחשבון, לרמה המאוזנת.
+   *
+   * רשת חדשה מאושרת מאליה רק כשהסינון שלה מקביל לאחד מאלה. ריק או
+   * חסר פירושו שאין מול מה להשוות; ראו sameFiltering.
+   */
+  baseline?: readonly FilterSeen[] | null;
+}
+
+/** סינון שנצפה בחיבור: הספק, והרמה כשהיא נקראה. */
+export interface FilterSeen {
+  provider: string;
+  level: string | null;
+}
+
+/**
+ * האם הסינון של רשת חדשה מקביל למה שכבר אושר בחשבון.
+ *
+ * מקביל פירושו אותו ספק ואותה רמה. אין סולם שמשווה רמות בין ספקים,
+ * וגם לא בתוך ספק: הרמות הן שמות שהספק מציג, ולכן "גבוהה יותר"
+ * אינה שאלה שיש לה תשובה כאן. רמה זהה היא הדבר היחיד שאפשר לקבוע.
+ *
+ *   · ספק שלא נצפה ברשת מאושרת אינו מקביל.
+ *   · ספק שנצפה בלי רמה כלל (הוא אינו מדווח רמות, או שהן לא נקראו
+ *     אף פעם) מקביל בכל רמה: אין רמה להשוות אליה.
+ *   · ספק שנצפה ברמות מסוימות מקביל רק באחת מהן. רמה שלא נקראה
+ *     ברשת החדשה אינה מקבילה: "לא ידוע" אינו "אותה רמה".
+ *
+ * null: אין קו בסיס בכלל, ואין מול מה להשוות.
+ */
+export function sameFiltering(
+  baseline: readonly FilterSeen[] | null | undefined,
+  provider: string,
+  level: string | null | undefined,
+): boolean | null {
+  const norm = (value: string | null | undefined): string => (value ?? "").trim().toLowerCase();
+
+  const seen = (baseline ?? []).filter((b) => norm(b.provider) !== "");
+
+  if (seen.length === 0) return null;
+
+  const mine = seen.filter((b) => norm(b.provider) === norm(provider));
+
+  if (mine.length === 0) return false;
+
+  const levels = new Set(mine.map((b) => norm(b.level)).filter((l) => l !== ""));
+
+  if (levels.size === 0) return true;
+
+  return norm(level) !== "" && levels.has(norm(level));
 }
 
 /**
@@ -288,24 +339,49 @@ export function decideNetwork(context: NetworkContext): NetworkDecision {
     };
   }
 
+  /*
+   * מאוזן: רשת חדשה מאושרת מאליה כשהסינון שלה מקביל למה שכבר אושר.
+   *
+   * קודם הספיק כל ספק סינון מוכר. זה אישר גם רשת שמסוננת ברמה
+   * הנמוכה ביותר של ספק אחר, אף שהרשתות שבעל החשבון אישר מסוננות
+   * ברמה גבוהה. עכשיו נדרשים אותו ספק ואותה רמה.
+   *
+   * בלי קו בסיס נשארת ההתנהגות הקודמת: חשבון שהרשתות המאושרות שלו
+   * אינן מסוננות, או שעוד לא נצפה בהן סינון, אין לו רמה להשוות
+   * אליה, ורשת מסוננת בוודאי אינה מקלה ממה שאושר.
+   */
+  let unequal = false;
+
   if (context.policy === "balanced" && filtered) {
-    return {
-      action: "allow",
-      autoApprove: true,
-      notify: true,
-      reason: `רשת חדשה, מסוננת דרך ${context.detectedProvider}. אושרה אוטומטית.`,
-      hotspot,
-    };
+    const same = sameFiltering(context.baseline, context.detectedProvider!, context.filterLevel);
+
+    if (same !== false) {
+      const level = context.filterLevel?.trim();
+
+      return {
+        action: "allow",
+        autoApprove: true,
+        notify: true,
+        reason: same === true
+          ? `רשת חדשה, מסוננת דרך ${context.detectedProvider}${level ? ` ברמה "${level}"` : ""}, כמו רשת שכבר אושרה. אושרה אוטומטית.`
+          : `רשת חדשה, מסוננת דרך ${context.detectedProvider}. אושרה אוטומטית.`,
+        hotspot,
+      };
+    }
+
+    unequal = true;
   }
 
-  // strict, או balanced עם רשת שאינה מסוננת
+  // strict, או balanced עם רשת שאינה מסוננת או שהסינון שלה אינו מקביל
   return {
     action: "await_approval",
     autoApprove: false,
     notify: true,
-    reason: filtered
-      ? "רשת חדשה. ממתינה לאישור מנהל החשבון."
-      : "רשת חדשה שאינה עוברת דרך ספק סינון מאושר. ממתינה לאישור.",
+    reason: unequal
+      ? "רשת חדשה, מסוננת, אך לא באותו ספק ובאותה רמה כמו הרשתות שכבר אושרו. ממתינה לאישור."
+      : filtered
+        ? "רשת חדשה. ממתינה לאישור מנהל החשבון."
+        : "רשת חדשה שאינה עוברת דרך ספק סינון מאושר. ממתינה לאישור.",
     hotspot,
   };
 }

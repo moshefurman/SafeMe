@@ -7,6 +7,7 @@ import {
   describeDecision,
   fingerprintOf,
   type NetworkAction,
+  type FilterSeen,
   type NetworkApproval,
   type NetworkPolicy,
 } from "./decide.ts";
@@ -163,8 +164,19 @@ export async function trackNetwork(
    */
   const firstEver = known === null && await isFirstNetwork(tx, device.tenantId);
 
+  /*
+   * קו הבסיס לרמה המאוזנת: הסינון שנצפה ברשתות שכבר אושרו.
+   *
+   * נטען רק כשהוא עשוי להכריע: רשת חדשה, ברמה המאוזנת, שזוהה בה
+   * ספק. בכל מקרה אחר ההכרעה אינה מסתכלת עליו.
+   */
+  const baseline = known === null && rule.mode === "balanced" && detectedProvider
+    ? await approvedFiltering(tx, device.tenantId)
+    : null;
+
   const decision = decideNetwork({
     ...identity,
+    baseline,
     // בהגדרה ידנית המדיניות אינה נשאלת; הערך כאן הוא רק ברירת מחדל בטוחה
     policy: rule.mode === "custom" ? "strict" : rule.mode,
     custom: rule.custom,
@@ -310,6 +322,34 @@ export async function trackNetwork(
     ssid: identity.ssid,
     isNew: known === null,
   };
+}
+
+/**
+ * הסינון שנצפה בחיבורים לרשתות המאושרות של החשבון.
+ *
+ * של כל המחשבים בחשבון ולא רק של המחשב הזה: אישור רשת חל על
+ * החשבון, ומחשב חדש שעוד לא התחבר לשום רשת מאושרת צריך אותו קו
+ * בסיס כמו השאר. ריק כשמיגרציה 0049 עוד לא רצה, ואז ההכרעה נשארת
+ * כפי שהייתה.
+ */
+async function approvedFiltering(
+  tx: { query: pg.ClientBase["query"] },
+  tenantId: string,
+): Promise<FilterSeen[]> {
+  if (!await filterColumnsReady(tx)) return [];
+
+  const r = await tx.query<{ provider: string; level: string | null }>(
+    `SELECT DISTINCT lower(s.filter_provider) AS provider, s.filter_level AS level
+       FROM network_sessions s
+       JOIN known_networks n ON n.id = s.network_id
+      WHERE s.tenant_id = $1
+        AND n.approval = 'approved'
+        AND s.filter_provider IS NOT NULL AND s.filter_provider <> ''
+      LIMIT 200`,
+    [tenantId],
+  );
+
+  return r.rows;
 }
 
 /**

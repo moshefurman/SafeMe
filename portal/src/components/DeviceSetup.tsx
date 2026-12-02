@@ -10,12 +10,15 @@ import { DeviceSchedules } from "./DeviceSchedules";
 import { DeviceWhitelist } from "./DeviceWhitelist";
 
 /**
- * הגדרת מחשב חדש, שלב אחרי שלב.
+ * הגדרת מחשב, שלב אחרי שלב.
  *
- * ההתקנה עצמה לוקחת שנייה, ומחשב שהותקן כך נשאר עם ברירות המחדל:
- * בלי כינוי, בלי זמני גלישה, בלי רשימה לבנה. מי שהתקין לא ידע
- * שיש מה להגדיר, כי שום דבר לא שאל אותו. האשף הזה שואל, נושא אחרי
- * נושא, ומי שעבר אותו ראה כל הגדרה שיש למוצר.
+ * שני אורכים. מחשב חדש מקבל את האשף הקצר: כינוי, קבוצה, וסיום. הוא
+ * כבר פועל לפי הגדרות החשבון, ולכן אין סיבה לשאול אותו שוב על
+ * רשימה לבנה, רשתות וסינון תוכן שכבר נקבעו לחשבון. מי שרוצה למחשב
+ * הזה הגדרות משלו פותח את האשף המלא ממסך הסיום, או מדף המחשב.
+ *
+ * האשף המלא עובר נושא אחרי נושא על כל הגדרה שיש למוצר, וזה מה
+ * שנפתח מהכפתור "הגדרה שלב אחר שלב" בדף של מחשב שכבר יש לו כינוי.
  *
  * כל שלב מציג את אותו רכיב שיושב בלשונית "הגדרות גלישה", ולא טופס
  * נפרד. כך מה שנקבע כאן הוא בדיוק מה שיופיע שם אחר כך, ואין שני
@@ -58,6 +61,9 @@ export function DeviceSetup({
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
+  // מחשב בלי כינוי הוא מחשב חדש, והוא מתחיל באשף הקצר
+  const [full, setFull] = useState((device.display_name ?? "").trim() !== "");
+
   useEffect(() => {
     api.get<{ groups: GroupRow[] }>("/api/portal/v1/groups")
       .then((r) => setGroups(r.groups))
@@ -68,7 +74,8 @@ export function DeviceSetup({
   const steps: StepKey[] = [
     "name",
     ...((groups ?? []).length > 0 ? ["group" as const] : []),
-    "schedules", "whitelist", "networks", "content", "bypass", "done",
+    ...(full ? ["schedules", "whitelist", "networks", "content", "bypass"] as const : []),
+    "done",
   ];
 
   const index = Math.max(0, steps.indexOf(step));
@@ -140,7 +147,7 @@ export function DeviceSetup({
   return (
     <div className="setup">
       <div className="page-head">
-        <h1>הגדרת מחשב חדש: {label}</h1>
+        <h1>{full ? "הגדרת המחשב" : "הגדרת מחשב חדש"}: {label}</h1>
         <div className="spacer" />
         <button className="ghost" onClick={() => onClose(false)}>סגור והמשך אחר כך</button>
       </div>
@@ -218,7 +225,7 @@ export function DeviceSetup({
                 />
                 <span>
                   <b>בלי קבוצה</b>
-                  <span>המחשב יוגדר בנפרד, בשלבים הבאים.</span>
+                  <span>{full ? "המחשב יוגדר בנפרד, בשלבים הבאים." : "המחשב פועל לפי הגדרות החשבון."}</span>
                 </span>
               </label>
 
@@ -343,15 +350,34 @@ export function DeviceSetup({
           <div className="panel-head"><h2>{label} מוגדר</h2></div>
 
           <div className="panel-body">
-            <p className="muted small">
-              ההגדרות נשמרו, והמחשב מקבל אותן בדיווח הבא שלו, בדרך כלל תוך שלוש
-              דקות. כל הגדרה אפשר לשנות בכל עת בלשונית "הגדרות גלישה", ואת המצב של
-              המחשב רואים בלוח הבקרה שלו.
-            </p>
+            {full ? (
+              <p className="muted small">
+                ההגדרות נשמרו, והמחשב מקבל אותן בדיווח הבא שלו, בדרך כלל תוך שלוש
+                דקות. כל הגדרה אפשר לשנות בכל עת בלשונית "הגדרות גלישה", ואת המצב של
+                המחשב רואים בלוח הבקרה שלו.
+              </p>
+            ) : (
+              <p className="muted small">
+                {groupName !== null
+                  ? <>המחשב בקבוצה <b>{groupName}</b>, ופועל לפי ההגדרות שלה. </>
+                  : "המחשב פועל לפי הגדרות החשבון: רשתות, רשימה לבנה, יוטיוב ומנועי AI. "}
+                אין צורך להגדיר אותן שוב. אם המחשב הזה צריך הגדרות שונות, למשל זמני
+                גלישה או רשימה לבנה משלו, אפשר לקבוע אותן עכשיו או בכל עת מדף המחשב.
+              </p>
+            )}
 
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <button className="primary" onClick={() => onClose(true)}>ללוח הבקרה של המחשב</button>
               <button onClick={() => onClose(false)}>חזרה לרשימת המחשבים</button>
+
+              {!full && (
+                <button
+                  className="ghost"
+                  onClick={() => { setFull(true); setStep("schedules"); }}
+                >
+                  קבע הגדרות משלו למחשב הזה
+                </button>
+              )}
             </div>
           </div>
         </div>
