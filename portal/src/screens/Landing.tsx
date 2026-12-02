@@ -492,7 +492,7 @@ export function Landing({
               <article className="lp-open-card">
                 <h2 className="lp-open-title">
                   <span className="lp-h1-line">סינון אינטרנט למשרד,</span>
-                  <span className="lp-h1-line"><em>בלי לגעת באבטחת המידע.</em></span>
+                  <span className="lp-h1-line"><em>מבלי לפגוע באבטחת המידע.</em></span>
                 </h2>
 
                 <p className="lp-lead">
