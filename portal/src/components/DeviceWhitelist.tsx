@@ -507,27 +507,31 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
       */}
       <section className="wl-section">
         <h3>
-          מצב למידה
-          {allGroups.length > 0 && <span className="muted small"> ({allGroups.length} אתרים ממתינים)</span>}
+          הדרך המומלצת ליצירת רשימה לבנה (מצב למידה)
+          {allGroups.length > 0 && <span className="muted small"> · {allGroups.length} אתרים ממתינים</span>}
         </h3>
 
         <p className="muted small">
-          אתרים טוענים תוכן ממגוון כתובות ברקע, כמו תמונות ושרתים חיצוניים. מצב הלמידה
-          מתעד את כל הכתובות שהמחשב מנסה לגשת אליהן, ומאפשר לכם לבחור בקלות מה לאשר, בלי
-          לפתוח דבר באופן אוטומטי.
+          אתרים רבים מורכבים מעשרות כתובות רקע נסתרות (לתמונות, קבצים והתחברות), ולכן
+          הוספה ידנית של כתובת אחת לרוב אינה מספיקה. מצב הלמידה מזהה עבורכם את כל הכתובות
+          שהאתר צריך בזמן אמת, ומאפשר להוסיף אותן לרשימה בלחיצה אחת.
         </p>
 
+        <p className="small"><b>איך יוצרים רשימה לבנה בעזרת למידה?</b></p>
+
         <ol className="wl-steps small">
-          <li>לוחצים על <b>"התחל למידה"</b>.</li>
+          <li>לוחצים כאן על <b>"התחל למידה"</b>.</li>
           <li>
-            במחשב המנוהל, לוחצים על <b>"רענן עכשיו"</b> בסמל של Filter+‎ שליד השעון. כך
-            הלמידה מתחילה מיד, במקום להמתין עד 3 דקות.
+            במחשב המנוהל, לוחצים על סמל <span dir="ltr">Filter+</span> שליד השעון ← <b>"רענן עכשיו"</b>.
           </li>
-          <li>גולשים כרגיל באתרים ובדפים שרוצים לפתוח לשימוש.</li>
           <li>
-            חוזרים לכאן: מסמנים מתוך הרשימה למטה את הכתובות הרצויות, לוחצים על{" "}
-            <b>"אשר נבחרים"</b>, ולסיום לוחצים על <b>"הפסק למידה"</b>.
+            נכנסים לאתרים שתרצו לפתוח ומשתמשים בהם כרגיל (מתחברים, עוברים בין דפים וכו').
           </li>
+          <li>
+            חוזרים לכאן: ברשימה שתיפתח למטה, מסמנים את הכתובות הרצויות ולוחצים על{" "}
+            <b>"אשר נבחרים"</b>.
+          </li>
+          <li>לסיום, לוחצים על <b>"הפסק למידה"</b>.</li>
         </ol>
 
         {learning ? (
@@ -552,7 +556,7 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
             <div className="wl-actions">
               <button className="primary" disabled={busy} onClick={startLearning}>התחל למידה</button>
               <span className="muted small">
-                מצב הלמידה פעיל עד שתעצרו אותו, או למשך שעתיים לכל היותר.
+                הלמידה פעילה עד שתעצרו אותה (או למשך שעתיים לכל היותר).
               </span>
             </div>
           </div>
@@ -734,10 +738,14 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
           </ul>
         )}
 
-        <p className="muted small">
-          אישור כתובת ראשית, כמו <span dir="ltr">example.co.il</span>, פותח אוטומטית את כל
-          תתי-הדומיינים שלה, כגון <span dir="ltr">www.example.co.il</span> או{" "}
-          <span dir="ltr">images.example.co.il</span>.
+        <p className="small">
+          <b>הוספה ידנית לרשימה:</b>
+          <br />
+          <span className="muted">
+            אישור כתובת ראשית פותח אוטומטית גם את כל תתי-הדומיינים שלה (לדוגמה: אישור של{" "}
+            <span dir="ltr">example.co.il</span> יפתח גם את{" "}
+            <span dir="ltr">images.example.co.il</span>).
+          </span>
         </p>
 
         <div className="wl-add">
@@ -747,15 +755,13 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
             value={draft}
             disabled={busy}
             onChange={(e) => setDraft(e.target.value)}
+            placeholder="‫להוספה ידנית: הקלידו או הדביקו כאן כתובות (לדוגמה: wikipedia.org), מופרדות בפסיק או בשורה חדשה."
             aria-label="אתרים להוספה"
           />
           <div className="wl-actions">
             <button disabled={busy || draftCount === 0} onClick={addManual}>
               {draftCount > 1 ? `הוסף ${draftCount} אתרים` : "הוסף"}
             </button>
-            <span className="muted small">
-              ניתן להדביק מספר כתובות או קישורים בבת אחת, מופרדים ברווח, פסיק או שורה חדשה.
-            </span>
           </div>
         </div>
 

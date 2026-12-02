@@ -1821,6 +1821,8 @@ a.dl-url:hover {
 }
 
 .wl-add textarea:focus { outline: none; border-color: var(--accent); }
+/* השדה עצמו משמאל לימין בגלל הכתובות, אבל הרמז שבתוכו בעברית. */
+.wl-add textarea::placeholder { text-align: right; font-family: "Heebo", "Segoe UI", Arial, sans-serif; }
 
 .wl-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .wl-actions .small { flex: 1 1 220px; line-height: 1.5; }
