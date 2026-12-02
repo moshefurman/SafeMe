@@ -964,36 +964,89 @@ public sealed class DnsGate : IDisposable
 
     // ------------------------------------------------------------ העברה
 
+    /// <summary>כמה מחכים לשרת שמות לפני ששואלים גם את הבא אחריו.</summary>
+    private static readonly TimeSpan HedgeDelay = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>
+    /// שואל את שרתי השמות לפי הסדר, ומחזיר את התשובה הראשונה שמגיעה.
+    ///
+    /// השרת הבא נשאל אחרי חצי שנייה בלי תשובה, ולא אחרי שהקודם ויתר.
+    /// קודם השאלה חיכתה לשרת הראשון את מלוא שתי השניות שלו, ורק אז
+    /// פנתה לשני. נמדד בשטח: שרת ראשון שפספס שאלות בזמן פתיחת דפדפן
+    /// עלה שתי שניות לכל שם. השרת הראשון ממשיך להישאל במקביל, ולכן
+    /// תשובה שלו שמגיעה אחרי חצי שנייה עדיין מתקבלת.
+    ///
+    /// שרת שנכשל מיד, למשל כתובת שאין אליה נתיב, אינו מחכה לחצי
+    /// השנייה: הבא נשאל מיד.
+    /// </summary>
     private async Task<byte[]?> ForwardAsync(
         byte[] query, IReadOnlyList<IPAddress> servers, bool viaTcp, CancellationToken ct)
     {
-        foreach (var server in servers)
+        using var done = CancellationTokenSource.CreateLinkedTokenSource(ct);
+
+        var running = new List<Task<byte[]?>>();
+        var next = 0;
+
+        try
         {
-            try
+            while (true)
             {
-                if (!viaTcp)
+                ct.ThrowIfCancellationRequested();
+
+                if (next < servers.Count)
+                    running.Add(AskAsync(query, servers[next++], viaTcp, done.Token));
+
+                if (running.Count == 0) return null;
+
+                // רק כשנשאר את מי לשאול. בלי שרת נוסף מחכים לאלה שכבר נשאלו.
+                var hedge = next < servers.Count ? Task.Delay(HedgeDelay, done.Token) : null;
+
+                while (running.Count > 0)
                 {
-                    var response = await ForwardUdpAsync(query, server, ct);
+                    var waiting = new List<Task>(running);
 
-                    if (response is null) continue;
+                    if (hedge is not null) waiting.Add(hedge);
 
-                    // תשובה קטועה ב-UDP: הלקוח יחזור ב-TCP ויקבל את המלאה.
-                    return response;
+                    var first = await Task.WhenAny(waiting);
+
+                    if (first == hedge) break;
+
+                    var finished = (Task<byte[]?>)first;
+
+                    running.Remove(finished);
+
+                    // תשובה קטועה ב-UDP מוחזרת כמו שהיא: הלקוח יחזור ב-TCP.
+                    if (await finished is { } answer) return answer;
+
+                    // השרת הזה ויתר. אם יש עוד אחד, הוא נשאל עכשיו.
+                    if (next < servers.Count) break;
                 }
-
-                var full = await ForwardTcpAsync(query, server, ct);
-
-                if (full is not null) return full;
-            }
-            catch (Exception ex) when (ex is SocketException or IOException or OperationCanceledException)
-            {
-                if (ct.IsCancellationRequested) throw;
-
-                _log.LogDebug(ex, "שרת השמות {Server} לא ענה.", server);
             }
         }
+        finally
+        {
+            // מי שעוד מחכה לתשובה מפסיק. התשובה שלו כבר אינה נחוצה.
+            done.Cancel();
+        }
+    }
 
-        return null;
+    /// <summary>שאלה אחת לשרת אחד. null כשלא ענה, ואינה זורקת.</summary>
+    private async Task<byte[]?> AskAsync(
+        byte[] query, IPAddress server, bool viaTcp, CancellationToken ct)
+    {
+        try
+        {
+            return viaTcp
+                ? await ForwardTcpAsync(query, server, ct)
+                : await ForwardUdpAsync(query, server, ct);
+        }
+        catch (Exception ex) when (ex is SocketException or IOException or OperationCanceledException or ObjectDisposedException)
+        {
+            if (!ct.IsCancellationRequested)
+                _log.LogDebug(ex, "שרת השמות {Server} לא ענה.", server);
+
+            return null;
+        }
     }
 
     private static async Task<byte[]?> ForwardUdpAsync(byte[] query, IPAddress server, CancellationToken ct)
