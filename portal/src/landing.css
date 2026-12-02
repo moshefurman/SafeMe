@@ -1,91 +1,52 @@
 /*
  * דף הנחיתה.
  *
- * ── צבע ────────────────────────────────────────────────────
- *
- * הצבעים הם של הלוגו: הכחול העמוק של האריח (#062345) והתכלת של
- * המגן (#72D3DA), ולצידם לבן עם גוון תכלת קל (#F3F9FA).
- *
- * ירוק, כתום ואדום אינם צבעי מותג כאן אלא צבעי מצב, אותם שלושה של
- * הסוכן ושל מרכז הניהול: ירוק לסינון פעיל ולאישור, כתום למה
- * שממתין, אדום לדחייה. הם מופיעים רק בהדמיות ובכותרות של בעיה.
- *
- * כל הלוחות כחולים, כמו הפורטל ומסך הכניסה: מי שעובר מהאתר לאזור
- * האישי נשאר באותו מקום. ההבדל בין לוח ללוח הוא דרגה אחת של אותו
- * כחול (lp-dark, lp-dark-2, lp-dark-3) וכתם אור במקום אחר, ולא מעבר
- * בין כהה לבהיר. כל רכיב קורא רק לטוקנים (--ground, --panel, --line
- * וכן הלאה), ולכן הוא נראה נכון בכל אחת מהדרגות.
- *
- * הכפתור הראשי תכלת עם טקסט כחול (--accent ו---accent-ink). שני
- * החלונות הלבנים, חלונית המצב והבקשה לנאמן, הם ההדמיות של מה שצף
- * מעל המסך, והם היחידים שנשארו בהירים.
+ * אותם טוקנים של מרכז הניהול — הרקע הכהה, הכחול, והמגן — כדי
+ * שהמעבר מהשיווק למוצר לא ירגיש כמו שני מוצרים.
  *
  * ── הצורה ──────────────────────────────────────────────────
  *
- * הדף תופס בדיוק מסך אחד. כל מקטע הוא לוח בגובה המסך לפחות,
- * והמעבר ביניהם: גלגלת, החלקה באצבע, חיצים, או לחיצה על תווית.
+ * הדף תופס בדיוק מסך אחד ואינו נגלל במאונך. כל מקטע הוא לוח
+ * ברוחב המסך המלא, והמעבר ביניהם אופקי: גלילה, החלקה באצבע,
+ * חיצים, או לחיצה על תווית בסרגל.
  *
- * מכאן כלל מידה שחוזר בכל הקובץ: כל גודל שמשפיע על הגובה נמדד
- * מול שני הצירים, min(vw, vh) בתוך clamp. מסך רחב ונמוך מקבל
- * טיפוגרפיה קטנה יותר, כי הרוחב לבדו היה דוחף תוכן אל מתחת לקצה.
+ * מכאן נובע כלל מידה שחוזר בכל הקובץ: כל גודל שמשפיע על הגובה
+ * נמדד מול שני הצירים — min(vw, vh) בתוך clamp. מסך רחב ונמוך
+ * מקבל טיפוגרפיה קטנה יותר, כי הרוחב לבדו היה מבטיח שהתוכן
+ * יגלוש מלמטה בדיוק במקום שאין בו לאן לגלול.
  *
  * ── טיפוגרפיה ──────────────────────────────────────────────
  *
- * Heebo לבדו, בארבעה משקלים: 400 לגוף, 500 לפקדים, 700 לכותרות
- * משנה ו-800 לכותרות הראשיות. ההיררכיה נבנית מגודל וממשקל, לא
- * מתגיות וממסגרות. מרווח אותיות שלילי רק בכותרות גדולות; בעברית
- * מרווח חיובי מפרק מילים.
+ * כלל אחד שחוזר: הגופן החד-רוחבי ומרווח האותיות שמורים ללטינית
+ * ולספרות בלבד. ל-IBM Plex Mono אין עברית כלל, והדפדפן נופל
+ * לגופן אחר בגודל אחר; ומרווח אותיות בעברית מפרק מילים, כי אין
+ * בה אותיות גדולות שמצדיקות אותו.
  */
 
 .lp {
-  --navy: #062345;
-  --paper: #f3f9fa;
-  --aqua: #72d3da;
-
-  /* צבעי המצב של הסוכן ושל מרכז הניהול */
-  --ok: #22a058;
-  --wait: #d68e0c;
-  --stop: #ce382e;
-
-  /* הטוקנים הכהים הם ברירת המחדל: הסרגל, הפס התחתון והלוחות הכהים */
-  --ground: var(--navy);
-  --panel: #0a2d55;
-  --panel-2: #103864;
-  --line: #1f4a78;
-  --line-soft: #123a66;
-
-  --ink: #f4fbfc;
-  --ink-2: #c2d6e6;
-  --muted: #8fb0cb;
-
-  --accent: var(--aqua);
-  --accent-ink: #062345;
-  --accent-text: #72d3da;
-  --accent-soft: rgba(114, 211, 218, 0.12);
-
-  --alert-text: #f5b942;
-  --bad-text: #ff8a80;
-  --safe-text: #4cc783;
-  --focus: #b9f1f9;
-
-  --lp-max: 1240px;
-  --lp-pad: clamp(18px, 4vw, 44px);
+  --lp-max: 1120px;
+  --lp-pad: clamp(18px, 4vw, 40px);
 
   /* קנה המידה. הגובה שותף לכל חישוב, ראו הערת הפתיחה. */
-  --lp-h1: clamp(26px, min(2.75vw, 5.6vh), 42px);
-  --lp-h2: clamp(16px, min(1.9vw, 2.9vh), 22px);
-  --lp-kicker: clamp(28px, min(4.4vw, 6.2vh), 52px);
-  --lp-lead: clamp(14px, min(1.5vw, 2.1vh), 17px);
-  --lp-body: clamp(12.5px, min(1.3vw, 1.85vh), 15px);
+  --lp-h1: clamp(25px, min(4.6vw, 6.1vh), 52px);
+  --lp-h2: clamp(20px, min(3.1vw, 4.1vh), 32px);
+  --lp-kicker: clamp(24px, min(4.2vw, 5.6vh), 44px);
+  --lp-lead: clamp(14px, min(1.75vw, 2.1vh), 18px);
+  --lp-body: clamp(12.5px, min(1.45vw, 1.85vh), 15px);
   --lp-fine: clamp(11.5px, 1.55vh, 13px);
 
   /* מרווח אנכי בין גושים בתוך לוח */
-  --lp-step: clamp(12px, 2.6vh, 28px);
+  --lp-step: clamp(10px, 2.2vh, 24px);
 
   /*
-   * position: fixed ולא סתם גובה מלא: 100dvh לבדו עדיין מאפשר למסמך
-   * לגלול אם משהו חורג ולו בפיקסל. dvh ולא vh: בנייד סרגל הכתובת
-   * מתקפל ומתפרש, ו-vh נמדד מול המצב הפרוש.
+   * position: fixed ולא סתם גובה מלא.
+   *
+   * גובה של 100dvh לבדו עדיין מאפשר למסמך לגלול אם משהו חורג
+   * ולו בפיקסל, וזו בדיוק התחושה שהדף הזה בא לבטל. עיגון למסך
+   * מוציא את המסמך ממשחק הגלילה לגמרי.
+   *
+   * dvh ולא vh: בנייד סרגל הכתובת מתקפל ומתפרש, ו-vh נמדד מול
+   * המצב הפרוש — כלומר הפס התחתון היה יורד אל מתחת לקצה.
    */
   position: fixed;
   inset: 0;
@@ -100,47 +61,6 @@
   color: var(--ink);
 }
 
-/* שתי הדרגות הנוספות: אותו כחול, בהיר מעט מהבסיס */
-.lp-dark-2 {
-  --ground: #08294f;
-  --panel: #0e3660;
-  --panel-2: #154272;
-  --line: #24507f;
-  --line-soft: #1a4472;
-}
-
-.lp-dark-3 {
-  --ground: #072648;
-  --panel: #0c3159;
-  --panel-2: #133d6b;
-  --line: #224c7a;
-  --line-soft: #183f6b;
-}
-
-/* ניגודיות גבוהה: כל הלוחות חוזרים לשחור ולבן של תפריט הנגישות */
-html.a11y-contrast .lp,
-html.a11y-contrast .lp .lp-panel {
-  --ground: #000;
-  --panel: #0b0b0b;
-  --panel-2: #141414;
-  --line: #9aa7b5;
-  --line-soft: #6d7a88;
-  --ink: #fff;
-  --ink-2: #fff;
-  --muted: #dbe3ec;
-  --accent: #a8f1f6;
-  --accent-ink: #000;
-  --accent-text: #a8f1f6;
-  --alert-text: #ffd76a;
-  --bad-text: #ffaaa3;
-  --safe-text: #7ee2a8;
-}
-
-.lp :focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
 /* ─────────────────────────────────── סרגל עליון ותוויות */
 
 .lp-nav {
@@ -148,22 +68,23 @@ html.a11y-contrast .lp .lp-panel {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px clamp(12px, 2.4vw, 28px);
+  gap: 6px clamp(10px, 2vw, 20px);
   padding: 0 var(--lp-pad);
   min-height: clamp(52px, 8vh, 64px);
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--line-soft);
+  background: color-mix(in srgb, var(--ground) 92%, transparent);
 }
 
 /* הלוגו הוא כפתור חזרה ללוח הראשון, ולכן מאופס מסגנון כפתור */
-.lp .lp-brand {
+.lp-brand {
   flex: none;
   display: flex;
   align-items: center;
   gap: 9px;
   font: inherit;
-  font-weight: 800;
-  font-size: clamp(16px, 2.2vh, 19px);
-  letter-spacing: -0.02em;
+  font-weight: 700;
+  font-size: clamp(15px, 2vh, 18px);
+  letter-spacing: -0.01em;
   color: inherit;
   background: none;
   border: 0;
@@ -175,62 +96,61 @@ html.a11y-contrast .lp .lp-panel {
   flex: 1 1 auto;
 
   /* בלי זה פריט גמיש לא יורד מתחת לרוחב התוכן שלו, והסרגל היה
-     דוחף את כפתורי הכניסה אל מחוץ למסך במקום להיגלל בעצמו. */
+     דוחף את כפתור הכניסה אל מחוץ למסך במקום להיגלל בעצמו. */
   min-width: 0;
 
   display: flex;
-  align-self: stretch;
-  gap: clamp(2px, 1vw, 14px);
+  gap: 6px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
+  padding-block: 6px;
 
   /* דהייה בשני הקצוות, כדי שתווית חתוכה תיראה כהמשך ולא כשגיאה */
-  -webkit-mask-image: linear-gradient(to left, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
-  mask-image: linear-gradient(to left, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+  -webkit-mask-image: linear-gradient(
+    to left,
+    transparent 0,
+    #000 14px,
+    #000 calc(100% - 14px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to left,
+    transparent 0,
+    #000 14px,
+    #000 calc(100% - 14px),
+    transparent 100%
+  );
 }
 
 .lp-tabs::-webkit-scrollbar {
   display: none;
 }
 
-/*
- * תווית היא טקסט בלבד, לא כמוסה. הפעילה מסומנת בפס קצר מתחתיה.
- */
-.lp .lp-tab {
+.lp-tab {
   flex: none;
   white-space: nowrap;
   font: inherit;
-  font-size: clamp(13px, 1.8vh, 14.5px);
+  font-size: clamp(12.5px, 1.75vh, 14.5px);
   font-weight: 500;
-  color: var(--muted);
-  background: none;
-  border: 0;
-  border-radius: 0;
-  padding: 0 8px;
-  position: relative;
+  color: var(--ink-2);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 7px 14px;
   cursor: pointer;
-  transition: color 0.15s, border-color 0.15s;
+  transition: color 0.15s, background 0.15s, border-color 0.15s;
 }
 
-.lp .lp-tab:hover:not(:disabled) {
+.lp-tab:hover {
   color: var(--ink);
-  background: none;
+  background: var(--panel);
 }
 
-.lp .lp-tab[aria-selected="true"] {
-  color: var(--ink);
-}
-
-/* הסימון הוא פס קצר ומעוגל מתחת למילה, ולא קו לכל רוחב הלשונית */
-.lp .lp-tab[aria-selected="true"]::after {
-  content: "";
-  position: absolute;
-  inset-inline: 8px;
-  bottom: clamp(8px, 1.6vh, 13px);
-  height: 3px;
-  border-radius: 3px;
-  background: var(--accent);
+.lp-tab[aria-selected="true"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 .lp-nav-actions {
@@ -239,48 +159,17 @@ html.a11y-contrast .lp .lp-panel {
   gap: 8px;
 }
 
-.lp .lp-nav-login {
+.lp-nav-login {
   flex: none;
   padding: 8px 16px;
   font-size: clamp(13px, 1.8vh, 14.5px);
   white-space: nowrap;
 }
 
-/* ───────────────────────────────────────────── כפתורים */
-
-/*
- * כל הכללים כאן מתחילים ב-.lp, והריחוף כולל :not(:disabled): כלל
- * הכפתורים הכללי של הפורטל כתוב כך, ובלי אותה סגוליות הוא היה
- * מנצח וצובע את הריחוף באפור של מרכז הניהול.
- */
-.lp .lp-btn {
-  font: inherit;
-  font-weight: 500;
-  font-size: clamp(13.5px, 1.9vh, 15px);
-  border-radius: 999px;
-  padding: clamp(9px, 1.6vh, 12px) 24px;
-  cursor: pointer;
-  border: 1px solid var(--line);
-  background: transparent;
-  color: var(--ink);
-  transition: background 0.15s, border-color 0.15s;
-}
-
-.lp .lp-btn:hover:not(:disabled) {
-  background: var(--panel-2);
-  border-color: var(--muted);
-}
-
-.lp .lp-btn.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-ink);
-  font-weight: 700;
-}
-
-.lp .lp-btn.primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 84%, white);
-  border-color: color-mix(in srgb, var(--accent) 84%, white);
+@media (max-width: 400px) {
+  .lp-nav-login {
+    padding: 7px 11px;
+  }
 }
 
 /* ──────────────────────────────────────── סיפון הלוחות */
@@ -292,6 +181,7 @@ html.a11y-contrast .lp .lp-panel {
      דוחף את הפס התחתון אל מחוץ למסך במקום להיגלל בפנים. */
   min-height: 0;
 
+  /* המקטעים מסודרים זה מתחת לזה, והמעבר ביניהם הוא כלפי מטה */
   display: flex;
   flex-direction: column;
   overflow-x: hidden;
@@ -301,47 +191,20 @@ html.a11y-contrast .lp .lp-panel {
   scrollbar-color: var(--line) transparent;
 }
 
-/*
- * כל מקטע ממלא לפחות מסך אחד והתוכן שלו ממורכז, כך שרואים מקטע אחד
- * בכל פעם. מקטע שתוכנו גבוה מהמסך פשוט ארוך יותר, ואין בו גלילה
- * פנימית.
- */
 .lp-panel {
   flex: 0 0 auto;
   width: 100%;
-  min-height: 100%;
+
   display: flex;
-  background: var(--ground);
-  color: var(--ink);
 }
 
 /*
- * כתמי אור עגולים ורכים בלוחות הכהים. הם שוברים את המשטח האחיד,
- * והתכלת יושבת בצד של ההדמיה במסך הפותח.
+ * כל מקטע ממלא לפחות מסך אחד והתוכן שלו ממורכז, כך שרואים מקטע אחד
+ * בכל פעם: הגלגלת, הלשוניות והחיצים קופצים ממקטע למקטע. מקטע שתוכנו
+ * גבוה מהמסך פשוט ארוך יותר, ואין בו גלילה פנימית.
  */
-.lp-dark {
-  background:
-    radial-gradient(60vmax 60vmax at 12% 30%, rgba(114, 211, 218, 0.16), transparent 60%),
-    radial-gradient(42vmax 42vmax at 96% 100%, rgba(46, 120, 214, 0.26), transparent 62%),
-    var(--ground);
-}
-
-.lp-dark-2 {
-  background:
-    radial-gradient(55vmax 55vmax at 92% 12%, rgba(114, 211, 218, 0.12), transparent 60%),
-    radial-gradient(45vmax 45vmax at 0% 100%, rgba(46, 120, 214, 0.2), transparent 62%),
-    var(--ground);
-}
-
-.lp-dark-3 {
-  background:
-    radial-gradient(55vmax 55vmax at 8% 8%, rgba(46, 120, 214, 0.22), transparent 60%),
-    radial-gradient(45vmax 45vmax at 100% 92%, rgba(114, 211, 218, 0.1), transparent 62%),
-    var(--ground);
-}
-
-html.a11y-contrast .lp-panel {
-  background: var(--ground);
+.lp-panel {
+  min-height: 100%;
 }
 
 .lp-inner {
@@ -350,7 +213,7 @@ html.a11y-contrast .lp-panel {
 
   /* margin: auto בתוך מכל גמיש ממרכז בשני הצירים */
   margin: auto;
-  padding: clamp(16px, 4vh, 48px) var(--lp-pad);
+  padding: clamp(14px, 3.4vh, 40px) var(--lp-pad);
 }
 
 /* ───────────────────────────────── פס תחתון: מד וחיצים */
@@ -361,11 +224,8 @@ html.a11y-contrast .lp-panel {
   align-items: center;
   gap: 8px;
   padding: 0 var(--lp-pad);
-
-  /* מקום לכפתור הנגישות, שיושב בפינת הפס התחתון */
-  padding-inline-start: calc(var(--lp-pad) + 48px);
   min-height: clamp(44px, 6.4vh, 56px);
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--line-soft);
 }
 
 .lp-rail-spacer {
@@ -381,38 +241,1190 @@ html.a11y-contrast .lp-panel {
 .lp-rail-dots i {
   width: 6px;
   height: 6px;
-  border-radius: 3px;
+  border-radius: 50%;
   background: var(--line);
-  transition: width 0.2s, background 0.2s;
+  transition: width 0.2s, background 0.2s, border-radius 0.2s;
 }
 
 .lp-rail-dots i.on {
-  width: 22px;
+  width: 20px;
+  border-radius: 3px;
   background: var(--accent);
 }
 
-.lp .lp-arrow {
+.lp-arrow {
   flex: none;
   width: 34px;
   height: 34px;
   display: grid;
   place-items: center;
   padding: 0;
-  border-radius: 50%;
+  border-radius: 9px;
   border: 1px solid var(--line);
-  background: transparent;
+  background: var(--panel-2);
   color: var(--ink);
   cursor: pointer;
 }
 
-.lp .lp-arrow:hover:not(:disabled) {
-  background: var(--panel-2);
-  border-color: var(--muted);
+.lp-arrow:hover:not(:disabled) {
+  background: var(--panel);
+  border-color: #3a4552;
 }
 
-.lp .lp-arrow:disabled {
+.lp-arrow:disabled {
   opacity: 0.32;
   cursor: default;
+}
+
+/* ─────────────────────────────────────────────── גיבור */
+
+/* 1040 ולא 900: מעל 900 הטור הטקסטואלי צר מדי לכותרת בגודל הזה,
+   והשורות נשברות אחרי מילה או שתיים. */
+@media (max-width: 1040px) {
+  /* בלי justify-items: center.
+   *
+   * הוא משנה פריטי רשת מ-stretch ל-auto, כלומר הם מתכווצים לרוחב
+   * התוכן — ואז אלמנט עם width:100% מתייחס לרוחב הזה ולא למכל.
+   * בפועל הכפתורים גלשו אל מעבר לריפוד ונגעו בקצה המסך, בעוד
+   * הכרטיס שמתחתם נשאר תחום. המרכוז נעשה בטקסט, לא ברשת. */
+  .lp-lead {
+    margin-inline: auto;
+  }
+
+  .lp-cta-row {
+    justify-content: center;
+  }
+}
+
+.lp-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--lp-fine);
+  font-weight: 500;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  border-radius: 999px;
+  padding: 5px 12px;
+  margin-bottom: var(--lp-step);
+}
+
+.lp-h1 {
+  font-size: var(--lp-h1);
+  line-height: 1.12;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  margin: 0 0 var(--lp-step);
+}
+
+.lp-h1-line {
+  display: block;
+}
+
+.lp-h1 em {
+  font-style: normal;
+  color: var(--accent);
+}
+
+.lp-lead {
+  font-size: var(--lp-lead);
+  line-height: 1.6;
+  color: var(--ink-2);
+  max-width: 52ch;
+  margin: 0 0 var(--lp-step);
+}
+
+.lp-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.lp-btn {
+  font: inherit;
+  font-weight: 500;
+  font-size: clamp(13.5px, 1.9vh, 15px);
+  border-radius: var(--radius);
+  padding: clamp(9px, 1.6vh, 12px) 22px;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--ink);
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.lp-btn:hover {
+  background: var(--panel);
+}
+
+.lp-btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #06121d;
+  font-weight: 700;
+}
+
+.lp-btn.primary:hover {
+  background: color-mix(in srgb, var(--accent) 88%, white);
+}
+
+.lp-fineprint {
+  font-size: var(--lp-fine);
+  color: var(--muted);
+  margin: clamp(8px, 1.6vh, 14px) 0 0;
+}
+
+/* ─────────────────────────────────────────── הלוח הפותח */
+
+/* כותרת אחת לשני השימושים, ומתחתיה שני ריבועים: משרד ובית */
+.lp-open { text-align: center; }
+
+.lp-open .lp-eyebrow { margin-bottom: clamp(10px, 2.2vh, 22px); }
+
+.lp-open-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(14px, 2vw, 28px);
+  text-align: start;
+}
+
+.lp-open-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: clamp(14px, 2.6vh, 26px) clamp(16px, 2vw, 28px);
+}
+
+.lp-open-title {
+  font-size: clamp(18px, min(2.5vw, 3.6vh), 30px);
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  margin: 0 0 clamp(8px, 1.5vh, 14px);
+}
+
+.lp-open-title em {
+  font-style: normal;
+  color: var(--accent);
+}
+
+.lp-open-card .lp-lead {
+  font-size: var(--lp-body);
+  max-width: none;
+  margin: 0;
+}
+
+@media (max-width: 760px) {
+  .lp-open-grid { grid-template-columns: 1fr; }
+}
+
+/* ───────────────────────────────────────── כותרות מקטע */
+
+/*
+ * שם המקטע, זהה לשם הלשונית שלו בסרגל. הוא הכותרת הגדולה של המקטע,
+ * והמשפט שמתחתיו (lp-h2) הוא כותרת המשנה.
+ */
+.lp-kicker {
+  font-size: var(--lp-kicker);
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--accent);
+  margin: 0 0 clamp(8px, 1.6vh, 16px);
+}
+
+.lp-h2 {
+  font-size: var(--lp-h2);
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  margin: 0 0 clamp(8px, 1.6vh, 16px);
+}
+
+.lp-sub {
+  font-size: var(--lp-lead);
+  line-height: 1.65;
+  color: var(--ink-2);
+  max-width: 62ch;
+  margin: 0;
+}
+
+/* ─────────────────────────── הבעיה: שני קהלים, בעיה מול מענה */
+
+.lp-gaps {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(14px, 2vw, 28px);
+  margin-top: clamp(10px, 2.4vh, 26px);
+}
+
+.lp-gap-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: clamp(14px, 2.6vh, 26px) clamp(14px, 1.8vw, 26px);
+}
+
+.lp-gap-head {
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 1.2vw, 16px);
+  margin-bottom: clamp(10px, 2vh, 20px);
+}
+
+.lp-gap-head .lp-icon {
+  flex: none;
+  width: clamp(38px, 6vh, 50px);
+  height: clamp(38px, 6vh, 50px);
+  margin: 0;
+}
+
+.lp-gap-title {
+  font-size: clamp(17px, min(2.1vw, 3.2vh), 26px);
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  margin: 0;
+}
+
+.lp-gap-tagline {
+  font-size: var(--lp-lead);
+  font-weight: 600;
+  color: var(--accent);
+  margin: 2px 0 0;
+}
+
+/* table-layout: fixed נותן לשני הטורים רוחב שווה בלי תלות באורך הטקסט */
+.lp-vs {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.lp-vs th {
+  font-size: clamp(13.5px, 2.1vh, 16px);
+  font-weight: 700;
+  text-align: start;
+  padding: 0 0 clamp(6px, 1.2vh, 11px);
+  border-bottom: 1px solid var(--line);
+
+  /* מבטל את הרקע והאותיות הקטנות של כותרות הטבלאות בפורטל */
+  background: none;
+  white-space: normal;
+  letter-spacing: normal;
+}
+
+/* הסימן והכיתוב בשורה אחת, והסימן אינו מתכווץ כשהכיתוב נשבר */
+.lp-vs th svg {
+  vertical-align: -3px;
+  margin-inline-end: 7px;
+}
+
+.lp-vs th.bad { color: var(--bad-text); }
+.lp-vs th.good { color: var(--safe-text); }
+
+.lp-vs td {
+  font-size: var(--lp-body);
+  line-height: 1.5;
+  color: var(--ink-2);
+  vertical-align: top;
+  padding: clamp(6px, 1.2vh, 11px) 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.lp-vs td.good { color: var(--ink); }
+
+/* רווח בין שני הטורים: ריפוד פנימי בצד שפונה אל הטור השני */
+.lp-vs th:first-child,
+.lp-vs td:first-child { padding-inline-end: clamp(8px, 1vw, 16px); }
+
+.lp-vs th:last-child,
+.lp-vs td:last-child { padding-inline-start: clamp(8px, 1vw, 16px); }
+
+.lp-vs tr:last-child td { border-bottom: 0; }
+
+/* בטבלאות הפורטל שורה מוארת במעבר עכבר; כאן אין מה ללחוץ */
+.lp-vs tbody tr { cursor: auto; }
+.lp-vs tbody tr:hover { background: none; }
+
+@media (max-width: 860px) {
+  .lp-gaps { grid-template-columns: 1fr; }
+}
+
+.lp-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: clamp(14px, 2.6vh, 24px);
+}
+
+.lp-card h3 {
+  font-size: clamp(14px, 2.1vh, 16px);
+  margin: 0 0 clamp(8px, 1.6vh, 14px);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.lp-card ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lp-card li {
+  font-size: var(--lp-body);
+  line-height: 1.55;
+  color: var(--ink-2);
+  padding: clamp(4px, 0.9vh, 8px) 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.lp-card li:last-child {
+  border-bottom: 0;
+}
+
+.lp-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+/* ─────────────────────────────────────── שלבים ופרופילים */
+
+.lp-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: clamp(12px, 2vh, 18px);
+  margin-top: clamp(16px, 3.4vh, 38px);
+}
+
+/* שלוש → שתיים → אחת. קפיצה ישירה משלוש לאחת משאירה טווח שלם
+   שבו הכרטיסים צרים מדי אך עדיין שלושה בשורה. */
+@media (max-width: 1000px) {
+  .lp-grid-3 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 660px) {
+  .lp-grid-3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.lp-step-num {
+  font-family: var(--mono);
+  font-size: var(--lp-fine);
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  margin-bottom: clamp(6px, 1.2vh, 12px);
+}
+
+.lp-card h4 {
+  font-size: clamp(14px, 2.1vh, 16.5px);
+  margin: 0 0 clamp(5px, 1vh, 9px);
+  font-weight: 700;
+}
+
+.lp-card p {
+  font-size: var(--lp-body);
+  line-height: 1.6;
+  color: var(--ink-2);
+  margin: 0;
+}
+
+/* ─────────────────────────────────────────────── ספקים */
+
+.lp-providers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: clamp(12px, 2.4vh, 26px);
+}
+
+.lp-provider {
+  font-size: var(--lp-body);
+  padding: clamp(6px, 1.2vh, 9px) clamp(12px, 2vw, 18px);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink-2);
+}
+
+/* ─────────────────────────────────────── המחגר, כציר אחד */
+
+.lp-ratchet {
+  display: flex;
+  align-items: stretch;
+  gap: clamp(10px, 1.8vh, 14px);
+  margin-top: clamp(14px, 3vh, 34px);
+  flex-wrap: wrap;
+}
+
+.lp-ratchet-side {
+  flex: 1 1 260px;
+  border-radius: 12px;
+  padding: clamp(14px, 2.4vh, 22px);
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.lp-ratchet-side.yes {
+  border-color: color-mix(in srgb, var(--safe) 40%, var(--line));
+}
+
+.lp-ratchet-side.no {
+  border-color: color-mix(in srgb, var(--bad) 34%, var(--line));
+}
+
+.lp-ratchet-label {
+  font-size: var(--lp-fine);
+  font-weight: 700;
+  margin-bottom: clamp(6px, 1.2vh, 10px);
+}
+
+.lp-ratchet-side.yes .lp-ratchet-label {
+  color: var(--safe);
+}
+
+.lp-ratchet-side.no .lp-ratchet-label {
+  color: var(--bad-text);
+}
+
+.lp-ratchet-text {
+  font-size: var(--lp-body);
+  line-height: 1.65;
+  color: var(--ink-2);
+  margin: 0;
+}
+
+.lp-ratchet-line { display: block; }
+
+/* ─────────────────────────────────────────── קריאה לפעולה */
+
+.lp-final {
+  text-align: center;
+}
+
+.lp-final .lp-cta-row {
+  justify-content: center;
+}
+
+.lp-centered {
+  margin: 0 auto clamp(14px, 2.8vh, 26px);
+}
+
+/* ══════════════════════════════════════════════ מסכים צרים */
+
+@media (max-width: 620px) {
+  /*
+   * התוויות יורדות לשורה משלהן.
+   *
+   * ברוחב הזה שלושתן — לוגו, תוויות, כניסה — באותה שורה מותירות
+   * לתוויות רצועה של כמה עשרות פיקסלים, וכל תווית נחתכת באמצע.
+   * flex-basis של 100% דוחף אותן לשורה שנייה שלמה.
+   */
+  .lp-tabs {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  /* בלי התוויות שביניהם, הלוגו וכפתור הכניסה היו נצמדים זה לזה */
+  .lp-brand {
+    margin-inline-end: auto;
+  }
+
+  /* כפתור ברוחב מלא בנייד: שני כפתורים בשורה אחת יוצאים ברוחבים
+     שונים ונראים רשלניים, ומטרה של 44 פיקסלים היא מינימום למגע */
+  .lp-cta-row {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+
+  /* רק כפתורי הקריאה לפעולה, לא כל כפתור בדף: הכלל הקודם תפס גם
+     את כפתור הכניסה שבסרגל והפך אותו לרוחב מלא. */
+  .lp-cta-row .lp-btn {
+    width: 100%;
+    text-align: center;
+  }
+
+  .lp-card {
+    padding: 16px;
+  }
+
+  /*
+   * דחיסה אנכית.
+   *
+   * במסך צר הפריסות נערמות בטור אחד, והגובה הוא המשאב שנגמר
+   * ראשון. הטיפוגרפיה כבר יושבת על הרצפה של ה-clamp כאן, ולכן מה
+   * שנשאר לקצץ הוא ריפודים ומרווחים — לא תוכן ולא גודל אותיות.
+   */
+  .lp {
+    --lp-step: 12px;
+  }
+
+  .lp-inner {
+    padding-block: 16px;
+  }
+
+
+  .lp-card li {
+    padding: 4px 0;
+  }
+
+  .lp-compare,
+  .lp-grid-3 {
+    margin-top: 16px;
+    gap: 10px;
+  }
+
+  .lp-providers {
+    margin-top: 12px;
+    gap: 7px;
+  }
+
+  .lp-provider {
+    padding: 7px 14px;
+  }
+
+  .lp-card p {
+    line-height: 1.55;
+  }
+
+  .lp-card h3,
+  .lp-card h4 {
+    margin-bottom: 6px;
+  }
+
+  .lp-ratchet {
+    margin-top: 16px;
+    gap: 10px;
+  }
+
+  /* במסך צר הגיבור כולו מתיישר לימין ולא ממורכז.
+   *
+   * כותרת ממורכזת מעל פסקה מיושרת נראית כמו שתי החלטות שונות,
+   * וטקסט עברי ארוך שממורכז קשה לקריאה: העין מאבדת את תחילת
+   * השורה בכל מעבר. */
+  .lp-lead {
+    margin-inline: 0;
+  }
+
+  .lp-sub {
+    text-align: right;
+  }
+
+  /* הקריאה לפעולה בסוף היא היוצא מן הכלל — שם המרכוז נכון */
+  .lp-final,
+  .lp-final .lp-sub,
+  .lp-final .lp-h2 {
+    text-align: center;
+  }
+}
+
+/* ═════════════════════════════════════════════ מסכים נמוכים */
+
+/*
+ * טלפון שהופנה לרוחב, או חלון דפדפן שגובהו נמוך.
+ *
+ * שם הצירים מתהפכים: יש רוחב בשפע ואין גובה, ולכן הפריסות
+ * שנערמות במאונך חוזרות לטורים. זו ההפרדה שמאפשרת לדף להישאר
+ * בגבולות המסך בלי לחתוך תוכן.
+ *
+ * 700 ולא 560: חלון של 1024 על 600 — מידה נפוצה של מחשב נייד
+ * ישן ושל חלון מחצית מסך — נופל בין הכיסאות. הוא צר מ-1040 ולכן
+ * הגיבור נערם, והוא גבוה מ-560 ולכן ההצלה לא חלה, והתוצאה הייתה
+ * הפריסה היחידה שגלשה מלמטה.
+ */
+@media (max-height: 700px) and (min-width: 640px) {
+  .lp-lead {
+    margin-inline: 0;
+  }
+
+  .lp-cta-row {
+    justify-content: flex-start;
+  }
+
+  .lp-compare {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .lp-grid-3 {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .lp-ratchet {
+    flex-wrap: nowrap;
+  }
+
+  /* אותו היגיון של הדחיסה במסך צר, כאן על הציר שנגמר */
+  .lp-inner {
+    padding-block: 12px;
+  }
+
+  .lp-card {
+    padding: 12px 14px;
+  }
+
+  .lp-card li {
+    padding: 3px 0;
+  }
+
+  .lp-compare,
+  .lp-grid-3 {
+    margin-top: 12px;
+    gap: 10px;
+  }
+
+  .lp-sub {
+    line-height: 1.5;
+  }
+
+  .lp-kicker {
+    margin-bottom: 5px;
+  }
+
+  .lp-h2 {
+    line-height: 1.2;
+  }
+
+  .lp-card h3,
+  .lp-card h4 {
+    margin-bottom: 5px;
+  }
+
+  .lp-card li {
+    padding: 2px 0;
+  }
+
+  .lp-h2 {
+    margin-bottom: 8px;
+  }
+
+  .lp-fineprint {
+    margin-top: 6px;
+  }
+
+  .lp-kicker {
+    margin-bottom: 4px;
+  }
+
+  .lp-inner {
+    padding-block: 10px;
+  }
+}
+
+/* ══════════════════════════════════ טלפון קטן: צר וגם נמוך */
+
+/*
+ * שני הצירים נגמרים בבת אחת, וגם הסרגל העליון נחשב לתקציב:
+ * בגובה 640 הוא לבדו תופס כשישית מהמסך.
+ */
+@media (max-width: 620px) and (max-height: 720px) {
+  /*
+   * כאן קנה המידה יורד מתחת לרצפה של ה-clamp הכללי.
+   *
+   * ה-clamp מגן על קריאוּת במסך גדול שהוקטן, אבל בטלפון של 667
+   * פיקסלים הרצפה הזו לבדה הוציאה שלושה לוחות אל מחוץ למסך. ירידה
+   * של פיקסל וחצי בגוף הטקסט קטנה מכדי להיראות, והיא מה שמחזיר
+   * את הלוחות פנימה בלי לגעת בתוכן.
+   */
+  .lp {
+    --lp-h1: 23px;
+    --lp-h2: 19px;
+    --lp-lead: 13.5px;
+    --lp-body: 12px;
+    --lp-fine: 11px;
+    --lp-step: 9px;
+  }
+
+  .lp-nav {
+    min-height: 0;
+    padding-block: 4px;
+  }
+
+  .lp-tabs {
+    padding-block: 3px;
+  }
+
+  .lp-tab {
+    padding: 5px 12px;
+  }
+
+  .lp-inner {
+    padding-block: 10px;
+  }
+
+  .lp-rail {
+    min-height: 38px;
+  }
+
+  .lp-lead {
+    line-height: 1.45;
+  }
+
+  .lp-h1 {
+    line-height: 1.06;
+  }
+
+  .lp-cta-row {
+    gap: 8px;
+  }
+
+  .lp-cta-row .lp-btn {
+    padding: 11px 18px;
+  }
+
+  .lp-h2 {
+    line-height: 1.18;
+  }
+
+  .lp-sub {
+    line-height: 1.5;
+  }
+
+  /* הכרטיסים הם הגוש הכבד בשני הלוחות שעדיין גלשו: שלושה או
+     ארבעה מהם בטור אחד, כל אחד עם מסגרת וריפוד משלו. */
+  .lp-card {
+    padding: 12px 14px;
+  }
+
+  .lp-card h3,
+  .lp-card h4 {
+    margin-bottom: 4px;
+  }
+
+  .lp-card li {
+    padding: 3px 0;
+  }
+
+  .lp-compare,
+  .lp-grid-3 {
+    gap: 8px;
+  }
+
+  .lp-provider {
+    padding: 5px 12px;
+  }
+
+
+  .lp-fineprint {
+    margin-top: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-rail-dots i {
+    transition: none;
+  }
+}
+
+/* ═════════════════════════════════ הטלפונים הקטנים ביותר */
+
+/*
+ * 640 פיקסלים לגובה ומטה. אחרי כל הקיצוצים הקודמים נשארו כאן עוד
+ * כעשרים פיקסלים של חריגה בשני לוחות, וזו השכבה שסוגרת אותם.
+ * מתחת לרוחב הזה נכנסת לתמונה רשת הביטחון שבלוח עצמו.
+ */
+@media (max-width: 620px) and (max-height: 660px) {
+  .lp {
+    --lp-lead: 13px;
+    --lp-body: 11.5px;
+    --lp-step: 8px;
+  }
+
+  .lp-inner {
+    padding-block: 8px;
+  }
+
+  .lp-card {
+    padding: 10px 12px;
+  }
+
+  .lp-cta-row .lp-btn {
+    padding: 10px 16px;
+  }
+
+  .lp-providers {
+    margin-top: 10px;
+  }
+}
+
+/* ─────────────────────────────────────────── מסלול החסימה */
+
+/*
+ * מופרד מהקריאה לפעולה הראשית ובכוונה.
+ *
+ * זו פעולה שאין ממנה חזרה, ומי שמחפש אותה יודע מה הוא מחפש. כפתור
+ * שלישי בשורה היה מזמין לחיצה בטעות.
+ */
+.lp-blocker {
+  margin: 44px auto 0;
+  max-width: 46ch;
+  padding-top: 26px;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  text-align: center;
+}
+
+.lp-blocker-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.lp-blocker-body {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: rgba(255, 255, 255, 0.42);
+}
+
+.lp-blocker-link {
+  display: inline-block;
+  margin-top: 12px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.62);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.22);
+  padding-bottom: 2px;
+}
+
+.lp-blocker-link:hover {
+  color: #fff;
+  border-bottom-color: rgba(255, 255, 255, 0.55);
+}
+
+/* ══════════════════════════════════════ Filter+: אייקונים ולוחות חדשים */
+
+.lp {
+  /* הטורקיז של הלוגו. משמש לאייקונים ולנקודת ההשוואה בלבד; כפתורים
+     נשארים ב---accent, כי טקסט לבן על הטורקיז הבהיר אינו קריא. */
+  --brand: #72d3da;
+  --brand-soft: rgba(114, 211, 218, 0.11);
+}
+
+.lp-icon {
+  display: grid;
+  place-items: center;
+  width: clamp(30px, 4.6vh, 38px);
+  height: clamp(30px, 4.6vh, 38px);
+  border-radius: 10px;
+  background: var(--brand-soft);
+  border: 1px solid rgba(114, 211, 218, 0.22);
+  color: var(--brand);
+  margin-bottom: clamp(7px, 1.4vh, 13px);
+}
+
+.lp-icon svg {
+  width: 58%;
+  height: 58%;
+}
+
+/* שש כרטיסיות בלוח אחד: הריווח מצטמצם כדי ששתי שורות ייכנסו בגובה המסך */
+.lp-features {
+  margin-top: clamp(10px, 2.2vh, 26px);
+  gap: clamp(8px, 1.5vh, 14px);
+}
+
+.lp-features .lp-card {
+  padding: clamp(10px, 1.9vh, 20px);
+}
+
+/* העיקרון, בתוך "איך זה עובד": קו מפריד ומתחתיו גרסה קצרה */
+.lp-principle {
+  margin-top: clamp(10px, 2.2vh, 22px);
+  padding-top: clamp(10px, 2.2vh, 22px);
+  border-top: 1px solid var(--line);
+}
+
+.lp-h3 {
+  font-size: clamp(16px, 2.6vh, 22px);
+  line-height: 1.3;
+  font-weight: 700;
+  margin: 0 0 clamp(4px, 1vh, 10px);
+}
+
+.lp-principle .lp-sub { margin-bottom: 0; }
+.lp-principle .lp-ratchet { margin-top: clamp(8px, 1.6vh, 16px); }
+
+/* ─────────────────────────────────────────── מחירון */
+
+.lp-pricing { text-align: center; }
+
+.lp-price-card {
+  width: min(380px, 100%);
+  margin: clamp(10px, 2.4vh, 24px) auto 0;
+  background: var(--panel);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line));
+  border-radius: 14px;
+  padding: clamp(18px, 3.4vh, 32px) 26px;
+}
+
+.lp-price-name {
+  font-size: var(--lp-fine);
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.lp-price-amount {
+  font-size: clamp(24px, 4.6vh, 38px);
+  font-weight: 700;
+  color: var(--accent);
+  margin: 6px 0 clamp(8px, 1.6vh, 14px);
+}
+
+.lp-price-card p {
+  font-size: var(--lp-body);
+  line-height: 1.6;
+  color: var(--ink-2);
+  margin: 0 0 clamp(12px, 2.4vh, 22px);
+}
+
+/* ──────────────────────────────────────── יצירת קשר */
+
+.lp-contact {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: clamp(16px, 3vw, 44px);
+  align-items: start;
+  margin-top: clamp(8px, 1.8vh, 18px);
+}
+
+.lp-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: clamp(8px, 1.6vh, 14px) 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: clamp(14px, 2.6vh, 24px);
+}
+
+.lp-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: var(--lp-fine);
+  color: var(--ink-2);
+}
+
+.lp-form-wide,
+.lp-form-error { grid-column: 1 / -1; }
+
+.lp-form input,
+.lp-form textarea {
+  font: inherit;
+  font-size: var(--lp-body);
+  color: var(--ink);
+  background: var(--ground);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 9px 11px;
+  width: 100%;
+  resize: vertical;
+}
+
+.lp-form input:focus-visible,
+.lp-form textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* מלכודת לבוטים: מחוץ למסך, ולא display:none שבוטים מזהים */
+.lp-form .lp-form-trap {
+  position: absolute;
+  inset-inline-start: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.lp-form-error {
+  font-size: var(--lp-body);
+  color: var(--bad-text);
+  margin: 0;
+}
+
+.lp-form .lp-btn { justify-self: start; }
+
+.lp-form-done { display: block; }
+.lp-form-done h4 { margin: 0 0 6px; font-size: clamp(16px, 2.6vh, 20px); }
+.lp-form-done p { margin: 0; font-size: var(--lp-body); color: var(--ink-2); }
+
+.lp-contact-info {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(12px, 2.4vh, 22px);
+  font-size: var(--lp-lead);
+}
+
+.lp-contact-label {
+  font-size: var(--lp-fine);
+  color: var(--muted);
+  margin-bottom: 2px;
+}
+
+.lp-contact-info a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.lp-contact-info a:hover { text-decoration: underline; }
+
+@media (max-width: 760px) {
+  .lp-contact { grid-template-columns: 1fr; }
+  .lp-form { grid-template-columns: 1fr; }
+}
+
+/* ─────────────────────────────── שאלות ותשובות */
+
+/*
+ * שני טורים נפרדים לגמרי: כלליות מימין, סינון ואבטחה משמאל.
+ *
+ * הטורים אינם נגללים בתוך עצמם: הדף נגלל ברצף, וטור עם גלילה
+ * פנימית היה לוכד את הגלגלת באמצע הדרך. align-items: start מונע
+ * מתשובה שנפתחה בטור אחד למתוח את הטור השני.
+ */
+.lp-faq {
+  margin-top: clamp(8px, 1.8vh, 18px);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(18px, 2.5vw, 40px);
+  align-items: start;
+}
+
+.lp-faq-col {
+  min-width: 0;
+}
+
+@media (max-width: 760px) {
+  .lp-faq { grid-template-columns: 1fr; }
+}
+
+/* כותרת קטגוריה: שם, וקו שנמשך עד קצה הלוח */
+.lp-faq-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 clamp(8px, 1.5vh, 13px);
+  font-size: clamp(15px, 2.3vh, 19px);
+  font-weight: 700;
+  color: var(--brand);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--ground);
+  padding-block: 4px;
+}
+
+.lp-faq-head::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+.lp-faq-list {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 1.2vh, 10px);
+}
+
+/* הלוח הזה לבדו משתמש בכל רוחב המסך */
+#lp-faq .lp-inner { max-width: 1680px; }
+
+.lp-q {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  transition: border-color 0.15s;
+}
+
+.lp-q:hover { border-color: rgba(114, 211, 218, 0.3); }
+.lp-q.open { border-color: rgba(114, 211, 218, 0.5); }
+
+.lp-q h4 { margin: 0; font-size: inherit; }
+
+.lp-q h4 button {
+  font: inherit;
+  font-size: clamp(13.5px, 2vh, 15.5px);
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--ink);
+  text-align: start;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: clamp(10px, 1.8vh, 14px) 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.lp-q.open h4 button {
+  font-weight: 700;
+  color: var(--brand);
+}
+
+.lp-q-mark {
+  flex: none;
+  color: var(--muted);
+  transition: transform 0.18s;
+}
+
+.lp-q.open .lp-q-mark {
+  transform: rotate(180deg);
+  color: var(--brand);
+}
+
+.lp-a {
+  padding: 0 16px clamp(11px, 1.9vh, 15px);
+  cursor: pointer;
+}
+
+.lp-a p {
+  font-size: var(--lp-body);
+  line-height: 1.65;
+  color: var(--ink-2);
+  margin: 0 0 7px;
+}
+
+.lp-a p:last-child { margin-bottom: 0; }
+
+html.a11y-no-motion .lp-q-mark,
+html.a11y-no-motion .lp-q { transition: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-q-mark, .lp-q { transition: none; }
+}
+
+.lp-providers {
+  align-items: center;
+}
+
+.lp-providers-label {
+  font-size: var(--lp-fine);
+  color: var(--muted);
+  margin-inline-end: 4px;
+}
+
+/* ══════════════════════════════════════════ נגישות ומסמכים */
+
+/* מקום לכפתור הנגישות, שיושב בפינת הפס התחתון */
+.lp-rail {
+  padding-inline-start: calc(var(--lp-pad) + 48px);
 }
 
 .lp-legal {
@@ -432,1356 +1444,30 @@ html.a11y-contrast .lp-panel {
   color: var(--ink);
 }
 
-/* ───────────────────────────────────────── כותרות מקטע */
-
-/*
- * שם המקטע, זהה לשם הלשונית שלו בסרגל. הוא הכותרת הגדולה של המקטע,
- * והמשפט שמתחתיו (lp-h2) הוא כותרת המשנה: קטן ממנו בהרבה ובמשקל
- * רגיל, כדי שהשניים לא יתחרו.
- */
-.lp-kicker {
-  font-size: var(--lp-kicker);
-  line-height: 1.08;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: var(--ink);
-  margin: 0 0 clamp(6px, 1.2vh, 12px);
-}
-
-.lp-h2 {
-  font-size: var(--lp-h2);
-  line-height: 1.35;
-  font-weight: 400;
-  color: var(--ink-2);
-  text-wrap: balance;
-  margin: 0;
-}
-
-.lp-h3 {
-  font-size: clamp(17px, min(2vw, 3vh), 24px);
-  line-height: 1.25;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  margin: 0;
-}
-
-.lp-fineprint {
-  font-size: var(--lp-fine);
-  color: var(--muted);
-  margin: clamp(10px, 2vh, 18px) 0 0;
-}
-
-/* אייקון קו, בלי אריח מאחוריו */
-.lp-icon {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  color: var(--accent-text);
-}
-
-.lp-icon svg {
-  width: 100%;
-  height: 100%;
-}
-
-/* ══════════════════════════════════════════ הלוח הפותח */
-
-/*
- * למעלה: הכותרת מימין וההדמיה משמאל, בטורים לא שווים. למטה: שני
- * הקהלים זה לצד זה, מופרדים ברווח בלבד.
- */
-.lp-hero-top {
-  display: grid;
-  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
-  align-items: center;
-  gap: clamp(20px, 4vw, 64px);
-}
-
-.lp-h1 {
-  font-size: var(--lp-h1);
-  line-height: 1.12;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  margin: 0 0 var(--lp-step);
-}
-
-.lp-h1-line {
-  display: block;
-  text-wrap: balance;
-}
-
-.lp-h1 em {
-  font-style: normal;
-  color: var(--accent-text);
-}
-
-.lp-cta-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 18px;
-}
-
-.lp-trial {
-  font-size: var(--lp-body);
-  color: var(--ink-2);
-}
-
-/* ─────────────────────────── ההדמיה: חלון וחלונית מצב */
-
-/*
- * הגדלים כאן נקובים ב-em מול גופן אחד של ההדמיה, כדי שהיא תקטן
- * ותגדל כגוש אחד עם המסך.
- */
-.lp-mock {
-  position: relative;
-  font-size: clamp(9px, min(0.86vw, 1.5vh), 12.5px);
-  line-height: 1.4;
-
-  /* מקום לחלונית המצב, שיוצאת מהפינה התחתונה של החלון */
-  padding-bottom: 3.4em;
-  padding-inline-end: 1.6em;
-}
-
-.lp-win {
-  background: #082a50;
-  border: 1px solid #25507f;
-  border-radius: 18px;
-  overflow: hidden;
-  box-shadow:
-    0 34px 70px -28px rgba(2, 14, 30, 0.9),
-    0 0 90px -30px rgba(114, 211, 218, 0.35);
-}
-
-.lp-win-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.5em;
-  padding: 0.75em 1em;
-  background: #0a3059;
-  border-bottom: 1px solid #1a4270;
-}
-
-.lp-win-bar i {
-  width: 0.72em;
-  height: 0.72em;
-  border-radius: 50%;
-  background: #2c5687;
-}
-
-.lp-win-bar span {
-  margin-inline-start: 0.8em;
-  flex: 1;
-  max-width: 22em;
-  padding: 0.22em 0.9em;
-  border-radius: 999px;
-  background: #051c38;
-  color: #8fb0cb;
-  font-size: 0.92em;
-}
-
-.lp-win-top {
-  display: flex;
-  align-items: center;
-  gap: 1.5em;
-  padding: 0 1.4em;
-  border-bottom: 1px solid #1a4270;
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-.lp-win-brand {
-  display: flex;
-  align-items: center;
-  gap: 0.5em;
-  font-weight: 800;
-  font-size: 1.1em;
-  color: #f4fbfc;
-  margin-inline-end: 0.6em;
-}
-
-.lp-win-tab {
-  padding: 1em 0;
-  color: #8fb0cb;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-}
-
-.lp-win-tab.on {
-  color: #f4fbfc;
-  border-bottom-color: #72d3da;
-}
-
-.lp-win-sum {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1.7fr;
-  border-bottom: 1px solid #1a4270;
-}
-
-.lp-win-sum div {
-  padding: 1em 1.4em;
-  color: #8fb0cb;
-  border-inline-start: 1px solid #1a4270;
-}
-
-.lp-win-sum div:first-child {
-  border-inline-start: 0;
-}
-
-.lp-win-sum b {
-  display: block;
-  font-size: 2em;
-  line-height: 1.1;
-  font-weight: 800;
-  color: #f4fbfc;
-}
-
-.lp-win-sum .wait,
-.lp-win-sum .wait b {
-  color: #f5b942;
-}
-
-.lp-win-row {
-  display: grid;
-  grid-template-columns: 1.1fr 1.2fr 1.1fr;
-  align-items: center;
-  gap: 1em;
-  padding: 0.85em 1.4em;
-  border-bottom: 1px solid #123a66;
-}
-
-.lp-win-row:last-child {
-  border-bottom: 0;
-}
-
-.lp-win-name {
-  font-weight: 500;
-  color: #f4fbfc;
-}
-
-.lp-win-net {
-  color: #8fb0cb;
-}
-
-.lp-win-state {
-  display: flex;
-  align-items: center;
-  gap: 0.55em;
-  color: #4cc783;
-}
-
-.lp-win-state i {
-  width: 0.6em;
-  height: 0.6em;
-  border-radius: 50%;
-  background: currentColor;
-}
-
-.lp-win-state.wait {
-  color: #f5b942;
-}
-
-/*
- * חלונית המצב שליד השעון. בהירה, כמו חלונית של Windows, ולכן היא
- * הדבר הבולט ביותר בלוח הכהה: זה מה שהמשתמש במחשב רואה בפועל.
- */
-.lp-tray {
-  position: absolute;
-  bottom: 0;
-  inset-inline-end: 0;
-  width: min(23em, 78%);
-  filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.55));
-  animation: lp-tray-in 0.5s 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-
-@keyframes lp-tray-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-}
-
-.lp-tray-pop {
-  display: flex;
-  align-items: center;
-  gap: 1em;
-  padding: 1.1em 1.2em;
-  background: #fff;
-  color: #062345;
-  border-radius: 18px 18px 0 0;
-}
-
-.lp-tray-pop strong {
-  display: block;
-  font-size: 1.15em;
-  font-weight: 800;
-}
-
-.lp-tray-pop span {
-  font-size: 1.05em;
-  color: #3d566f;
-}
-
-/* הווי הירוק: עיגול מלא, טבעת רכה סביבו וזוהר */
-.lp-v {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 2.9em;
-  height: 2.9em;
-  border-radius: 50%;
-  background: var(--ok);
-  color: #fff !important;
-  box-shadow:
-    0 0 0 0.35em rgba(34, 160, 88, 0.18),
-    0 0 1.5em rgba(34, 160, 88, 0.75);
-}
-
-.lp-v.mini {
-  width: 1.25em;
-  height: 1.25em;
-  box-shadow: 0 0 0.7em rgba(34, 160, 88, 0.9);
-}
-
-.lp-tray-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.9em;
-  padding: 0.55em 1em;
-  background: #0c3158;
-  color: #c2d6e6;
-  border-radius: 0 0 18px 18px;
-}
-
-.lp-tray-time {
-  margin-inline-start: auto;
-  font-size: 0.95em;
-  font-variant-numeric: tabular-nums;
-}
-
-/* ──────────────────────────────── שני הקהלים: משרד ובית */
-
-.lp-open-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  margin-top: clamp(18px, 4vh, 48px);
-}
-
-.lp-open-card {
-  display: flex;
-  flex-direction: column;
-}
-
-.lp-open-card:first-child {
-  padding-inline-end: clamp(16px, 3vw, 44px);
-}
-
-.lp-open-card + .lp-open-card {
-  padding-inline-start: clamp(16px, 3vw, 44px);
-}
-
-.lp-open-title {
-  font-size: clamp(16px, min(1.75vw, 3vh), 22px);
-  line-height: 1.25;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  margin: 0 0 clamp(6px, 1.2vh, 12px);
-}
-
-.lp-open-title em {
-  font-style: normal;
-  color: var(--accent-text);
-}
-
-.lp-lead {
-  font-size: var(--lp-body);
-  line-height: 1.65;
-  color: var(--ink-2);
-  max-width: 62ch;
-  margin: 0;
-}
-
-/* ══════════════════════ הבעיה: שני קהלים, בעיה מול מענה */
-
-/*
- * כל קהל יושב במשטח מעוגל ושקוף למחצה. בתוכו כל שורה היא זוג: הבעיה
- * כטקסט שקט מימין, והמענה בכמוסה מוארת משמאל. אין קווים: העין
- * מחברת את הזוג לפי השורה, ואת הטור לפי הכמוסות.
- *
- * זו עדיין טבלה, כדי שקורא מסך יקרא בעיה ומענה יחד. border-collapse:
- * separate הוא מה שמאפשר רווח בין השורות ופינות עגולות לתא.
- */
-.lp-gaps {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: clamp(12px, 1.8vw, 24px);
-  margin-top: clamp(14px, 3vh, 34px);
-}
-
-.lp-gap-card {
-  background: rgba(255, 255, 255, 0.045);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 28px;
-  padding: clamp(14px, 2.8vh, 28px) clamp(14px, 1.8vw, 28px);
-}
-
-.lp-gap-head {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: clamp(10px, 2vh, 20px);
-}
-
-/* האייקון בתוך עיגול */
-.lp-gap-head .lp-icon {
-  box-sizing: border-box;
-  width: clamp(40px, 6vh, 50px);
-  height: clamp(40px, 6vh, 50px);
-  padding: clamp(9px, 1.4vh, 12px);
-  border-radius: 50%;
-  background: var(--accent-soft);
-}
-
-.lp-gap-title {
-  font-size: clamp(18px, min(2vw, 3.2vh), 26px);
-  line-height: 1.2;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  margin: 0;
-}
-
-.lp-gap-tagline {
-  font-size: var(--lp-lead);
-  color: var(--ink-2);
-  margin: 2px 0 0;
-}
-
-/* table-layout: fixed נותן לשני הטורים רוחב שווה בלי תלות באורך הטקסט */
-.lp-vs {
-  width: 100%;
-  table-layout: fixed;
-  border-collapse: separate;
-  border-spacing: 0 clamp(4px, 0.9vh, 8px);
-}
-
-.lp-vs th {
-  font-size: clamp(13px, 1.9vh, 15px);
-  font-weight: 700;
-  text-align: start;
-  padding: 0 clamp(10px, 1.1vw, 16px) 2px;
-
-  /* מבטל את הרקע, הקו והאותיות הקטנות של כותרות הטבלאות בפורטל */
-  background: none;
-  border: 0;
-  white-space: normal;
-  letter-spacing: normal;
-}
-
-/* הסימן והכיתוב בשורה אחת, והסימן אינו מתכווץ כשהכיתוב נשבר */
-.lp-vs th svg {
-  vertical-align: -3px;
-  margin-inline-end: 7px;
-}
-
-.lp-vs th.bad {
-  color: var(--alert-text);
-}
-
-.lp-vs th.good {
-  color: var(--accent-text);
-}
-
-.lp-vs td {
-  font-size: var(--lp-body);
-  line-height: 1.45;
-  color: var(--ink-2);
-  vertical-align: middle;
-  padding: clamp(7px, 1.3vh, 11px) clamp(10px, 1.1vw, 16px);
-  border: 0;
-}
-
-/* המענה: כמוסה מוארת בתכלת */
-.lp-vs td.good {
-  color: var(--ink);
-  font-weight: 500;
-  background: var(--accent-soft);
-  border-radius: 16px;
-}
-
-/* בטבלאות הפורטל שורה מוארת במעבר עכבר; כאן אין מה ללחוץ */
-.lp-vs tbody tr {
-  cursor: auto;
-}
-
-.lp-vs tbody tr:hover {
-  background: none;
-}
-
-/* ═══════════════════════════════ הפתרון: רשת לא שווה */
-
-/*
- * תאים נפרדים עם פינות עגולות ורווח ביניהם, בלי קווים. שנים-עשר
- * טורים: תא ה-AI תופס חמישה לכל הגובה, ושבעת הנותרים מתחלקים 4+3
- * בשורה אחת ו-3+4 בשורה שמתחתיה, כך שהתפרים אינם מתיישרים זה מעל זה.
- */
-.lp-bento {
-  display: grid;
-  grid-template-columns: repeat(12, 1fr);
-  gap: clamp(8px, 1.4vh, 14px);
-  margin-top: clamp(14px, 3vh, 34px);
-}
-
-.lp-cell {
-  background: var(--panel);
-  border-radius: 22px;
-  padding: clamp(12px, 2.4vh, 24px) clamp(14px, 1.7vw, 24px);
-  box-shadow: 0 14px 32px -22px rgba(2, 14, 30, 0.7);
-}
-
-.lp-cell-ai {
-  grid-column: span 5;
-  grid-row: span 3;
-  display: flex;
-  flex-direction: column;
-}
-
-.lp-cell-wide {
-  grid-column: span 4;
-}
-
-.lp-cell-narrow {
-  grid-column: span 3;
-}
-
-/* התא המודגש: מסגרת תכלת ורקע עמוק יותר משל שכניו */
-.lp-cell-lock {
-  grid-column: span 7;
-  --panel: #051c38;
-  box-shadow: inset 0 0 0 1px rgba(114, 211, 218, 0.45);
-}
-
-.lp-cell h4,
-.lp-step h4 {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font-size: clamp(15px, 2.2vh, 17.5px);
-  line-height: 1.3;
-  font-weight: 700;
-  margin: 0 0 clamp(4px, 0.9vh, 8px);
-}
-
-.lp-cell p,
-.lp-step p {
-  font-size: var(--lp-body);
-  line-height: 1.6;
-  color: var(--ink-2);
-  margin: 0;
-}
-
-/* ───────────────────────────── ההדמיה: שיחה עם כלי AI */
-
-.lp-chat {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  margin-bottom: clamp(12px, 2.2vh, 20px);
-  border: 1px solid var(--line-soft);
-  border-radius: 16px;
-  background: var(--ground);
-  overflow: hidden;
-}
-
-.lp-chat-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--line);
-  background: var(--panel);
-}
-
-.lp-chat-title {
-  font-size: var(--lp-fine);
-  color: var(--muted);
-}
-
-/* המתג: מסילה ועיגול, והכיתוב שלצידו הוא חלק מאותו כפתור */
-.lp .lp-switch {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font: inherit;
-  font-size: var(--lp-fine);
-  font-weight: 700;
-  color: var(--alert-text);
-  background: none;
-  border: 0;
-  border-radius: 6px;
-  padding: 3px 2px;
-  cursor: pointer;
-}
-
-.lp .lp-switch:hover:not(:disabled) {
-  background: none;
-}
-
-.lp .lp-switch[aria-checked="true"] {
-  color: var(--safe-text);
-}
-
-.lp-switch-track {
-  position: relative;
-  width: 38px;
-  height: 22px;
-  border-radius: 11px;
-  background: #8aa2b5;
-  transition: background 0.2s;
-}
-
-.lp-switch-track i {
-  position: absolute;
-  top: 3px;
-  inset-inline-start: 3px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: #fff;
-  transition: inset-inline-start 0.2s;
-}
-
-.lp-switch[aria-checked="true"] .lp-switch-track {
-  background: var(--ok);
-}
-
-.lp-switch[aria-checked="true"] .lp-switch-track i {
-  inset-inline-start: 19px;
-}
-
-.lp-chat-body {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-}
-
-.lp-msg {
-  font-size: var(--lp-body);
-  line-height: 1.5;
-  margin: 0;
-}
-
-.lp-msg p {
-  margin: 0 0 8px;
-}
-
-/* בועת המשתמש מימין, כמו ההודעה שלכם בכל כלי שיחה בעברית */
-.lp-msg.user {
-  align-self: flex-start;
-  padding: 6px 12px;
-  border-radius: 16px 5px 16px 16px;
-  background: var(--panel-2);
-}
-
-.lp-msg.bot {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  width: min(100%, 300px);
-  align-self: flex-end;
-}
-
-.lp-shot {
-  position: relative;
-  flex: 1;
-  min-height: clamp(84px, 15vh, 150px);
-  border-radius: 14px;
-  overflow: hidden;
-  background: #0a2d55;
-}
-
-/* שקיעה מעל ים: שמיים, שמש ופס מים. ציור, לא קובץ. */
-.lp-shot-img {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(circle at 50% 62%, #fff7d6 0 7%, #ffd166 8% 11%, transparent 12%),
-    linear-gradient(to bottom, transparent 62%, #1d4e89 62.5%, #0b2545 100%),
-    linear-gradient(to bottom, #2b2d6e 0%, #b5446e 34%, #f08a4b 54%, #ffd27d 62%);
-  transition: filter 0.3s, transform 0.3s;
-}
-
-/* ההגדלה מסתירה את השוליים השקופים שהטשטוש יוצר בקצוות */
-.lp-chat.on .lp-shot-img {
-  filter: blur(16px) saturate(0.7);
-  transform: scale(1.25);
-}
-
-.lp-shot-badge {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  font-size: var(--lp-fine);
-  font-weight: 700;
-  color: #fff;
-}
-
-.lp-chat.on .lp-shot-badge {
-  background: rgba(6, 35, 69, 0.5);
-}
-
-/* ═══════════════════════════════════════ איך זה עובד */
-
-/*
- * שלושה שלבים בשורה פתוחה. מכל מספר יוצא קו דק שנמשך עד השלב הבא,
- * ובשלב האחרון הוא דוהה: התהליך נגמר שם.
- */
-.lp-steps {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  margin: clamp(12px, 2.6vh, 30px) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.lp-step {
-  padding-inline-end: clamp(14px, 2.4vw, 36px);
-}
-
-.lp-step-head {
-  display: flex;
-  align-items: center;
-  gap: clamp(10px, 1.4vw, 20px);
-  margin-bottom: clamp(4px, 1vh, 10px);
-}
-
-.lp-step-num {
-  font-size: clamp(38px, min(6vw, 9vh), 76px);
-  line-height: 1;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-  color: color-mix(in srgb, var(--accent-text) 55%, var(--ground));
-}
-
-/* קו של נקודות עגולות שנגמר בעיגול מלא: הכניסה לשלב הבא */
-.lp-step-head i {
-  position: relative;
-  flex: 1;
-  height: 3px;
-  background: radial-gradient(circle, var(--line) 1.5px, transparent 1.6px) center / 10px 3px repeat-x;
-}
-
-.lp-step-head i::after {
-  content: "";
-  position: absolute;
-  inset-inline-end: 0;
-  top: 50%;
-  width: 9px;
-  height: 9px;
-  margin-top: -4.5px;
-  border-radius: 50%;
-  background: var(--accent-text);
-}
-
-.lp-step:last-child .lp-step-head i {
-  -webkit-mask-image: linear-gradient(to left, #000, transparent);
-  mask-image: linear-gradient(to left, #000, transparent);
-}
-
-/* ───────────────────────────── העיקרון והבקשה לנאמן */
-
-.lp-principle {
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  grid-template-areas:
-    "title demo"
-    "sides demo";
-  column-gap: clamp(20px, 4vw, 64px);
-  align-items: start;
-  margin-top: clamp(18px, 3.6vh, 40px);
-}
-
-.lp-principle .lp-h3 {
-  grid-area: title;
-}
-
-.lp-ratchet {
-  grid-area: sides;
-  margin-top: clamp(8px, 1.6vh, 16px);
-}
-
-.lp-ratchet-side {
-  display: grid;
-  grid-template-columns: minmax(9em, 0.42fr) 1fr;
-  gap: 4px 16px;
-  padding: clamp(8px, 1.5vh, 14px) 0;
-  border-top: 1px solid var(--line-soft);
-}
-
-.lp-ratchet-label {
-  font-size: var(--lp-body);
-  font-weight: 700;
-}
-
-.lp-ratchet-side.yes .lp-ratchet-label {
-  color: var(--accent-text);
-}
-
-.lp-ratchet-side.no .lp-ratchet-label {
-  color: var(--alert-text);
-}
-
-.lp-ratchet-text {
-  font-size: var(--lp-body);
-  line-height: 1.6;
-  color: var(--ink-2);
-  margin: 0;
-}
-
-.lp-ratchet-line {
-  display: block;
-}
-
-/*
- * הבקשה כפי שהיא נראית אצל הנאמן. זה הרכיב היחיד בלוח עם מסגרת
- * וצל, כי הוא חלון: דבר שצף מעל הדף.
- */
-.lp-req {
-  /* החלון תמיד בהיר, גם בניגודיות גבוהה, ולכן הטוקנים שלו קבועים */
-  --ink: #062345;
-  --muted: #587086;
-  --line: #c9dbe3;
-  --line-soft: #dde9ee;
-  --panel-2: #e3eff3;
-
-  /* "אישור" ירוק: כאן הכפתור הוא תשובה, והירוק הוא צבע המצב שלה */
-  --accent: #17713f;
-  --accent-ink: #fff;
-
-  grid-area: demo;
-  background: #fff;
-  color: var(--ink);
-  border: 1px solid var(--line-soft);
-  border-radius: 22px;
-  box-shadow: 0 28px 56px -24px rgba(2, 14, 30, 0.85);
-  overflow: hidden;
-}
-
-.lp-req-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: clamp(10px, 1.8vh, 14px) 16px;
-  font-size: var(--lp-body);
-  font-weight: 700;
-  border-bottom: 1px solid var(--line-soft);
-}
-
-.lp-req-head i {
-  flex: none;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--wait);
-  box-shadow: 0 0 0 4px rgba(214, 142, 12, 0.2);
-}
-
-.lp-req.approved .lp-req-head i {
-  background: var(--ok);
-  box-shadow: 0 0 0 4px rgba(34, 160, 88, 0.2);
-}
-
-.lp-req.denied .lp-req-head i {
-  background: var(--stop);
-  box-shadow: 0 0 0 4px rgba(206, 56, 46, 0.18);
-}
-
-.lp-req-list {
-  margin: 0;
-  padding: clamp(6px, 1.2vh, 10px) 16px;
-  font-size: var(--lp-body);
-}
-
-.lp-req-list div {
-  display: grid;
-  grid-template-columns: 5em 1fr;
-  padding: clamp(3px, 0.7vh, 6px) 0;
-}
-
-.lp-req-list dt {
-  color: var(--muted);
-}
-
-.lp-req-list dd {
-  margin: 0;
-  font-weight: 500;
-}
-
-.lp-req-foot {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: clamp(52px, 8vh, 62px);
-  padding: 8px 16px;
-  background: var(--paper);
-  border-top: 1px solid var(--line-soft);
-}
-
-.lp .lp-req-foot .lp-btn {
-  padding: 7px 22px;
-}
-
-.lp-req-result {
-  flex: 1;
-  font-size: var(--lp-body);
-  font-weight: 500;
-}
-
-.lp-req.approved .lp-req-result {
-  color: #17713f;
-}
-
-.lp-req.denied .lp-req-result {
-  color: #b3261e;
-}
-
-.lp .lp-req-again {
-  font: inherit;
-  font-size: var(--lp-fine);
-  color: #3d566f;
-  background: none;
-  border: 0;
-  padding: 4px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-
-.lp .lp-req-again:hover:not(:disabled) {
-  background: none;
-  color: #062345;
-}
-
-/* ═══════════════════════════════════ שאלות ותשובות */
-
-/*
- * שני טורים נפרדים: כלליות מימין, סינון ואבטחה משמאל. הטורים אינם
- * נגללים בתוך עצמם, כי טור עם גלילה פנימית היה לוכד את הגלגלת.
- * align-items: start מונע מתשובה שנפתחה בטור אחד למתוח את השני.
- *
- * כל שאלה היא משטח לבן מעוגל בלי מסגרת, והחץ שלה יושב בעיגול.
- * שאלה פתוחה מקבלת טבעת תכלת וצל רך, והעיגול שלה מתמלא.
- */
-.lp-faq {
-  margin-top: clamp(10px, 2.2vh, 24px);
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: clamp(16px, 2.6vw, 40px);
-  align-items: start;
-}
-
-.lp-faq-col {
-  min-width: 0;
-}
-
-.lp-faq-head {
-  margin: 0;
-  padding: 6px 18px clamp(8px, 1.5vh, 12px);
-  font-size: clamp(15px, 2.3vh, 19px);
-  font-weight: 800;
-  color: var(--accent-text);
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--ground);
-}
-
-.lp-faq-list {
-  display: flex;
-  flex-direction: column;
-  gap: clamp(5px, 1vh, 8px);
-}
-
-.lp-q {
-  background: var(--panel);
-  border-radius: 20px;
-  transition: box-shadow 0.18s;
-}
-
-.lp-q.open {
-  box-shadow:
-    0 0 0 2px color-mix(in srgb, var(--accent-text) 45%, transparent),
-    0 16px 32px -22px rgba(2, 14, 30, 0.7);
-}
-
-.lp-q h4 {
-  margin: 0;
-  font-size: inherit;
-}
-
-.lp .lp-q h4 button {
-  font: inherit;
-  font-size: clamp(13.5px, 2vh, 15.5px);
-  font-weight: 500;
-  line-height: 1.45;
-  color: var(--ink);
-  text-align: start;
-  width: 100%;
-  background: none;
-  border: 0;
-  border-radius: 20px;
-  padding: clamp(8px, 1.5vh, 12px) 18px;
-  padding-inline-end: 10px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-}
-
-.lp .lp-q h4 button:hover:not(:disabled) {
-  background: none;
-  color: var(--accent-text);
-}
-
-.lp .lp-q.open h4 button {
-  font-weight: 700;
-}
-
-/* החץ בתוך עיגול; בשאלה פתוחה העיגול מתמלא והחץ מתהפך */
-.lp-q-mark {
-  box-sizing: border-box;
-  flex: none;
-  width: 30px;
-  height: 30px;
-  padding: 7px;
-  border-radius: 50%;
-  background: var(--panel-2);
-  color: var(--ink-2);
-  transition: transform 0.18s, background 0.18s, color 0.18s;
-}
-
-.lp-q.open .lp-q-mark {
-  transform: rotate(180deg);
-  background: var(--accent);
-  color: var(--accent-ink);
-}
-
-.lp-a {
-  padding: 0 18px clamp(12px, 2vh, 16px);
-  cursor: pointer;
-}
-
-.lp-a p {
-  font-size: var(--lp-body);
-  line-height: 1.65;
-  color: var(--ink-2);
-  max-width: 70ch;
-  margin: 0 0 7px;
-}
-
-.lp-a p:last-child {
-  margin-bottom: 0;
-}
-
-/* ═════════════════════════════════════════════ מחירון */
-
-/* בלי כרטיס: המחיר עצמו, באותיות גדולות, הוא הדבר שרואים */
-.lp-price-card {
-  margin-top: clamp(18px, 4vh, 48px);
-}
-
-.lp-price-name {
-  font-size: var(--lp-lead);
-  color: var(--ink-2);
-}
-
-.lp-price-amount {
-  font-size: clamp(44px, min(9vw, 15vh), 124px);
-  line-height: 1.05;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  color: var(--accent-text);
-  margin: 0 0 clamp(8px, 1.6vh, 16px);
-}
-
-.lp-price-card p {
-  font-size: var(--lp-lead);
-  line-height: 1.6;
-  color: var(--ink-2);
-  margin: 0 0 clamp(14px, 2.6vh, 26px);
-}
-
-/* ══════════════════════════════════════════ יצירת קשר */
-
-.lp-contact {
-  display: grid;
-  grid-template-columns: 1.6fr 1fr;
-  gap: clamp(20px, 4vw, 64px);
-  align-items: start;
-  margin-top: clamp(14px, 3vh, 34px);
-}
-
-.lp-form {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: clamp(10px, 1.8vh, 16px) 14px;
-}
-
-.lp-form label {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  font-size: var(--lp-fine);
-  font-weight: 500;
-  color: var(--ink-2);
-}
-
-.lp-form-wide,
-.lp-form-error {
-  grid-column: 1 / -1;
-}
-
-.lp-form input,
-.lp-form textarea {
-  font: inherit;
-  font-size: var(--lp-body);
-  color: var(--ink);
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 10px 14px;
-  width: 100%;
-  resize: vertical;
-}
-
-.lp-form input:focus-visible,
-.lp-form textarea:focus-visible {
-  outline-offset: 1px;
-  border-color: var(--focus);
-}
-
-/* מלכודת לבוטים: מחוץ למסך, ולא display:none שבוטים מזהים */
-.lp-form .lp-form-trap {
-  position: absolute;
-  inset-inline-start: -9999px;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-}
-
-.lp-form-error {
-  font-size: var(--lp-body);
-  color: var(--bad-text);
-  margin: 0;
-}
-
-.lp-form .lp-btn {
-  justify-self: start;
-}
-
-.lp-form-done {
-  display: block;
-}
-
-.lp-form-done h4 {
-  margin: 0 0 6px;
-  font-size: clamp(18px, 2.8vh, 24px);
-  font-weight: 800;
-}
-
-.lp-form-done p {
-  margin: 0;
-  font-size: var(--lp-lead);
-  color: var(--ink-2);
-}
-
-.lp-contact-info {
-  font-size: var(--lp-lead);
-  border-top: 1px solid var(--line);
-}
-
-.lp-contact-info > div {
-  padding: clamp(10px, 1.9vh, 16px) 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.lp-contact-label {
-  font-size: var(--lp-fine);
-  color: var(--muted);
-  margin-bottom: 2px;
-}
-
-.lp-contact-info a {
-  color: var(--accent-text);
-  font-weight: 500;
-  text-decoration: none;
-}
-
-.lp-contact-info a:hover {
-  text-decoration: underline;
-}
-
-/* ════════════════════════════════════════ מסכים צרים */
-
-/*
- * מתחת ל-980 הטורים הלא שווים כבר צרים מדי: ההדמיה יורדת מתחת
- * לכותרת, והרשת של "הפתרון" הופכת לשני טורים.
- */
-@media (max-width: 980px) {
-  .lp {
-    --lp-h1: clamp(26px, min(5.4vw, 6vh), 42px);
-  }
-
-  .lp-hero-top {
-    grid-template-columns: 1fr;
-  }
-
-  .lp-mock {
-    font-size: clamp(8.5px, 1.7vw, 12.5px);
-    max-width: 620px;
-  }
-
-  .lp-bento {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .lp-cell-ai,
-  .lp-cell-lock {
-    grid-column: 1 / -1;
-    grid-row: auto;
-  }
-
-  .lp-cell-wide,
-  .lp-cell-narrow {
-    grid-column: auto;
-  }
-
-  .lp-principle {
-    grid-template-columns: 1fr;
-    grid-template-areas:
-      "title"
-      "sides"
-      "demo";
-    row-gap: clamp(12px, 2.4vh, 20px);
-  }
-}
-
-/* מתחת ל-760 כל זוג טורים נערם */
-@media (max-width: 760px) {
-  .lp-open-grid,
-  .lp-gaps,
-  .lp-faq,
-  .lp-contact,
-  .lp-form {
-    grid-template-columns: 1fr;
-  }
-
-  .lp-open-card:first-child {
-    padding-inline-end: 0;
-  }
-
-  .lp-open-card + .lp-open-card {
-    padding-inline-start: 0;
-    margin-top: clamp(18px, 3.6vh, 30px);
-  }
-
-  /* השלבים נערמים, והקו שמחבר ביניהם הופך לקו מפריד מעל כל שלב */
-  .lp-steps {
-    grid-template-columns: 1fr;
-    gap: clamp(10px, 2vh, 18px);
-  }
-
-  .lp-step {
-    padding-inline-end: 0;
-  }
-
-  .lp-ratchet-side {
-    grid-template-columns: 1fr;
-  }
-}
-
+/* במסך צר הנקודות מפנות מקום לקישורים: הן קישוט, והקישורים חובה. */
 @media (max-width: 620px) {
-  /*
-   * התוויות יורדות לשורה משלהן: לוגו, תוויות וכפתורים באותה שורה
-   * מותירים לתוויות רצועה של כמה עשרות פיקסלים. flex-basis של 100%
-   * דוחף אותן לשורה שנייה שלמה.
-   */
-  .lp-nav {
-    padding-top: 6px;
-  }
-
-  .lp-tabs {
-    order: 3;
-    flex-basis: 100%;
-    align-self: auto;
-  }
-
-  .lp .lp-tab {
-    padding: 8px;
-  }
-
-  /* בלי התוויות שביניהם, הלוגו וכפתורי הכניסה היו נצמדים זה לזה */
-  .lp .lp-brand {
-    margin-inline-end: auto;
-  }
-
-  .lp .lp-nav-login {
-    padding: 7px 11px;
-  }
-
-  .lp-bento {
-    grid-template-columns: 1fr;
-  }
-
-  /* במסך צר הנקודות מפנות מקום לקישורים: הן קישוט, והקישורים חובה */
   .lp-rail-dots {
     display: none;
   }
 }
 
-/* ══════════════════════════════════════ תנועה ונגישות */
-
-@media (prefers-reduced-motion: reduce) {
-  .lp-tray {
-    animation: none;
-  }
-
-  .lp-rail-dots i,
-  .lp-q,
-  .lp-q-mark,
-  .lp-shot-img,
-  .lp-switch-track,
-  .lp-switch-track i {
-    transition: none;
-  }
-}
-
-html.a11y-no-motion .lp-tray {
-  animation: none;
-}
-
-html.a11y-no-motion .lp-rail-dots i,
-html.a11y-no-motion .lp-q,
-html.a11y-no-motion .lp-q-mark,
-html.a11y-no-motion .lp-shot-img,
-html.a11y-no-motion .lp-switch-track,
-html.a11y-no-motion .lp-switch-track i {
-  transition: none;
-}
-
 /*
  * הגדלת טקסט. הדף מעוגן למסך בגובה 100dvh, ותחת zoom הגובה הזה
  * היה גדל מעבר למסך והפס התחתון היה נעלם. inset: 0 לבדו ממלא את
- * המסך בדיוק.
+ * המסך בדיוק, ולוח שתוכנו גדל נגלל בתוך עצמו.
  */
 html.a11y-text-1 .lp,
 html.a11y-text-2 .lp {
   height: auto;
 }
+
+html.a11y-text-1 .lp-panel,
+html.a11y-text-2 .lp-panel {
+  scrollbar-width: thin;
+}
+
+/* שורת ההתאמה בתחתית כל ריבוע במסך הפותח */
+.lp-open-card { display: flex; flex-direction: column; }
+/* נדחפת לתחתית הריבוע, כדי שתשב באותו גובה בשניהם */
+.lp-fit { margin-top: auto; padding-top: clamp(10px, 1.8vh, 18px); gap: 6px; }
+.lp-fit .lp-provider { font-size: var(--lp-fine); padding: 4px 11px; }
