@@ -30,7 +30,7 @@ const PANELS = [
   // המסך הפותח: לוח בלי לשונית בסרגל, מגיעים אליו מהלוגו
   { id: "lp-hero", label: "Filter+‎" },
   { id: "lp-gap", label: "הבעיה" },
-  { id: "lp-what", label: "מה מקבלים" },
+  { id: "lp-what", label: "הפתרון" },
   { id: "lp-how", label: "איך זה עובד" },
   { id: "lp-who", label: "למי זה מתאים" },
   { id: "lp-faq", label: "שאלות ותשובות" },
@@ -198,11 +198,12 @@ export function Landing({
   /**
    * סנכרון הלשונית הפעילה עם המקטע שנמצא מול העיניים.
    *
-   * הגלילה רציפה, ולכן הלשונית מתעדכנת תוך כדי תנועה: פעיל הוא המקטע
-   * שמכסה את הקו שבשליש העליון של המסך. בזמן קפיצה מלשונית העדכון
-   * מושהה, אחרת הלשונית הייתה מהבהבת על כל מקטע שחולפים על פניו.
+   * הגלגלת קופצת מקטע מקטע (ראה למטה), אבל מגע ופס הגלילה גוללים
+   * ברצף, ולכן הלשונית מתעדכנת גם תוך כדי תנועה: פעיל הוא המקטע
+   * שמכסה את הקו שבשליש העליון של המסך. בזמן קפיצה העדכון מושהה,
+   * אחרת הלשונית הייתה מהבהבת על כל מקטע שחולפים על פניו.
    *
-   * גלגלת או מגע באמצע קפיצה מבטלים אותה: המשתמש לקח את ההגה.
+   * מגע באמצע קפיצה מבטל אותה: המשתמש לקח את ההגה.
    */
   useEffect(() => {
     const deck = deckRef.current;
@@ -217,6 +218,7 @@ export function Landing({
       if (!deck || jumping.current) return;
 
       const box = deck.getBoundingClientRect();
+
       const line = box.top + box.height / 3;
       let current = 0;
 
@@ -244,21 +246,18 @@ export function Landing({
     }
 
     deck.addEventListener("scroll", onScroll, { passive: true });
-    deck.addEventListener("wheel", takeOver, { passive: true });
     deck.addEventListener("touchstart", takeOver, { passive: true });
 
     return () => {
       deck.removeEventListener("scroll", onScroll);
-      deck.removeEventListener("wheel", takeOver);
       deck.removeEventListener("touchstart", takeOver);
       window.cancelAnimationFrame(frame);
     };
   }, []);
 
   /*
-   * מקלדת. הדף עצמו אינו נגלל אלא הסיפון שבתוכו, ולכן מקשי הגלילה
-   * מנותבים אליו ביד. חץ למטה ולמעלה גוללים, PageDown ו-PageUp עוברים
-   * מקטע, וחץ שמאלה וימינה הולכים עם סרגל הלשוניות: ב-RTL הבאה משמאל.
+   * מקלדת. חץ למטה ו-PageDown עוברים למקטע הבא, חץ למעלה ו-PageUp
+   * לקודם. חץ שמאלה וימינה הולכים עם סרגל הלשוניות: ב-RTL הבאה משמאל.
    */
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -267,10 +266,8 @@ export function Landing({
 
       const key = event.key;
 
-      if (key === "ArrowDown") deckRef.current?.scrollBy({ top: 90 });
-      else if (key === "ArrowUp") deckRef.current?.scrollBy({ top: -90 });
-      else if (key === "PageDown" || key === "ArrowLeft") goTo(active + 1);
-      else if (key === "PageUp" || key === "ArrowRight") goTo(active - 1);
+      if (key === "ArrowDown" || key === "PageDown" || key === "ArrowLeft") goTo(active + 1);
+      else if (key === "ArrowUp" || key === "PageUp" || key === "ArrowRight") goTo(active - 1);
       else if (key === "Home") goTo(0);
       else if (key === "End") goTo(PANELS.length - 1);
       else return;
@@ -281,6 +278,78 @@ export function Landing({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [active, goTo]);
+
+  /**
+   * גלגלת העכבר קופצת מקטע מקטע: למטה לבא, למעלה לקודם.
+   *
+   * מקטע שגבוה מהמסך (שאלות ותשובות) נגלל קודם בתוך עצמו, ורק כשהגיעו
+   * לקצה שלו בכיוון הגלילה הגלגלת מעבירה מקטע. הצעד האחרון לפני
+   * הקצה נעצר בדיוק עליו, כדי שהמקטע השכן לא יציץ.
+   *
+   * אחרי קפיצה יש נעילה קצרה באורך ההנפשה. משטח מגע ממשיך לשלוח
+   * אירועים קטנים של התנופה גם אחרי שהאצבע עזבה, ואלה מאריכים את
+   * הנעילה כדי שתנועה אחת לא תדלג שני מקטעים. צעדי גלגלת של עכבר
+   * גדולים ואינם מאריכים אותה: גלגול רצוף מדפדף מקטע אחרי מקטע בלי
+   * להיתקע. הנעילה והמקטע הפעיל יושבים ב-ref, כי אפקט שרץ מחדש בכל
+   * מעבר היה מאפס את הנעילה.
+   */
+  const activeRef = useRef(active);
+  activeRef.current = active;
+
+  const wheelLock = useRef(0);
+
+  useEffect(() => {
+    const deck = deckRef.current;
+    if (!deck) return;
+
+    function onWheel(event: WheelEvent) {
+      // זום בדפדפן, או החלקה אופקית במשטח מגע, שאינה מעבירה מקטע
+      if (event.ctrlKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+
+      const deck = deckRef.current;
+      const panel = deck?.children[activeRef.current] as HTMLElement | undefined;
+      if (!deck || !panel) return;
+
+      const down = event.deltaY > 0;
+      const now = Date.now();
+
+      if (!jumping.current) {
+        const box = deck.getBoundingClientRect();
+        const rect = panel.getBoundingClientRect();
+        const room = down ? rect.bottom - box.bottom : box.top - rect.top;
+
+        if (room > 1) {
+          const delta = Math.abs(event.deltaY) * (event.deltaMode === 1 ? 40 : 1);
+
+          // יש עוד לאן לגלול בתוך המקטע: הדפדפן גולל כרגיל
+          if (room > delta) return;
+
+          event.preventDefault();
+          deck.scrollTop += down ? room : -room;
+          wheelLock.current = now + 250;
+          return;
+        }
+      }
+
+      event.preventDefault();
+
+      if (now < wheelLock.current) {
+        if (Math.abs(event.deltaY) < 50) {
+          wheelLock.current = Math.max(wheelLock.current, now + 120);
+        }
+
+        return;
+      }
+
+      if (Math.abs(event.deltaY) < 8) return;
+
+      wheelLock.current = now + SCROLL_MS + 60;
+      goTo(activeRef.current + (down ? 1 : -1));
+    }
+
+    deck.addEventListener("wheel", onWheel, { passive: false });
+    return () => deck.removeEventListener("wheel", onWheel);
+  }, [goTo]);
 
   /* תווית שיצאה מגבולות הסרגל נגררת בחזרה אל תוך התצוגה */
   useEffect(() => {
@@ -457,7 +526,7 @@ export function Landing({
           aria-label={PANELS[2].label}
         >
           <div className="lp-inner">
-            <div className="lp-kicker">מה מקבלים</div>
+            <div className="lp-kicker">הפתרון</div>
 
             <h2 className="lp-h2">מה Filter+‎ עושה במחשב.</h2>
 
