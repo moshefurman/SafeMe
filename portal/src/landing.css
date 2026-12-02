@@ -1272,7 +1272,8 @@
   margin-bottom: 2px;
 }
 
-.lp-contact-info a {
+.lp-contact-info a,
+.lp-contact-info span {
   color: var(--accent);
   text-decoration: none;
 }

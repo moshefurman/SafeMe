@@ -3388,3 +3388,66 @@ button.tk-quote span { overflow: hidden; text-overflow: ellipsis; white-space: n
   .tk-main { flex-basis: 100%; order: 2; }
   .tk-msg { max-width: 100%; }
 }
+
+/* פנייה לתמיכה, ליד היומן הטכני */
+.log-send {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.log-send p { margin: 0; }
+
+.log-send textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  font: inherit;
+  color: inherit;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  resize: vertical;
+}
+
+.log-send textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* לשונית יצירת קשר */
+.contact { max-width: 720px; }
+
+.contact .panel-body { display: grid; gap: 14px; }
+
+.contact .panel-body p { margin: 0; }
+
+.contact select,
+.contact textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  font: inherit;
+  color: inherit;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.contact textarea { resize: vertical; }
+
+.contact textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.contact-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.contact-check input { width: auto; }

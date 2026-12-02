@@ -9,11 +9,13 @@ import { spendCredit } from "../billing/entitlements.ts";
 import { issueLooseningGrant } from "../policy/loosening.ts";
 import { looseningReasons, type PolicyFloor } from "../policy/floor.ts";
 import type { Signer } from "../crypto/signing.ts";
-import { isPlatformRole } from "../auth/rbac.ts";
+import { can, isPlatformRole } from "../auth/rbac.ts";
 import { hashEnrollToken } from "../auth/device-token.ts";
 import type { Config } from "../config.ts";
 import type { ActiveSession } from "../auth/session.ts";
 import { fileNameForToken } from "../installer/filename.ts";
+import { readMailSettings } from "../notify/live-mailer.ts";
+import type { Mailer } from "../notify/mailer.ts";
 
 /**
  * מסלולי הפורטל: רשימת מחשבים, מצב חי, נעילה, ואסימוני רישום.
@@ -96,6 +98,43 @@ export interface PortalDeviceDeps {
    * ידחה כל היתר שנחתם באותו מפתח.
    */
   looseningSigner: Signer;
+
+  /** לפניות מתוך החשבון. */
+  mailer: Mailer;
+}
+
+const SUPPORT_FALLBACK = "support@filterplus.co.il";
+
+/** כמה פניות לתמיכה משתמש אחד שולח בשעה. */
+const SUPPORT_MAX_PER_HOUR = 5;
+
+/** נושאי הפנייה, כפי שהם מופיעים בכותרת ההודעה. */
+const SUPPORT_TOPICS = {
+  support: "תמיכה טכנית",
+  billing: "מנוי ותשלומים",
+  uninstall: "הסרת התוכנה",
+  general: "שאלה כללית",
+  other: "אחר",
+} as const;
+
+const supportBody = z.object({
+  topic: z.enum(["support", "billing", "uninstall", "general", "other"]).default("support"),
+
+  message: z
+    .string({ required_error: "יש לכתוב הודעה" })
+    .trim()
+    .min(5, "ההודעה קצרה מדי")
+    .max(4000, "ההודעה ארוכה מדי"),
+
+  deviceId: z.string().uuid().nullish(),
+
+  /** לבקש מהמחשב שנבחר יומן טכני חדש. */
+  withLog: z.boolean().default(false),
+});
+
+/** שורה אחת, בלי תווי בקרה: הערך נכנס לכותרת ההודעה. */
+function oneLine(value: string | null | undefined): string {
+  return (value ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").trim();
 }
 
 /**
@@ -167,7 +206,9 @@ export async function registerPortalDeviceRoutes(
    * בכך גם להוריד רצפות, והסוכן אוכף את ההפרדה בעצמו ודוחה היתר
    * שנחתם באותו מפתח.
    */
-  const { pool, config, looseningSigner } = deps;
+  const { pool, config, looseningSigner, mailer } = deps;
+
+  const supportSent: { at: number; user: string }[] = [];
   const guards = createGuards(pool, config);
 
   const base = [guards.requireSession, guards.requirePlatformMfa];
@@ -986,6 +1027,190 @@ export async function registerPortalDeviceRoutes(
       return reply.send({
         ok: true,
         note: "הבקשה נשלחה. היומן יגיע בפעימה הבאה, בדרך כלל תוך שלוש דקות.",
+      });
+    },
+  );
+
+  /**
+   * פנייה אלינו מתוך החשבון: נושא, הודעה, ואם רוצים גם מחשב ויומן.
+   *
+   * טופס יצירת הקשר שבאתר אינו יודע מי כותב. כאן הכותב מחובר, ולכן
+   * ההודעה יוצאת עם פרטי החשבון והמשתמש בלי שיקליד אותם. משמש את
+   * הלשונית "יצירת קשר" ואת הטופס שליד היומן הטכני בדף המחשב.
+   *
+   * כשנבחר מחשב, פרטיו נכנסים להודעה, ויומן חדש מתבקש ממנו אם
+   * התבקש ואין בקשה שכבר ממתינה. היומן עצמו אינו מצורף להודעה: הוא
+   * מגיע רק בפעימה הבאה של המחשב, והתמיכה רואה אותו בכרטיס הלקוח.
+   */
+  app.post(
+    "/api/portal/v1/contact",
+    { preHandler: base },
+    async (request, reply) => {
+      const session = request.portal!.session;
+      const tenantId = session.user.tenantId;
+
+      if (tenantId === null) {
+        return reply.code(403).send({ error: "הפנייה נשלחת מתוך חשבון לקוח" });
+      }
+
+      const parsed = supportBody.safeParse(request.body);
+
+      if (!parsed.success) {
+        return reply.code(400).send({
+          error: parsed.error.issues[0]?.message ?? "בקשה לא תקינה",
+        });
+      }
+
+      const { topic, message } = parsed.data;
+      const deviceId = parsed.data.deviceId ?? null;
+
+      // בקשת יומן היא אותה הרשאה כמו בכפתור "בקש יומן מהמחשב"
+      const wantLog = parsed.data.withLog && deviceId !== null && can(session.user.role, "devices.audit");
+
+      const now = Date.now();
+
+      while (supportSent.length > 0 && now - supportSent[0]!.at > 60 * 60 * 1000) supportSent.shift();
+
+      if (supportSent.filter((s) => s.user === session.user.userId).length >= SUPPORT_MAX_PER_HOUR) {
+        return reply.code(429).send({
+          error: "נשלחו יותר מדי פניות בשעה האחרונה. נסו שוב מאוחר יותר.",
+        });
+      }
+
+      const found = await withTenant(pool, tenantId, async (tx) => {
+        const t = await tx.query<{ name: string | null; contact_email: string | null }>(
+          "SELECT name, contact_email::text AS contact_email FROM tenants WHERE id = $1",
+          [tenantId],
+        );
+
+        if (deviceId === null) return { tenant: t.rows[0] ?? null, device: null, lastLog: null, logAsked: false };
+
+        const d = await tx.query<{
+          display_name: string | null;
+          machine_name: string | null;
+          agent_version: string | null;
+          os_version: string | null;
+          last_seen_at: Date | null;
+        }>(
+          `SELECT d.display_name, d.machine_name, d.agent_version, d.os_version, s.last_seen_at
+             FROM devices d
+             LEFT JOIN device_state s ON s.device_id = d.id
+            WHERE d.id = $1 AND d.tenant_id = $2 AND d.status = 'active'`,
+          [deviceId, tenantId],
+        );
+
+        const device = d.rows[0];
+
+        if (!device) return null;
+
+        const last = await tx.query<{ collected_at: Date }>(
+          `SELECT collected_at FROM device_logs
+            WHERE device_id = $1 ORDER BY received_at DESC LIMIT 1`,
+          [deviceId],
+        );
+
+        if (wantLog) {
+          const pending = await tx.query(
+            `SELECT 1 FROM device_commands
+              WHERE device_id = $1 AND type = 'collect_logs'
+                AND status = 'pending' AND expires_at > now()`,
+            [deviceId],
+          );
+
+          // בקשה אחת ממתינה בכל רגע, כמו בבקשת היומן הרגילה
+          if (!pending.rowCount) {
+            await tx.query(
+              `INSERT INTO device_commands (device_id, tenant_id, type, reason, created_by)
+               VALUES ($1, $2, 'collect_logs', $3, $4)`,
+              [deviceId, tenantId, "פנייה לתמיכה", session.user.userId],
+            );
+          }
+        }
+
+        return {
+          tenant: t.rows[0] ?? null,
+          device,
+          lastLog: last.rows[0]?.collected_at ?? null,
+          logAsked: wantLog,
+        };
+      });
+
+      if (found === null) return reply.code(404).send({ error: "המחשב לא נמצא" });
+
+      const { tenant, device, lastLog, logAsked } = found;
+
+      let to = SUPPORT_FALLBACK;
+
+      try {
+        to = (await readMailSettings(pool)).support_email ?? SUPPORT_FALLBACK;
+      } catch {
+        // בלי הגדרות, הפנייה עדיין נשלחת לכתובת הקבועה
+      }
+
+      const tenantName = oneLine(tenant?.name) || "חשבון";
+      const deviceName = device === null
+        ? null
+        : oneLine(device.display_name) || oneLine(device.machine_name) || "מחשב";
+
+      const at = (value: Date | null): string =>
+        value === null
+          ? "אין"
+          : value.toLocaleString("he-IL", { timeZone: "Asia/Jerusalem", dateStyle: "short", timeStyle: "short" });
+
+      try {
+        await mailer.send({
+          to,
+          subject: `פנייה מהחשבון · ${SUPPORT_TOPICS[topic]}: ${tenantName}${deviceName === null ? "" : ` · ${deviceName}`}`,
+          body: [
+            `נושא: ${SUPPORT_TOPICS[topic]}`,
+            "",
+            `חשבון: ${tenantName}`,
+            `מזהה חשבון: ${tenantId}`,
+            `דוא"ל החשבון: ${oneLine(tenant?.contact_email) || "לא ידוע"}`,
+            "",
+            `שולח: ${oneLine(session.user.displayName) || "ללא שם"}`,
+            `דוא"ל השולח: ${oneLine(session.user.email)}`,
+            "",
+            ...(device === null ? ["מחשב: לא נבחר"] : [
+              `מחשב: ${deviceName}`,
+              `שם המחשב ב-Windows: ${oneLine(device.machine_name) || "לא ידוע"}`,
+              `מזהה מחשב: ${deviceId}`,
+              `גרסת סוכן: ${oneLine(device.agent_version) || "לא ידועה"}`,
+              `Windows: ${oneLine(device.os_version) || "לא ידוע"}`,
+              `דיווח אחרון: ${at(device.last_seen_at)}`,
+              "",
+              `יומן אחרון שהתקבל: ${at(lastLog)}`,
+              logAsked
+                ? "יומן חדש התבקש מהמחשב, ויופיע בכרטיס הלקוח בפעימה הבאה שלו."
+                : "לא התבקש יומן חדש.",
+            ]),
+            "",
+            "ההודעה:",
+            message,
+          ].join("\n"),
+        });
+      } catch (error) {
+        request.log.error({ err: error }, "שליחת פנייה מהחשבון נכשלה");
+
+        return reply.code(502).send({
+          error: `השליחה נכשלה. אפשר לכתוב לנו ישירות ל-${SUPPORT_FALLBACK}.`,
+        });
+      }
+
+      supportSent.push({ at: now, user: session.user.userId });
+
+      await audit(pool, session, {
+        action: "support.contact.sent",
+        ...(deviceId === null ? {} : { targetId: deviceId }),
+        tenantId,
+        payload: { topic, logAsked },
+      });
+
+      return reply.send({
+        ok: true,
+        note: logAsked
+          ? "הפנייה נשלחה עם פרטי החשבון והמחשב. יומן טכני התבקש מהמחשב, ויגיע אלינו בדרך כלל תוך שלוש דקות."
+          : "הפנייה נשלחה עם פרטי החשבון. נחזור אליכם בדוא\"ל.",
       });
     },
   );

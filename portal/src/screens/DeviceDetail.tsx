@@ -359,7 +359,7 @@ export function DeviceDetail({
             לתמיכה, והכפתור היה רק בממשק הצוות: מי שנתקל בתקלה לא
             יכול היה לעשות את מה שהתבקש.
           */}
-          <DeviceLogs deviceId={device.id} />
+          <DeviceLogs deviceId={device.id} support />
         </div>
 
         <div>

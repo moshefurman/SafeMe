@@ -318,7 +318,7 @@ export async function buildApp(options: BuildOptions = {}): Promise<App> {
   });
 
   await registerPortalAuthRoutes(fastify, { pool, config, mailer });
-  await registerPortalDeviceRoutes(fastify, { pool, config, looseningSigner });
+  await registerPortalDeviceRoutes(fastify, { pool, config, looseningSigner, mailer });
   await registerSignupRoutes(fastify, { pool, config });
   await registerContactRoutes(fastify, { pool, mailer });
   await registerNetworkRoutes(fastify, { pool, config, signer });

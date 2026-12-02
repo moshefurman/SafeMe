@@ -26,7 +26,18 @@ interface LogEntry {
   expires_at: string;
 }
 
-export function DeviceLogs({ deviceId }: { deviceId: string }): JSX.Element {
+export function DeviceLogs(
+  { deviceId, support = false }: {
+    deviceId: string;
+    /** טופס פנייה לתמיכה. מוצג לבעל החשבון, ולא בממשק הצוות. */
+    support?: boolean;
+  },
+): JSX.Element {
+  const [message, setMessage] = useState("");
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState<string | null>(null);
+  const [sendError, setSendError] = useState<string | null>(null);
+
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -70,6 +81,25 @@ export function DeviceLogs({ deviceId }: { deviceId: string }): JSX.Element {
     }
   }
 
+  async function send() {
+    setSending(true);
+    setSendError(null);
+    setSent(null);
+
+    try {
+      const r = await api.post<{ note: string }>(
+        "/api/portal/v1/contact",
+        { topic: "support", message: message.trim(), deviceId, withLog: true });
+
+      setSent(r.note);
+      setMessage("");
+    } catch (e) {
+      setSendError(e instanceof ApiError ? e.message : "השליחה נכשלה");
+    } finally {
+      setSending(false);
+    }
+  }
+
   return (
     <div className="panel" style={{ marginBottom: 16 }}>
       <div className="panel-head">
@@ -105,6 +135,39 @@ export function DeviceLogs({ deviceId }: { deviceId: string }): JSX.Element {
           הייתה איטית בזמן רשימה לבנה, ונתיבי קבצים של תוכנות שנחסמו. לא נאספים
           תוכן של דפים, היסטוריית גלישה או קבצים. היומן נמחק אוטומטית אחרי שבועיים.
         </p>
+
+        {support && (
+          <div className="log-send">
+            <label htmlFor={`log-send-${deviceId}`}><b>שליחה לתמיכה</b></label>
+
+            <p className="muted small">
+              כתבו מה קרה, ונקבל את הפנייה יחד עם יומן טכני מהמחשב ועם פרטי החשבון
+              והמחשב. אין צורך לצרף דבר.
+            </p>
+
+            <textarea
+              id={`log-send-${deviceId}`}
+              rows={4}
+              maxLength={4000}
+              value={message}
+              placeholder="מה קרה, מתי, ובאיזה אתר או תוכנה"
+              onChange={(e) => setMessage(e.target.value)}
+            />
+
+            <div>
+              <button
+                className="primary"
+                disabled={sending || message.trim().length < 5}
+                onClick={() => void send()}
+              >
+                {sending ? "שולח…" : "שלח לתמיכה עם יומן טכני"}
+              </button>
+            </div>
+
+            {sent      !== null && <p className="muted" role="status">{sent}</p>}
+            {sendError !== null && <p className="error" role="alert">{sendError}</p>}
+          </div>
+        )}
 
         {note  !== null && <p className="muted">{note}</p>}
         {error !== null && <p className="error">{error}</p>}
