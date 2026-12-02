@@ -494,90 +494,6 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
         </section>
       )}
 
-      {/* ─────────────────────────────── האתרים המאושרים */}
-
-      <section className="wl-section">
-        <h3>
-          אתרים מאושרים
-          {view.domains.length > 0 && <span className="muted small"> · {view.domains.length}</span>}
-        </h3>
-
-        {view.domains.length > 1 && (
-          <div className="wl-actions wl-bar">
-            <button className="ghost" disabled={busy} onClick={() => removeAll(view.enabled)}>
-              הסר הכול
-            </button>
-          </div>
-        )}
-
-        {view.domains.length >= SEARCH_FROM && (
-          <input
-            className="wl-search"
-            type="search"
-            dir="ltr"
-            value={approvedQuery}
-            onChange={(e) => setApprovedQuery(e.target.value)}
-            placeholder="חיפוש באתרים המאושרים"
-            aria-label="חיפוש באתרים המאושרים"
-          />
-        )}
-
-        {view.domains.length === 0 ? (
-          <p className="muted small">עוד לא אושרו אתרים.</p>
-        ) : approvedShown.length === 0 ? (
-          <p className="muted small">אין אתר מאושר שמתאים לחיפוש.</p>
-        ) : (
-          <ul className="wl-list">
-            {approvedShown.map((d) => (
-              <li key={d.id}>
-                {/* שם מתחם נקרא משמאל לימין גם במסך עברי, כמו כתובת או מספר. */}
-                <span className="wl-domain" dir="ltr">{d.domain}</span>
-                {/* מאיפה האתר הגיע לרשימה: סומן מתוך מה שנאסף בלמידה, או הוקלד. */}
-                <span className="tag">{d.source === "learned" ? "נוסף בלמידה" : "נוסף ידנית"}</span>
-                <button className="ghost" disabled={busy} onClick={() => removeDomain(d.id)}>
-                  הסר
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        <p className="muted small">
-          אישור של אתר כולל את כל מה שתחתיו: example.co.il מתיר גם את www.example.co.il
-          ואת images.example.co.il.
-        </p>
-
-        <div className="wl-add">
-          <textarea
-            dir="ltr"
-            rows={3}
-            value={draft}
-            disabled={busy}
-            onChange={(e) => setDraft(e.target.value)}
-            aria-label="אתרים להוספה"
-          />
-          <div className="wl-actions">
-            <button disabled={busy || draftCount === 0} onClick={addManual}>
-              {draftCount > 1 ? `הוסף ${draftCount} אתרים` : "הוסף"}
-            </button>
-            <span className="muted small">
-              אפשר להדביק כמה אתרים או קישורים, מופרדים ברווח, בפסיק או בשורה חדשה.
-            </span>
-          </div>
-        </div>
-
-        {rejected.length > 0 && (
-          <ul className="wl-rejected" role="status">
-            {rejected.map((r) => (
-              <li key={`${r.input}|${r.domain}`}>
-                <span className="wl-domain" dir="ltr">{r.domain || r.input}</span>
-                <span>{r.reason ?? "אתר זה אינו ניתן לאישור"}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
       {/* ─────────────────────────────── מצב למידה */}
 
       {/*
@@ -585,6 +501,9 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
         ו"מה שהמחשב ביקש", והכפתור ישב במקטע אחד והתוצאה שלו בשני
         בלי שום דבר שקושר ביניהם. עכשיו הסדר כתוב כשלבים, והרשימה
         מופיעה מתחתם.
+
+        המקטע יושב מעל "אתרים מאושרים": הלמידה היא הדרך לבנות את
+        הרשימה, ומי שגלל דרך רשימה ארוכה של מאושרים לא מצא את הכפתור.
       */}
       <section className="wl-section">
         <h3>
@@ -763,6 +682,90 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
               })}
             </div>
           </>
+        )}
+      </section>
+
+      {/* ─────────────────────────────── האתרים המאושרים */}
+
+      <section className="wl-section">
+        <h3>
+          אתרים מאושרים
+          {view.domains.length > 0 && <span className="muted small"> · {view.domains.length}</span>}
+        </h3>
+
+        {view.domains.length > 1 && (
+          <div className="wl-actions wl-bar">
+            <button className="ghost" disabled={busy} onClick={() => removeAll(view.enabled)}>
+              הסר הכול
+            </button>
+          </div>
+        )}
+
+        {view.domains.length >= SEARCH_FROM && (
+          <input
+            className="wl-search"
+            type="search"
+            dir="ltr"
+            value={approvedQuery}
+            onChange={(e) => setApprovedQuery(e.target.value)}
+            placeholder="חיפוש באתרים המאושרים"
+            aria-label="חיפוש באתרים המאושרים"
+          />
+        )}
+
+        {view.domains.length === 0 ? (
+          <p className="muted small">עוד לא אושרו אתרים.</p>
+        ) : approvedShown.length === 0 ? (
+          <p className="muted small">אין אתר מאושר שמתאים לחיפוש.</p>
+        ) : (
+          <ul className="wl-list">
+            {approvedShown.map((d) => (
+              <li key={d.id}>
+                {/* שם מתחם נקרא משמאל לימין גם במסך עברי, כמו כתובת או מספר. */}
+                <span className="wl-domain" dir="ltr">{d.domain}</span>
+                {/* מאיפה האתר הגיע לרשימה: סומן מתוך מה שנאסף בלמידה, או הוקלד. */}
+                <span className="tag">{d.source === "learned" ? "נוסף בלמידה" : "נוסף ידנית"}</span>
+                <button className="ghost" disabled={busy} onClick={() => removeDomain(d.id)}>
+                  הסר
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <p className="muted small">
+          אישור של אתר כולל את כל מה שתחתיו: example.co.il מתיר גם את www.example.co.il
+          ואת images.example.co.il.
+        </p>
+
+        <div className="wl-add">
+          <textarea
+            dir="ltr"
+            rows={3}
+            value={draft}
+            disabled={busy}
+            onChange={(e) => setDraft(e.target.value)}
+            aria-label="אתרים להוספה"
+          />
+          <div className="wl-actions">
+            <button disabled={busy || draftCount === 0} onClick={addManual}>
+              {draftCount > 1 ? `הוסף ${draftCount} אתרים` : "הוסף"}
+            </button>
+            <span className="muted small">
+              אפשר להדביק כמה אתרים או קישורים, מופרדים ברווח, בפסיק או בשורה חדשה.
+            </span>
+          </div>
+        </div>
+
+        {rejected.length > 0 && (
+          <ul className="wl-rejected" role="status">
+            {rejected.map((r) => (
+              <li key={`${r.input}|${r.domain}`}>
+                <span className="wl-domain" dir="ltr">{r.domain || r.input}</span>
+                <span>{r.reason ?? "אתר זה אינו ניתן לאישור"}</span>
+              </li>
+            ))}
+          </ul>
         )}
       </section>
 
