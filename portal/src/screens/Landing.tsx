@@ -25,8 +25,9 @@ import "../landing.css";
  */
 const PROVIDERS = ["נטפרי", "רימון", "אתרוג"];
 
-/** התוויות שבסרגל — לוח אחד לכל אחת, באותו סדר. */
+/** הלוחות לפי הסדר, והתווית של כל אחד בסרגל. */
 const PANELS = [
+  // המסך הפותח: לוח בלי לשונית בסרגל, מגיעים אליו מהלוגו
   { id: "lp-hero", label: "Filter+‎" },
   { id: "lp-gap", label: "הבעיה" },
   { id: "lp-what", label: "מה מקבלים" },
@@ -297,13 +298,17 @@ export function Landing({
       {/* ─────────────────────────────────────────── סרגל עליון */}
 
       <nav className="lp-nav">
-        <button className="lp-brand" onClick={() => goTo(0)}>
+        <button className="lp-brand" onClick={() => goTo(0)} aria-label="Filter+ — לראש הדף">
           <Logo size={22} />
           Filter+‎
         </button>
 
         <div className="lp-tabs" role="tablist" aria-label="מקטעי הדף" ref={tabsRef}>
-          {PANELS.map((panel, index) => (
+          {/*
+            למסך הפותח אין לשונית: הלוגו שלצד הסרגל מחזיר אליו, כמו בכל
+            אתר. המספור נשאר לפי הלוחות, ולכן מדלגים ולא חותכים את המערך.
+          */}
+          {PANELS.map((panel, index) => index === 0 ? null : (
             <button
               key={panel.id}
               className="lp-tab"
