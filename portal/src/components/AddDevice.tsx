@@ -37,14 +37,29 @@ export function AddDevice(): JSX.Element {
     setError(null);
 
     try {
-      setIssued(
-        await api.post<Issued>("/api/portal/v1/enroll-tokens", {
-          maxUses: 3,
-          expiresInDays: 30,
-        }),
-      );
+      const created = await api.post<Issued>("/api/portal/v1/enroll-tokens", {
+        maxUses: 3,
+        expiresInDays: 30,
+      });
+
+      setIssued(created);
+
+      /*
+       * הקובץ יורד מיד, באותה לחיצה.
+       *
+       * קודם היו שתי פעולות: "הכן מתקין", ואחריה "הורדת המתקין". השנייה
+       * לא הוסיפה החלטה, רק לחיצה. הקישור נשאר במסך למי שההורדה לא
+       * התחילה אצלו, או שרוצה להוריד שוב.
+       */
+      const link = document.createElement("a");
+
+      link.href = created.downloadPath;
+      link.download = created.fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "יצירת הקישור נכשלה");
+      setError(e instanceof ApiError ? e.message : "יצירת קובץ ההתקנה נכשלה");
     } finally {
       setBusy(false);
     }
@@ -99,12 +114,12 @@ export function AddDevice(): JSX.Element {
       {issued === null ? (
         <>
           <p className="muted small">
-            מכינים כאן מתקין שכבר מקושר לחשבון שלך, מורידים אותו ומריצים אותו על
-            המחשב שרוצים להגן עליו. אין מה להקליד בהתקנה.
+            יוצרים כאן קובץ התקנה שכבר מקושר לחשבון שלך. הקובץ יורד מיד, ומריצים
+            אותו על המחשב שרוצים להגן עליו. אין מה להקליד בהתקנה.
           </p>
 
           <button className="primary" disabled={busy} onClick={() => void issue()}>
-            {busy ? "מכין…" : "הכן מתקין"}
+            {busy ? "יוצר…" : "צור קובץ התקנה"}
           </button>
         </>
       ) : (
@@ -120,21 +135,17 @@ export function AddDevice(): JSX.Element {
           */}
           <ol className="steps">
             <li>
-              <b>מורידים את המתקין</b> במחשב שרוצים להגן עליו.
-              <div className="dl-row">
-                <a className="dl-btn" href={issued.downloadPath}>
-                  הורדת המתקין
-                </a>
-              </div>
+              <b>קובץ ההתקנה יורד עכשיו.</b> אם ההורדה לא התחילה, או שצריך אותו שוב:{" "}
+              <a href={issued.downloadPath} download={issued.fileName}>הורדה חוזרת</a>.
             </li>
             <li>
               <b>מריצים את הקובץ שירד</b> ומאשרים את ההתקנה. המחשב מתחבר לחשבון
               לבד.
             </li>
             <li>
-              <b>מגדירים את המחשב.</b> תוך דקה או שתיים הוא יופיע כאן, עם כפתור
-              "הגדר את המחשב". ההגדרה לוקחת כשתי דקות, ועוברת על הכינוי, הקבוצה,
-              זמני הגלישה, הרשימה הלבנה, הרשתות וסינון התוכן.
+              <b>המחשב מופיע כאן</b> תוך דקה או שתיים, ומקבל מיד את הגדרות
+              החשבון. נשאר לתת לו כינוי. אם רוצים שיהיו לו הגדרות שונות משל
+              החשבון, אפשר לשייך אותו לקבוצה או לקבוע לו הגדרות משלו.
             </li>
           </ol>
 
@@ -181,7 +192,7 @@ export function AddDevice(): JSX.Element {
           )}
 
           <button className="link muted-link" onClick={() => setIssued(null)}>
-            הכן מתקין נוסף
+            צור קובץ התקנה נוסף
           </button>
         </>
       )}

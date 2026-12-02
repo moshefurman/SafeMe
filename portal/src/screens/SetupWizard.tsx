@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, ApiError } from "../api";
 import { PASSWORD_RULE, passwordProblem } from "../passwordPolicy";
@@ -49,7 +49,7 @@ const TITLES: Record<StepKey, string> = {
   key: "מי מחזיק את המפתח",
   networks: "רשתות",
   whitelist: "רשימה לבנה",
-  extras: "הגדרות נוספות",
+  extras: "יוטיוב ומנועי AI",
   plan: "תוכנית ותשלום",
   install: "התקנה",
 };
@@ -60,7 +60,7 @@ export const WAITING_NOTE: Record<StepKey, string> = {
   key: "הנאמן עוד לא אישר את התפקיד",
   networks: "רשתות",
   whitelist: "רשימה לבנה: מחכה להקלטה במחשב",
-  extras: "הגדרות נוספות",
+  extras: "יוטיוב ומנועי AI",
   plan: "תוכנית",
   install: "עוד לא הותקן מחשב",
 };
@@ -114,6 +114,42 @@ export function SetupWizard({
     return next;
   }, []);
 
+  /*
+   * שלב שמילאו ולא לחצו בו "המשך".
+   *
+   * רוב השלבים שומרים במקום: רשת שאושרה, נאמן שהוזמן ותוכנית שנבחרה
+   * נשמרים ברגע הלחיצה. מצב השלב עצמו נרשם רק ב"המשך", ולכן מי
+   * שמילא הכול ועבר לשלב אחר דרך הרצועה, או סגר את האשף, נשאר עם
+   * שלב שאינו מסומן "הושלם" אף שהוא מוגדר.
+   *
+   * לכן ביציאה משלב שעוד לא סומן, הוא נרשם לפי מה שנעשה בו. שלב
+   * שיודע לומר זאת בעצמו רושם פונקציה ב-leave; לשאר, מספיק שנגעו
+   * בו. שלב שלא נגעו בו נשאר כמו שהוא.
+   */
+  const touched = useRef(false);
+  const leave = useRef<LeaveCheck | null>(null);
+
+  useEffect(() => { touched.current = false; }, [index]);
+
+  const settle = useCallback(async () => {
+    if (step.state !== "todo") return;
+
+    try {
+      const state = leave.current !== null
+        ? await leave.current(touched.current)
+        : touched.current ? "done" : null;
+
+      if (state === null) return;
+
+      await api.post(`/api/portal/v1/setup/steps/${step.key}`, { state });
+      await refresh();
+    } catch {
+      // היציאה מהשלב אינה נעצרת בגלל רישום שנכשל. השלב יישאר לא מסומן.
+    }
+  }, [step.key, step.state, refresh]);
+
+  const registerLeave = useCallback((check: LeaveCheck | null) => { leave.current = check; }, []);
+
   /** רושם את מצב השלב הנוכחי ומתקדם. בשלב האחרון סוגר את האשף. */
   const advance = useCallback(async (state: Exclude<StepState, "todo">) => {
     setBusy(true);
@@ -144,7 +180,13 @@ export function SetupWizard({
       <div className="page-head">
         <h1>הגדרת החשבון</h1>
         <div className="spacer" />
-        <button className="ghost" onClick={() => onClose(false)}>סגור והמשך אחר כך</button>
+        <button
+          className="ghost"
+          disabled={busy}
+          onClick={() => void settle().then(() => onClose(false))}
+        >
+          סגור והמשך אחר כך
+        </button>
       </div>
 
       <ol className="setup-steps" aria-label="שלבי הגדרת החשבון">
@@ -154,7 +196,15 @@ export function SetupWizard({
             className={i === index ? "on" : s.state !== "todo" ? "past" : undefined}
             aria-current={i === index ? "step" : undefined}
           >
-            <button disabled={busy} onClick={() => { setError(null); setIndex(i); }}>
+            <button
+              disabled={busy}
+              onClick={() => {
+                if (i === index) return;
+
+                setError(null);
+                void settle().then(() => setIndex(i));
+              }}
+            >
               <span className="setup-n">{i + 1}</span>
               {TITLES[s.key]}
               {s.state !== "todo" && i !== index && (
@@ -167,11 +217,21 @@ export function SetupWizard({
 
       {error !== null && <p className="error">{error}</p>}
 
+      {/* כל שינוי או לחיצה בתוך השלב נחשבים נגיעה בו. ראה settle. */}
+      <div
+        onChangeCapture={() => { touched.current = true; }}
+        onClickCapture={(e) => {
+          if ((e.target as HTMLElement).closest("button, a, input, select, textarea, label")) {
+            touched.current = true;
+          }
+        }}
+      >
+
       {step.key === "password" && (
-        <PasswordStep setup={setup} busy={busy} onRefresh={refresh} onNext={advance} />
+        <PasswordStep setup={setup} busy={busy} onRefresh={refresh} onNext={advance} onLeave={registerLeave} />
       )}
 
-      {step.key === "key" && <KeyStep busy={busy} onNext={advance} />}
+      {step.key === "key" && <KeyStep busy={busy} onNext={advance} onLeave={registerLeave} />}
 
       {step.key === "networks" && (
         <>
@@ -189,15 +249,16 @@ export function SetupWizard({
       )}
 
       {step.key === "whitelist" && (
-        <WhitelistStep setup={setup} state={step.state} busy={busy} onNext={advance} />
+        <WhitelistStep setup={setup} state={step.state} busy={busy} onNext={advance} onLeave={registerLeave} />
       )}
 
       {step.key === "extras" && (
         <>
-          <Intro title="יוטיוב, מנועי AI ושעות גלישה">
-            ההגדרות כאן חלות על כל המחשבים בחשבון. שעות גלישה נקבעות לכל מחשב
-            או קבוצה בנפרד, ולכן הן מוגדרות אחרי ההתקנה, בלשונית "הגדרות גלישה",
-            תחת "זמני גלישה".
+          <Intro
+            title="סינון יוטיוב ומנועי AI"
+            note={'זמני גלישה אינם חלק מהשלב הזה. הם נקבעים אחרי ההתקנה, לכל מחשב או קבוצה, בלשונית "הגדרות גלישה" תחת "זמני גלישה".'}
+          >
+            ההגדרות כאן חלות על כל המחשבים בחשבון.
           </Intro>
 
           <Egress section="content" />
@@ -206,22 +267,38 @@ export function SetupWizard({
         </>
       )}
 
-      {step.key === "plan" && <PlanStep setup={setup} busy={busy} onRefresh={refresh} onNext={advance} />}
+      {step.key === "plan" && (
+        <PlanStep setup={setup} busy={busy} onRefresh={refresh} onNext={advance} onLeave={registerLeave} />
+      )}
 
       {step.key === "install" && (
-        <InstallStep busy={busy} onRefresh={refresh} onNext={advance} />
+        <InstallStep busy={busy} onRefresh={refresh} onNext={advance} onLeave={registerLeave} />
       )}
+
+      </div>
     </div>
   );
 }
 
 // ---------------------------------------------------------------- חלקים משותפים
 
-function Intro({ title, children }: { title: string; children: React.ReactNode }): JSX.Element {
+function Intro({
+  title,
+  note,
+  children,
+}: {
+  title: string;
+  /** שורה נפרדת מתחת להסבר, למה שאינו חלק מהשלב. */
+  note?: string;
+  children: React.ReactNode;
+}): JSX.Element {
   return (
     <div className="panel" style={{ marginBottom: 16 }}>
       <div className="panel-head"><h2>{title}</h2></div>
-      <div className="panel-body"><p className="muted">{children}</p></div>
+      <div className="panel-body">
+        <p className="muted">{children}</p>
+        {note !== undefined && <p className="muted" style={{ marginTop: 10 }}>{note}</p>}
+      </div>
     </div>
   );
 }
@@ -254,6 +331,27 @@ function Footer({
 
 type Next = (state: "done" | "skipped" | "waiting") => Promise<void>;
 
+/**
+ * מה לרשום לשלב שיוצאים ממנו בלי "המשך". null משאיר אותו לא מסומן.
+ * touched אומר אם נגעו במשהו בשלב.
+ */
+type LeaveCheck = (touched: boolean) => Promise<"done" | "waiting" | null>;
+
+type RegisterLeave = (check: LeaveCheck | null) => void;
+
+/** רושם את בדיקת היציאה של השלב, ומסיר אותה כשהשלב יורד מהמסך. */
+function useLeave(register: RegisterLeave, check: LeaveCheck): void {
+  const latest = useRef(check);
+
+  latest.current = check;
+
+  useEffect(() => {
+    register((touched) => latest.current(touched));
+
+    return () => register(null);
+  }, [register]);
+}
+
 // ---------------------------------------------------------------- 1. סיסמה
 
 function PasswordStep({
@@ -261,12 +359,17 @@ function PasswordStep({
   busy,
   onRefresh,
   onNext,
+  onLeave,
 }: {
   setup: SetupState;
   busy: boolean;
   onRefresh: () => Promise<SetupState | null>;
   onNext: Next;
+  onLeave: RegisterLeave;
 }): JSX.Element {
+  // סיסמה שכבר קיימת היא שלב שהושלם, גם בלי לחיצה
+  useLeave(onLeave, async () => (setup.hasPassword ? "done" : null));
+
   const [next, setNext] = useState("");
   const [again, setAgain] = useState("");
   const [saving, setSaving] = useState(false);
@@ -379,10 +482,30 @@ interface TrusteeView {
   trustees: Array<{ id: string; verified: boolean }>;
 }
 
-function KeyStep({ busy, onNext }: { busy: boolean; onNext: Next }): JSX.Element {
+function KeyStep({
+  busy,
+  onNext,
+  onLeave,
+}: {
+  busy: boolean;
+  onNext: Next;
+  onLeave: RegisterLeave;
+}): JSX.Element {
   const [holder, setHolder] = useState<"self" | "trustee" | null>(null);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // אותה הכרעה כמו ב"המשך": נאמן שעוד לא אישר משאיר את השלב ממתין
+  useLeave(onLeave, async () => {
+    if (holder === "self") return "done";
+    if (holder !== "trustee") return null;
+
+    const view = await api.get<TrusteeView>("/api/portal/v1/trustees");
+
+    if (view.trustees.length === 0) return null;
+
+    return view.trustees.every((t) => t.verified) ? "done" : "waiting";
+  });
 
   // מי שכבר מינה נאמן רואה את הבחירה שלו, ולא שאלה ריקה
   useEffect(() => {
@@ -488,17 +611,25 @@ function WhitelistStep({
   state,
   busy,
   onNext,
+  onLeave,
 }: {
   setup: SetupState;
   state: StepState;
   busy: boolean;
   onNext: Next;
+  onLeave: RegisterLeave;
 }): JSX.Element {
   // מי שחוזר לשלב שממתין כבר ענה "כן"
   const [want, setWant] = useState<boolean | null>(state === "waiting" ? true : null);
   const [recorded, setRecorded] = useState(false);
 
   const hasDevice = setup.deviceCount > 0;
+
+  useLeave(onLeave, async () => {
+    if (want === null) return null;
+
+    return want === false || (hasDevice && recorded) ? "done" : "waiting";
+  });
 
   return (
     <>
@@ -612,11 +743,13 @@ function PlanStep({
   busy,
   onRefresh,
   onNext,
+  onLeave,
 }: {
   setup: SetupState;
   busy: boolean;
   onRefresh: () => Promise<SetupState | null>;
   onNext: Next;
+  onLeave: RegisterLeave;
 }): JSX.Element {
   const [plans, setPlans] = useState<Plan[] | null>(null);
   const [current, setCurrent] = useState<SubscriptionView | null>(null);
@@ -657,6 +790,17 @@ function PlanStep({
   }
 
   const emailOk = !separate || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(billingEmail.trim());
+
+  // כתובת החשבוניות נשמרת רק ב"המשך", ולכן גם ביציאה. כתובת שגויה אינה נשמרת.
+  useLeave(onLeave, async (touched) => {
+    if (!touched || !emailOk) return null;
+
+    await api.put("/api/portal/v1/account/billing-email", {
+      email: separate ? billingEmail.trim() : "",
+    });
+
+    return "done";
+  });
 
   async function next() {
     setWorking(true);
@@ -850,11 +994,22 @@ function InstallStep({
   busy,
   onRefresh,
   onNext,
+  onLeave,
 }: {
   busy: boolean;
   onRefresh: () => Promise<SetupState | null>;
   onNext: Next;
+  onLeave: RegisterLeave;
 }): JSX.Element {
+  // מחשב מותקן משלים את השלב. קובץ שנוצר או זימון שנשלח משאירים אותו ממתין.
+  useLeave(onLeave, async (touched) => {
+    const fresh = await onRefresh();
+
+    if ((fresh?.deviceCount ?? 0) > 0) return "done";
+
+    return touched ? "waiting" : null;
+  });
+
   const [data, setData] = useState<Invites | null>(null);
   const [emails, setEmails] = useState("");
   const [sending, setSending] = useState(false);
