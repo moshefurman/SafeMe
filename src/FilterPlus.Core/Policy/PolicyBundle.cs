@@ -486,6 +486,12 @@ public sealed class EnforcementPolicy
     public WhitelistRule Whitelist { get; set; } = new();
 
     /// <summary>
+    /// הרשימה השחורה של הפלטפורמה: שמות שחסומים תמיד, בכל מצב, גם
+    /// כשהם ברשימה הלבנה. ריקה כברירת מחדל.
+    /// </summary>
+    public BlacklistRule Blacklist { get; set; } = new();
+
+    /// <summary>
     /// כמה ימים מחשב יכול לא לשמוע מהשרת לפני שהאכיפה משוחררת.
     ///
     /// זו רשת הביטחון שנדרשה ברגע שההסרה הכפויה נסגרה: מאותה נקודה

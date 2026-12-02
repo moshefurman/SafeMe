@@ -261,6 +261,13 @@ const TWO_LEVEL_SUFFIXES = new Set([
   "com.pl", "com.ru", "com.es", "com.pt", "com.gr", "com.cy",
 ]);
 
+/** האם השם הוא סיומת ציבורית ולא אתר: "com", "co.il". */
+export function isPublicSuffix(host: string): boolean {
+  const name = host.toLowerCase().replace(/\.+$/, "");
+
+  return !name.includes(".") || TWO_LEVEL_SUFFIXES.has(name);
+}
+
 /**
  * המתחם שנרשם אצל רשם — "האתר" שהשם שייך לו.
  *

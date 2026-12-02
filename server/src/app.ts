@@ -18,6 +18,7 @@ import { registerNetworkRoutes } from "./routes/portal-networks.ts";
 import { registerEgressRoutes } from "./routes/portal-egress.ts";
 import { registerGoogleRoutes } from "./routes/portal-google.ts";
 import { registerProviderRoutes } from "./routes/portal-providers.ts";
+import { registerBlocklistRoutes } from "./routes/platform-blocklist.ts";
 import { registerNotificationRoutes } from "./routes/portal-notifications.ts";
 import { registerMailRoutes } from "./routes/portal-mail.ts";
 import { registerUninstallRoutes } from "./routes/portal-uninstall.ts";
@@ -324,6 +325,7 @@ export async function buildApp(options: BuildOptions = {}): Promise<App> {
   await registerEgressRoutes(fastify, { pool, config, signer });
   await registerGoogleRoutes(fastify, { pool, config });
   await registerProviderRoutes(fastify, { pool, config, signer });
+  await registerBlocklistRoutes(fastify, { pool, config, signer });
   await registerPlatformTenantRoutes(fastify, { pool, config });
   await registerBillingRoutes(fastify, { pool, config });
   await registerDownloadRoutes(fastify, { pool, config });

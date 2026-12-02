@@ -45,6 +45,9 @@ public sealed class DnsGate : IDisposable
     /// <summary>שם שרק השרת הזה עונה עליו. משמש לבדוק שההפניה באמת עובדת.</summary>
     public const string CanaryName = "gate-check.filterplus.invalid";
 
+    /// <summary>השם ש-Firefox שואל כדי לדעת אם מותר לו DNS מוצפן משלו.</summary>
+    private const string FirefoxCanary = "use-application-dns.net";
+
     /// <summary>זמן החיים המרבי שלקוח מקבל. ראה DnsWire.TryReadAddresses.</summary>
     private const uint MaxTtlSeconds = 300;
 
@@ -60,6 +63,8 @@ public sealed class DnsGate : IDisposable
         DomainMatcher Allowed,
         DomainMatcher Quiet,
         DomainMatcher AgentOnly,
+        DomainMatcher Blocked,
+        bool Open,
         IReadOnlyList<IPAddress> Upstreams,
         bool SystemFallback,
         string Fingerprint);
@@ -270,23 +275,39 @@ public sealed class DnsGate : IDisposable
     /// נקרא בכל הערכה מחדש של האכיפה, ולכן רוב הקריאות אינן משנות דבר.
     /// </summary>
     public void Configure(
-        WhitelistRule? rule, IEnumerable<string> agentHosts, bool providerTrusted)
+        WhitelistRule? rule, IEnumerable<string> agentHosts, bool providerTrusted,
+        IReadOnlyList<string>? blocked = null)
     {
         lock (_sync)
         {
             var now = DateTimeOffset.UtcNow;
+            var blockedNames = blocked ?? [];
+            var whitelistOn = rule is not null && rule.IsActive(now);
 
-            if (rule is null || !rule.IsActive(now))
+            if (!whitelistOn && blockedNames.Count == 0)
             {
                 StopLocked();
                 return;
             }
 
+            /*
+             * מצב פתוח: אין רשימה לבנה, ויש רשימה שחורה.
+             *
+             * השרת רץ כדי לסרב לשמות שברשימה השחורה, ומעביר את כל
+             * השאר כמו שהוא. הכלל שנשמר ריק וכבוי, ולכן כל מה
+             * שבודק "הרשימה פעילה" או "חלון למידה" רואה שלא.
+             */
+            var open = !whitelistOn;
+
+            rule = whitelistOn ? rule! : new WhitelistRule();
+
             var learning = rule.IsLearning(now);
 
             var fingerprint = string.Join(',',
                 rule.Domains.Concat(rule.SystemDomains).Order(StringComparer.Ordinal))
-                + (learning ? "|learning" : "");
+                + (learning ? "|learning" : "")
+                + (open ? "|open" : "")
+                + "|blocked:" + string.Join(',', blockedNames.Order(StringComparer.Ordinal));
 
             var upstreams = rule.UpstreamResolvers
                 .Select(x => IPAddress.TryParse(x, out var ip) ? ip : null)
@@ -301,6 +322,8 @@ public sealed class DnsGate : IDisposable
                 new DomainMatcher(rule.Domains.Concat(rule.SystemDomains)),
                 new DomainMatcher(rule.SystemDomains),
                 new DomainMatcher(agentHosts),
+                new DomainMatcher(blockedNames),
+                open,
                 upstreams,
                 providerTrusted,
                 fingerprint);
@@ -787,12 +810,61 @@ public sealed class DnsGate : IDisposable
             if (config.Rule.Enabled
                 && SiteRequestName.TryParse(name, out var asked)
                 && !config.Allowed.Matches(asked)
+                && !config.Blocked.Matches(asked)
                 && (_requests.Count < MaxRequests || _requests.ContainsKey(asked)))
             {
                 _requests.TryAdd(asked, 0);
             }
 
             return DnsWire.BuildEmpty(query, questionEnd, DnsWire.RcodeNameError);
+        }
+
+        /*
+         * הרשימה השחורה, לפני כל היתר.
+         *
+         * נבדקת לפני הרשימה הלבנה, לפני חלון הלמידה ולפני מארחי
+         * הסוכן: שם שנמצא בה נענה "אין שם כזה" בכל מצב. השרת אינו
+         * מרשה לחסום את השמות שהסוכן תלוי בהם, ולכן הסדר הזה אינו
+         * יכול לנתק את המחשב מהשרת.
+         */
+        if (config.Blocked.Matches(name))
+            return DnsWire.BuildEmpty(query, questionEnd, DnsWire.RcodeNameError);
+
+        if (config.Open)
+        {
+            /*
+             * שם הבדיקה של Firefox. תשובת "אין שם כזה" עליו מכבה
+             * אצלו את ה-DNS המוצפן שברירת המחדל, שהיה שואל שרת חיצוני
+             * ועוקף את השרת הזה.
+             */
+            if (name == FirefoxCanary)
+                return DnsWire.BuildEmpty(query, questionEnd, DnsWire.RcodeNameError);
+
+            /*
+             * כל השאר עובר כמו שהוא, דרך שרתי השמות של הרשת עצמה:
+             * אלה השרתים שהמחשב היה שואל בלי ההפניה, ורק הם מכירים
+             * שמות פנימיים של ארגון. שרתי הגיבוי נשאלים רק כשאלה
+             * אינם עונים. שום כתובת אינה נפתחת ב-WFP, כי במצב הזה
+             * הגלישה אינה מוגבלת לרשימה.
+             */
+            var resolvers = SystemResolvers().Concat(config.Upstreams).ToList();
+
+            Interlocked.Increment(ref _inFlight);
+
+            try
+            {
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                var answer = await ForwardAsync(query, resolvers, viaTcp, ct);
+
+                NoteForward(answer is not null);
+                NoteSlow(name, clock.Elapsed.TotalMilliseconds, 0, answered: answer is not null);
+
+                return answer ?? DnsWire.BuildEmpty(query, questionEnd, DnsWire.RcodeServerFailure);
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _inFlight);
+            }
         }
 
         var listed = config.Allowed.Matches(name);

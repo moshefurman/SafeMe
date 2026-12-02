@@ -10,6 +10,7 @@ import { Customers } from "./Customers";
 import { Mail } from "./Mail";
 import { Plans } from "./Plans";
 import { Providers } from "./Providers";
+import { Blocklist } from "./Blocklist";
 import { Security } from "./Security";
 import { Staff } from "./Staff";
 import { Tickets } from "./Tickets";
@@ -28,7 +29,7 @@ import { UninstallDesk } from "./UninstallDesk";
  */
 
 type View =
-  | "customers" | "uninstall" | "plans" | "providers" | "mail" | "audit" | "staff" | "tickets"
+  | "customers" | "uninstall" | "plans" | "providers" | "blocklist" | "mail" | "audit" | "staff" | "tickets"
   | "security";
 
 /** ההודעה האחרונה שעוד לא נקראה בפניות הצוות, כפי שהשרת מתאר אותה. */
@@ -62,6 +63,8 @@ export function AdminPortal({ me, onSignOut }: { me: Me; onSignOut: () => void }
     { key: "uninstall", label: "קוד הסרה", show: has("admin.uninstall") },
     { key: "plans", label: "מחירון", show: has("admin.plans") },
     { key: "providers", label: "ספקי סינון", show: has("admin.providers") },
+    // אותה הרשאה כמו הספקים: שתיהן קובעות מה חל על כל מחשב בכל חשבון
+    { key: "blocklist", label: "רשימה שחורה", show: has("admin.providers") },
     { key: "mail", label: "דואר יוצא", show: has("admin.mail") },
     { key: "audit", label: "יומן פעולות", show: has("admin.audit") },
     { key: "staff", label: "צוות", show: has("admin.staff") },
@@ -239,6 +242,7 @@ export function AdminPortal({ me, onSignOut }: { me: Me; onSignOut: () => void }
           {view === "uninstall" && <UninstallDesk />}
           {view === "mail" && <Mail />}
           {view === "providers" && <Providers />}
+          {view === "blocklist" && <Blocklist />}
           {view === "audit" && <AuditLog />}
           {view === "staff" && <Staff />}
           {view === "tickets" && <Tickets openId={ticketId} onOpen={setTicketId} />}

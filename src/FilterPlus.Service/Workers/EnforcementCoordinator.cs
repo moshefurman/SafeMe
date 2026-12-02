@@ -180,9 +180,15 @@ public sealed class EnforcementCoordinator
     {
         var policy = _policy.Current;
 
+        var blocked = BlockedDomains(policy);
+
+        _browser.EnforceSecureDnsOff(blocked.Count > 0);
+
         if (!WhitelistActive(policy))
         {
-            _gate.Configure(null, [], providerTrusted: false);
+            // בלי רשימה לבנה השרת רץ רק אם יש רשימה שחורה, ובמצב פתוח
+            _gate.Configure(null, AgentHosts.Collect(policy, ServerHosts(policy)),
+                providerTrusted: false, blocked);
             return;
         }
 
@@ -191,7 +197,19 @@ public sealed class EnforcementCoordinator
         _gate.Configure(
             policy.Enforcement.Whitelist,
             AgentHosts.Collect(policy, ServerHosts(policy)),
-            providerTrusted: snapshot.ProviderId is not null && snapshot.ProviderTrust >= TrustLevel.Medium);
+            providerTrusted: snapshot.ProviderId is not null && snapshot.ProviderTrust >= TrustLevel.Medium,
+            blocked);
+    }
+
+    /// <summary>
+    /// הרשימה השחורה של הפלטפורמה, או ריקה כשהסוכן אינו אוכף: התקנה
+    /// בלי חשבון, או הסרה שכבר אושרה.
+    /// </summary>
+    private IReadOnlyList<string> BlockedDomains(PolicyBundle policy)
+    {
+        if (_serverOptions.Unmanaged || _uninstall.Disarmed) return [];
+
+        return policy.Enforcement.Blacklist.Domains;
     }
 
     /// <summary>בודק שהפניית ה-DNS במקומה. true פירושו שנמחקה והוחזרה.</summary>

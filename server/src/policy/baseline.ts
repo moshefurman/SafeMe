@@ -3,6 +3,7 @@ import type pg from "pg";
 import { withPlatform } from "../db/client.ts";
 import { publishPolicy } from "./publish.ts";
 import { buildEgressRule } from "./egress.ts";
+import { loadBlocklistDomains } from "./blocklist.ts";
 import { listProviders, seedProviders, toPolicyProviders } from "./providers.ts";
 import { rebuildAssignedPolicies, rebuildTenantPolicies } from "./recompose.ts";
 import type { Signer } from "../crypto/signing.ts";
@@ -137,6 +138,7 @@ export function baselineBody(
   now: Date,
   hosts: readonly string[] = [],
   providers: readonly unknown[] = [],
+  blocked: readonly string[] = [],
 ): Record<string, unknown> {
   return {
     version: BASELINE_VERSION,
@@ -198,6 +200,14 @@ export function baselineBody(
       maxOfflineDays: 60,
 
       egress: buildEgressRule(),
+
+      /*
+       * הרשימה השחורה של הפלטפורמה. ראה blocklist.ts.
+       *
+       * נכתבת רק כשיש בה משהו: שדה ריק היה משנה את גוף המדיניות
+       * של כל מחשב בפריסה הזו, בלי שדבר השתנה בפועל.
+       */
+      ...(blocked.length > 0 ? { blacklist: { domains: [...blocked].sort() } } : {}),
     },
   };
 }
@@ -360,7 +370,12 @@ export async function republishBaseline(
   const published = await publishPolicy(pool, signer, {
     tenantId: null,
     version: next,
-    body: baselineBody(now, alwaysAllowHosts(portalUrl), await policyProviders(pool)),
+    body: baselineBody(
+      now,
+      alwaysAllowHosts(portalUrl),
+      await policyProviders(pool),
+      await loadBlocklistDomains(pool),
+    ),
   });
 
   return published.version;
@@ -375,7 +390,7 @@ export async function republishBaseline(
  * שתיהן אידמפוטנטיות ומפרסמות רק כשהתוכן באמת שונה, ולכן אפשר
  * לקרוא להן בכל עלייה ואחרי כל פרסום בלי מחיר.
  */
-async function recomposeAll(pool: pg.Pool, signer: Signer): Promise<void> {
+export async function recomposeAll(pool: pg.Pool, signer: Signer): Promise<void> {
   const tenants = await rebuildTenantPolicies(pool, signer);
 
   if (tenants > 0) console.log(`  הורכבו מחדש ${tenants} מדיניות דייר מעל הבסיס.`);

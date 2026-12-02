@@ -87,6 +87,77 @@ public sealed class BrowserPolicyEnforcer
     private const string AgentKey = @"SOFTWARE\FilterPlus\Agent";
     private const string PrivateModesMarker = "BrowserPrivateModesLocked";
 
+    /*
+     * DNS מוצפן של הדפדפן, כשיש רשימה שחורה.
+     *
+     * הרשימה השחורה נאכפת בשרת השמות המקומי. דפדפן ש"DNS מאובטח"
+     * דלוק בו שואל שרת חיצוני ישירות ב-HTTPS, ואינו עובר שם בכלל.
+     * המדיניות הזו מכבה את ההגדרה ונועלת אותה. כמו בחלון הפרטי, רק
+     * מה שהסוכן כתב נמחק כשהרשימה מתרוקנת.
+     */
+    private const string SecureDnsValue = "DnsOverHttpsMode";
+    private const string SecureDnsOff = "off";
+    private const string SecureDnsMarker = "BrowserSecureDnsOff";
+
+    private bool? _secureDnsOff;
+
+    /// <summary>מכבה או מחזיר את ה-DNS המוצפן בדפדפנים.</summary>
+    public void EnforceSecureDnsOff(bool off)
+    {
+        try
+        {
+            if (off)
+            {
+                var wrote = false;
+
+                foreach (var (_, root) in Browsers)
+                {
+                    using var key = Registry.LocalMachine.CreateSubKey(root);
+
+                    if (key.GetValue(SecureDnsValue) as string == SecureDnsOff) continue;
+
+                    key.SetValue(SecureDnsValue, SecureDnsOff, RegistryValueKind.String);
+                    wrote = true;
+                }
+
+                if (wrote || _secureDnsOff != true)
+                {
+                    using var agent = Registry.LocalMachine.CreateSubKey(AgentKey);
+                    agent.SetValue(SecureDnsMarker, 1, RegistryValueKind.DWord);
+                }
+
+                if (wrote) _log.LogInformation("ה-DNS המוצפן בדפדפנים כובה, בגלל הרשימה השחורה.");
+
+                _secureDnsOff = true;
+                return;
+            }
+
+            if (_secureDnsOff == false) return;
+
+            _secureDnsOff = false;
+
+            using var marker = Registry.LocalMachine.OpenSubKey(AgentKey, writable: true);
+
+            if (marker?.GetValue(SecureDnsMarker) is not int written || written != 1) return;
+
+            foreach (var (_, root) in Browsers)
+            {
+                using var key = Registry.LocalMachine.OpenSubKey(root, writable: true);
+
+                if (key?.GetValue(SecureDnsValue) as string == SecureDnsOff)
+                    key.DeleteValue(SecureDnsValue, throwOnMissingValue: false);
+            }
+
+            marker.DeleteValue(SecureDnsMarker, throwOnMissingValue: false);
+
+            _log.LogInformation("ה-DNS המוצפן בדפדפנים הוחזר.");
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            _log.LogError(ex, "אין הרשאה לכתוב את מדיניות ה-DNS המוצפן בדפדפנים.");
+        }
+    }
+
     private bool _lockPrivate;
 
     public BrowserPolicyEnforcer(
