@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /d/
+
+Sitemap: https://www.filterplus.co.il/sitemap.xml

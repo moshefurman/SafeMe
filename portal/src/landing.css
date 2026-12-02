@@ -30,6 +30,7 @@
   /* קנה המידה. הגובה שותף לכל חישוב, ראו הערת הפתיחה. */
   --lp-h1: clamp(25px, min(4.6vw, 6.1vh), 52px);
   --lp-h2: clamp(20px, min(3.1vw, 4.1vh), 32px);
+  --lp-kicker: clamp(24px, min(4.2vw, 5.6vh), 44px);
   --lp-lead: clamp(14px, min(1.75vw, 2.1vh), 18px);
   --lp-body: clamp(12.5px, min(1.45vw, 1.85vh), 15px);
   --lp-fine: clamp(11.5px, 1.55vh, 13px);
@@ -180,40 +181,30 @@
      דוחף את הפס התחתון אל מחוץ למסך במקום להיגלל בפנים. */
   min-height: 0;
 
+  /*
+   * המקטעים מסודרים זה מתחת לזה והסיפון נגלל ברצף, כמו דף רגיל:
+   * בלי הצמדה למקטע ובלי עצירה בכל אחד.
+   */
   display: flex;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scroll-snap-type: x mandatory;
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: none;
-}
-
-.lp-deck::-webkit-scrollbar {
-  display: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
 }
 
 .lp-panel {
-  flex: 0 0 100%;
+  flex: 0 0 auto;
   width: 100%;
-  height: 100%;
-  scroll-snap-align: start;
-
-  /* גלילה מהירה לא מדלגת על לוח באמצע — כל אחד נעצר ונקרא */
-  scroll-snap-stop: always;
-
-  display: flex;
 
   /*
-   * רשת ביטחון ליחסי מסך קיצוניים בלבד (טלפון שהופנה לרוחב,
-   * חלון שגובהו כמה מאות פיקסלים). במסכים רגילים קנה המידה
-   * מבטיח שהתוכן נכנס, ולכן אין כאן גלילה ואין פס.
+   * כל מקטע ממלא לפחות מסך אחד, ומקטע שתוכנו גבוה מהמסך פשוט
+   * ארוך יותר: הגלילה היא של הסיפון, ואין גלילה פנימית במקטע.
    */
-  overflow-y: auto;
-  scrollbar-width: none;
-}
+  min-height: 100%;
 
-.lp-panel::-webkit-scrollbar {
-  display: none;
+  display: flex;
 }
 
 .lp-inner {
@@ -432,11 +423,17 @@
 
 /* ───────────────────────────────────────── כותרות מקטע */
 
+/*
+ * שם המקטע, זהה לשם הלשונית שלו בסרגל. הוא הכותרת הגדולה של המקטע,
+ * והמשפט שמתחתיו (lp-h2) הוא כותרת המשנה.
+ */
 .lp-kicker {
-  font-size: var(--lp-fine);
-  font-weight: 500;
+  font-size: var(--lp-kicker);
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: -0.02em;
   color: var(--accent);
-  margin-bottom: clamp(6px, 1.2vh, 14px);
+  margin: 0 0 clamp(8px, 1.6vh, 16px);
 }
 
 .lp-h2 {
@@ -1203,9 +1200,9 @@
 /*
  * שני טורים נפרדים לגמרי: כלליות מימין, סינון ואבטחה משמאל.
  *
- * כל טור נגלל בתוך עצמו, עם פס שרואים (פס הגלילה של הלוח מוסתר).
- * align-items: start והגלילה הנפרדת הם מה שמונע מתשובה שנפתחה
- * בטור אחד לפתוח רווח בטור השני.
+ * הטורים אינם נגללים בתוך עצמם: הדף נגלל ברצף, וטור עם גלילה
+ * פנימית היה לוכד את הגלגלת באמצע הדרך. align-items: start מונע
+ * מתשובה שנפתחה בטור אחד למתוח את הטור השני.
  */
 .lp-faq {
   margin-top: clamp(8px, 1.8vh, 18px);
@@ -1216,11 +1213,7 @@
 }
 
 .lp-faq-col {
-  max-height: clamp(240px, 64vh, 720px);
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line) transparent;
-  padding-inline-end: 10px;
+  min-width: 0;
 }
 
 @media (max-width: 760px) {

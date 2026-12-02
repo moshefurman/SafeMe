@@ -87,6 +87,9 @@ function Icon({ name }: { name: keyof typeof ICONS }) {
 }
 
 /** העדפת המערכת, או "עצירת תנועה" בתפריט הנגישות. */
+/** משך המעבר בין לוחות, באלפיות שנייה */
+const SCROLL_MS = 320;
+
 function prefersReducedMotion() {
   return motionReduced();
 }
@@ -114,7 +117,7 @@ function Chevron({ back }: { back: boolean }) {
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <path d={back ? "M9 5 L16 12 L9 19" : "M15 5 L8 12 L15 19"} />
+      <path d={back ? "M5 15 L12 8 L19 15" : "M5 9 L12 16 L19 9"} />
     </svg>
   );
 }
@@ -130,6 +133,8 @@ export function Landing({
 
   const deckRef = useRef<HTMLDivElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
+  const scrollAnim = useRef(0);
+  const jumping = useRef(false);
 
   const goTo = useCallback((index: number) => {
     const deck = deckRef.current;
@@ -142,75 +147,131 @@ export function Landing({
     setActive(target);
 
     /*
-     * scrollIntoView ולא חישוב של scrollLeft.
-     *
-     * בכיוון RTL ערכי הגלילה האופקית שליליים בדפדפנים מסוימים וחיוביים
-     * באחרים, וכל חישוב ידני היה צריך לזהות איזו מוסכמה פעילה. הפונקציה
-     * הזו מקבלת אלמנט ולא מספר, ולכן היא נכונה בשני הכיוונים.
+     * קפיצה למקטע: מלשונית, מחץ או ממקש. הנפשה משלנו ולא
+     * behavior: "smooth", כי משך הגלילה החלקה של הדפדפן אינו ניתן
+     * לקביעה, ועל מרחק של כמה מסכים הוא הרגיש איטי.
      */
-    panel.scrollIntoView({
-      behavior: prefersReducedMotion() ? "auto" : "smooth",
-      inline: "start",
-      block: "nearest",
-    });
+    window.cancelAnimationFrame(scrollAnim.current);
+
+    const from = deck.scrollTop;
+    const to = Math.min(
+      deck.scrollHeight - deck.clientHeight,
+      from + panel.getBoundingClientRect().top - deck.getBoundingClientRect().top,
+    );
+
+    if (prefersReducedMotion() || Math.abs(to - from) < 2) {
+      jumping.current = false;
+      deck.scrollTop = to;
+      return;
+    }
+
+    jumping.current = true;
+
+    /*
+     * נקודת ההתחלה נלקחת מהפריים הראשון ולא מ-performance.now(). חותמת
+     * הזמן של פריים היא תחילת הפריים, והיא יכולה להיות מוקדמת מרגע
+     * הקריאה. הזמן יצא אז שלילי, והדף קפץ כמה פיקסלים אחורה לפני שזז.
+     */
+    let started = -1;
+
+    function step(now: number) {
+      if (started < 0) started = now;
+
+      const t = Math.min(1, (now - started) / SCROLL_MS);
+      const eased = 1 - Math.pow(1 - t, 3);
+
+      deck!.scrollTop = from + (to - from) * eased;
+
+      if (t < 1) {
+        scrollAnim.current = window.requestAnimationFrame(step);
+      } else {
+        jumping.current = false;
+      }
+    }
+
+    scrollAnim.current = window.requestAnimationFrame(step);
   }, []);
 
+  useEffect(() => () => window.cancelAnimationFrame(scrollAnim.current), []);
+
   /**
-   * סנכרון התווית הפעילה עם הלוח שנעצרו עליו.
+   * סנכרון הלשונית הפעילה עם המקטע שנמצא מול העיניים.
    *
-   * העדכון קורה כשהגלילה נחה, ולא תוך כדי: מעבר מהלוח הראשון
-   * לאחרון חולף על פני כל מה שביניהם, והתווית הייתה מהבהבת על כל
-   * תחנה בדרך. המדידה היא של מרחק בין קצוות ולא של scrollLeft, כי
-   * ב-RTL הערך הזה שלילי בדפדפנים מסוימים וחיובי באחרים.
+   * הגלילה רציפה, ולכן הלשונית מתעדכנת תוך כדי תנועה: פעיל הוא המקטע
+   * שמכסה את הקו שבשליש העליון של המסך. בזמן קפיצה מלשונית העדכון
+   * מושהה, אחרת הלשונית הייתה מהבהבת על כל מקטע שחולפים על פניו.
+   *
+   * גלגלת או מגע באמצע קפיצה מבטלים אותה: המשתמש לקח את ההגה.
    */
   useEffect(() => {
     const deck = deckRef.current;
     if (!deck) return;
 
-    let timer = 0;
+    let frame = 0;
 
-    function settle() {
+    function sync() {
+      frame = 0;
+
       const deck = deckRef.current;
-      if (!deck) return;
+      if (!deck || jumping.current) return;
 
-      const edge = deck.getBoundingClientRect().left;
-      let nearest = 0;
-      let best = Infinity;
+      const box = deck.getBoundingClientRect();
+      const line = box.top + box.height / 3;
+      let current = 0;
 
       for (let i = 0; i < deck.children.length; i += 1) {
-        const gap = Math.abs(deck.children[i]!.getBoundingClientRect().left - edge);
-        if (gap < best) {
-          best = gap;
-          nearest = i;
-        }
+        if (deck.children[i]!.getBoundingClientRect().top <= line) current = i;
       }
 
-      setActive(nearest);
+      // בתחתית הדף המקטע האחרון פעיל גם אם הוא קצר מכדי להגיע לקו
+      if (deck.scrollHeight - deck.clientHeight - deck.scrollTop < 2) {
+        current = deck.children.length - 1;
+      }
+
+      setActive(current);
     }
 
     function onScroll() {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(settle, 120);
+      if (!frame) frame = window.requestAnimationFrame(sync);
+    }
+
+    function takeOver() {
+      if (!jumping.current) return;
+
+      window.cancelAnimationFrame(scrollAnim.current);
+      jumping.current = false;
     }
 
     deck.addEventListener("scroll", onScroll, { passive: true });
+    deck.addEventListener("wheel", takeOver, { passive: true });
+    deck.addEventListener("touchstart", takeOver, { passive: true });
 
     return () => {
       deck.removeEventListener("scroll", onScroll);
-      window.clearTimeout(timer);
+      deck.removeEventListener("wheel", takeOver);
+      deck.removeEventListener("touchstart", takeOver);
+      window.cancelAnimationFrame(frame);
     };
   }, []);
 
-  /* מקשי החיצים. ב-RTL הלוח הבא נמצא משמאל, ולכן החץ שמאלה מקדם. */
+  /*
+   * מקלדת. הדף עצמו אינו נגלל אלא הסיפון שבתוכו, ולכן מקשי הגלילה
+   * מנותבים אליו ביד. חץ למטה ולמעלה גוללים, PageDown ו-PageUp עוברים
+   * מקטע, וחץ שמאלה וימינה הולכים עם סרגל הלשוניות: ב-RTL הבאה משמאל.
+   */
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
       if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
 
-      if (event.key === "ArrowLeft") goTo(active + 1);
-      else if (event.key === "ArrowRight") goTo(active - 1);
-      else if (event.key === "Home") goTo(0);
-      else if (event.key === "End") goTo(PANELS.length - 1);
+      const key = event.key;
+
+      if (key === "ArrowDown") deckRef.current?.scrollBy({ top: 90 });
+      else if (key === "ArrowUp") deckRef.current?.scrollBy({ top: -90 });
+      else if (key === "PageDown" || key === "ArrowLeft") goTo(active + 1);
+      else if (key === "PageUp" || key === "ArrowRight") goTo(active - 1);
+      else if (key === "Home") goTo(0);
+      else if (key === "End") goTo(PANELS.length - 1);
       else return;
 
       event.preventDefault();
@@ -219,70 +280,6 @@ export function Landing({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [active, goTo]);
-
-  /**
-   * גלגלת העכבר: גלילה למטה עוברת ללוח הבא, ולמעלה לקודם.
-   *
-   * אזור שנגלל בעצמו קודם ללוח: טור של שאלות, או לוח שתוכנו גבוה
-   * מהמסך. רק כשהוא הגיע לקצה שלו בכיוון הגלילה, הגלגלת מעבירה לוח.
-   *
-   * תנועת גלגלת אחת מייצרת רצף ארוך של אירועים, ולכן אחרי מעבר יש
-   * נעילה, וכל אירוע שמגיע בזמן הנעילה מאריך אותה: המעבר הבא קורה
-   * רק אחרי שהגלגלת נחה. הנעילה והלוח הפעיל יושבים ב-ref ולא במשתנה
-   * של האפקט. כשהם היו בתוך האפקט, כל מעבר הריץ אותו מחדש ואיפס את
-   * הנעילה, ותנועה אחת רצה מהלוח הראשון עד האחרון.
-   */
-  const activeRef = useRef(active);
-  activeRef.current = active;
-
-  const wheelLock = useRef(0);
-
-  useEffect(() => {
-    const deck = deckRef.current;
-    if (!deck) return;
-
-    function canScroll(from: HTMLElement | null, down: boolean) {
-      for (let el = from; el && el !== deck; el = el.parentElement) {
-        if (el.scrollHeight - el.clientHeight < 2) continue;
-
-        const flow = getComputedStyle(el).overflowY;
-        if (flow !== "auto" && flow !== "scroll") continue;
-
-        const room = down
-          ? el.scrollHeight - el.clientHeight - el.scrollTop
-          : el.scrollTop;
-
-        if (room > 1) return true;
-      }
-
-      return false;
-    }
-
-    function onWheel(event: WheelEvent) {
-      // זום בדפדפן, או החלקה אופקית במשטח מגע שהסיפון כבר מטפל בה
-      if (event.ctrlKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
-
-      const down = event.deltaY > 0;
-      if (canScroll(event.target as HTMLElement | null, down)) return;
-
-      event.preventDefault();
-
-      const now = Date.now();
-
-      if (now < wheelLock.current) {
-        wheelLock.current = Math.max(wheelLock.current, now + 250);
-        return;
-      }
-
-      if (Math.abs(event.deltaY) < 8) return;
-
-      wheelLock.current = now + 700;
-      goTo(activeRef.current + (down ? 1 : -1));
-    }
-
-    deck.addEventListener("wheel", onWheel, { passive: false });
-    return () => deck.removeEventListener("wheel", onWheel);
-  }, [goTo]);
 
   /* תווית שיצאה מגבולות הסרגל נגררת בחזרה אל תוך התצוגה */
   useEffect(() => {
@@ -392,11 +389,6 @@ export function Landing({
                 </p>
               </article>
             </div>
-
-            <p className="lp-fineprint">
-              ל-Windows 10 ומעלה. ההתקנה לוקחת דקות ספורות, ואין צורך בפרטי
-              תשלום כדי להתחיל.
-            </p>
           </div>
         </section>
 
@@ -676,7 +668,7 @@ export function Landing({
           aria-label={PANELS[5].label}
         >
           <div className="lp-inner">
-            <h2 className="lp-h2">שאלות ותשובות</h2>
+            <h2 className="lp-kicker">שאלות ותשובות</h2>
 
             <Faq />
           </div>
@@ -766,10 +758,7 @@ export function Landing({
           <a href="/terms.html">תנאים</a>
         </nav>
 
-        {/*
-          * ב-RTL הלוח הקודם נמצא מימין והבא משמאל, ולכן החץ שאומר
-          * "אחורה" מצביע ימינה. סדר ה-DOM נותן לו גם את המקום הימני.
-          */}
+        {/* הלוח הקודם נמצא למעלה והבא למטה, והחיצים מצביעים בהתאם */}
         <button
           className="lp-arrow"
           onClick={() => goTo(active - 1)}
