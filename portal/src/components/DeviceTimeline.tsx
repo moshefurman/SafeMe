@@ -148,7 +148,7 @@ export function DeviceTimeline({ deviceId }: { deviceId: string }): JSX.Element 
               entry.kind === "heartbeat"
                 ? STATUS_COLOR[(entry.name as SecurityStatus) ?? "unknown"]
                 : entry.kind === "command"
-                  ? "#4d94d1"
+                  ? "#72d3da"
                   : "#d68e0c";
 
             return (

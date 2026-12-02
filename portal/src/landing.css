@@ -799,18 +799,6 @@ html.a11y-contrast .lp-dark {
   margin: 0;
 }
 
-/* שורת ההתאמה נדחפת לתחתית הטור, כדי שתשב באותו גובה בשניהם */
-.lp-fit {
-  margin: auto 0 0;
-  padding-top: clamp(8px, 1.6vh, 16px);
-  font-size: var(--lp-fine);
-  color: var(--ink);
-}
-
-.lp-fit-label {
-  color: var(--muted);
-}
-
 /* ══════════════════════ הבעיה: שני קהלים, בעיה מול מענה */
 
 /*

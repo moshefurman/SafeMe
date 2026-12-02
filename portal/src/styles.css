@@ -1,23 +1,26 @@
 /*
  * מרכז הניהול של Filter+‎.
  *
- * לוח הצבעים זהה לזה של הסוכן: אותם ארבעה צבעי סטטוס בדיוק, כדי
- * שמנהל שרואה מגן אדום במסך של הלקוח יראה אותו אדום גם כאן.
+ * הרקעים וההדגשה הם צבעי הלוגו: הכחול העמוק של האריח והתכלת של
+ * המגן, כמו בדף הנחיתה.
+ *
+ * צבעי הסטטוס זהים לאלה של הסוכן: אותם ארבעה בדיוק, כדי שמנהל
+ * שרואה מגן אדום במסך של הלקוח יראה אותו אדום גם כאן.
  */
 
 :root {
-  --ground: #0e1218;
-  --panel: #161c24;
-  --panel-2: #1d242e;
-  --line: #28313d;
-  --line-soft: #202832;
+  --ground: #062345;
+  --panel: #0a2d55;
+  --panel-2: #103864;
+  --line: #1f4a78;
+  --line-soft: #153d69;
 
-  --ink: #e6ecf3;
-  --ink-2: #b3c0cf;
-  --muted: #8a98a9;
+  --ink: #f4fbfc;
+  --ink-2: #c2d6e6;
+  --muted: #8fb0cb;
 
-  --accent: #4d94d1;
-  --accent-soft: #16283a;
+  --accent: #72d3da;
+  --accent-soft: #0f3f66;
 
   --safe: #22a058;
   --low: #d68e0c;
@@ -28,13 +31,12 @@
    * גרסאות לטקסט של שני הצבעים האלה.
    *
    * האדום והאפור של הסטטוס נבחרו לפסים ולמגן, ובתור טקסט על הרקע
-   * הכהה הם הגיעו ל-3.5 עד 4.0 — מתחת ל-4.5 שהצהרת הנגישות מבטיחה.
-   * הגוונים כאן בהירים מעט, ועומדים ביחס של 4.5 לפחות על כל רקע
-   * במסך. הפסים והגבולות נשארים בצבעים המקוריים.
+   * הכחול הם אינם מגיעים ל-4.5 שהצהרת הנגישות מבטיחה. הגוונים כאן
+   * בהירים מהם, ועומדים ביחס של 4.5 לפחות על כל רקע במסך. הפסים והגבולות נשארים בצבעים המקוריים.
    */
-  --bad-text: #ec5f55;
-  --blocked-text: #8a929c;
-  --safe-text: #2bb164;
+  --bad-text: #ff8a80;
+  --blocked-text: #a3b3c2;
+  --safe-text: #4cc783;
   /* רשימה לבנה: מוגן, אבל לא דרך ספק סינון. גוון מחוץ לסולם ירוק־כתום־אדום. */
   --whitelist: #9a86e0;
   --unknown: #8c96a3;
@@ -70,8 +72,8 @@ button {
 }
 
 button:hover:not(:disabled) {
-  background: #27303c;
-  border-color: #3a4552;
+  background: #17467a;
+  border-color: #2c5c8f;
 }
 
 button:disabled {
@@ -82,13 +84,13 @@ button:disabled {
 button.primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #06131f;
+  color: #062345;
   font-weight: 500;
 }
 
 button.primary:hover:not(:disabled) {
-  background: #5ba3de;
-  border-color: #5ba3de;
+  background: #93e0e6;
+  border-color: #93e0e6;
 }
 
 button.danger {
@@ -400,7 +402,7 @@ tbody tr {
 }
 
 tbody tr:hover {
-  background: #1b222c;
+  background: #0c3260;
 }
 
 .device-name {
@@ -484,8 +486,8 @@ tbody tr:hover {
 
 .notice {
   background: var(--accent-soft);
-  border: 1px solid rgba(77, 148, 209, 0.4);
-  color: #a9d0ee;
+  border: 1px solid rgba(114, 211, 218, 0.4);
+  color: #b9f1f9;
   border-radius: 8px;
   padding: 10px 12px;
   font-size: 13px;
@@ -623,7 +625,7 @@ tbody tr:hover {
 .modal-back {
   position: fixed;
   inset: 0;
-  background: rgba(6, 10, 15, 0.72);
+  background: rgba(2, 14, 30, 0.72);
   display: grid;
   place-items: center;
   padding: 24px;
@@ -659,7 +661,7 @@ a.btn {
   margin-bottom: 12px;
   border: 1px solid var(--accent);
   background: var(--accent);
-  color: #06121d;
+  color: #062345;
 }
 
 a.btn:hover {
@@ -1344,14 +1346,14 @@ button.ghost {
 .dl-btn {
   display: inline-block;
   background: var(--accent);
-  color: #06131f;
+  color: #062345;
   border-radius: 7px;
   padding: 11px 26px;
   font-size: 14.5px;
   text-decoration: none;
 }
 
-.dl-btn:hover { background: #5da2dd; }
+.dl-btn:hover { background: #93e0e6; }
 
 .dl-note { margin: 10px 0 0; }
 
@@ -1384,7 +1386,7 @@ a.dl-url {
 }
 
 a.dl-url:hover {
-  background: #27303c;
+  background: #17467a;
 }
 
 /*
@@ -1585,7 +1587,7 @@ table.history tr.live td:first-child { border-inline-start: 2px solid var(--safe
 .timeline .entry.tone-good .mark { background: var(--ok, #2f9e5f); }
 .timeline .entry.tone-warn .mark { background: #d68e0c; }
 .timeline .entry.tone-bad  .mark { background: #ce382e; }
-.timeline .entry.tone-info .mark { background: #4d94d1; }
+.timeline .entry.tone-info .mark { background: #72d3da; }
 
 /* המתג בין השפות */
 .panel-head .link.on {
@@ -1612,7 +1614,7 @@ table.history tr.live td:first-child { border-inline-start: 2px solid var(--safe
   min-width: 34px;
   padding: 6px 0;
   border-radius: 8px;
-  background: var(--bg-subtle, #1b222c);
+  background: var(--bg-subtle, #0c3260);
   border: 1px solid var(--line);
   color: var(--text-muted, #93a1b3);
 }
@@ -1622,7 +1624,7 @@ table.history tr.live td:first-child { border-inline-start: 2px solid var(--safe
 .day.on {
   background: var(--accent, #2f6f9e);
   border-color: var(--accent, #2f6f9e);
-  color: #06131f;
+  color: #062345;
   font-weight: 600;
 }
 
@@ -1636,7 +1638,7 @@ table.history tr.live td:first-child { border-inline-start: 2px solid var(--safe
   margin-top: 10px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: var(--bg-subtle, #1b222c);
+  background: var(--bg-subtle, #0c3260);
 }
 
 /* ─────────────────────────────── בורר שעה */
@@ -1741,7 +1743,7 @@ a.dl-url {
 }
 
 a.dl-url:hover {
-  background: #27303c;
+  background: #17467a;
 }
 
 /* ---------------------------------------------------------------- רשימה לבנה */
@@ -2092,7 +2094,7 @@ summary:focus-visible,
 .a11y-switch[aria-pressed="true"] {
   background: var(--accent);
   border-color: var(--accent);
-  color: #06131f;
+  color: #062345;
   font-weight: 500;
 }
 
@@ -3275,7 +3277,7 @@ button.tk-remove {
   padding: 2px 10px;
   border-radius: 999px;
   background: var(--accent);
-  color: #06131f;
+  color: #062345;
 }
 
 .tab-count {
@@ -3285,7 +3287,7 @@ button.tk-remove {
   padding: 0 6px;
   border-radius: 999px;
   background: var(--accent);
-  color: #06131f;
+  color: #062345;
   font-size: 12px;
   font-weight: 600;
   line-height: 20px;
