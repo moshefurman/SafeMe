@@ -578,15 +578,37 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
         )}
       </section>
 
-      {/* ─────────────────────────────── למידה */}
+      {/* ─────────────────────────────── מצב למידה */}
 
+      {/*
+        הלמידה ומה שנאסף בה הם מקטע אחד. קודם הם היו שניים, "למידה"
+        ו"מה שהמחשב ביקש", והכפתור ישב במקטע אחד והתוצאה שלו בשני
+        בלי שום דבר שקושר ביניהם. עכשיו הסדר כתוב כשלבים, והרשימה
+        מופיעה מתחתם.
+      */}
       <section className="wl-section">
-        <h3>למידה</h3>
+        <h3>
+          מצב למידה: מה שהמחשב מבקש
+          {allGroups.length > 0 && <span className="muted small"> · {allGroups.length} אתרים</span>}
+        </h3>
 
         <p className="muted small">
-          אתר אחד נטען מעשרות כתובות — תמונות, גופנים, כניסה. בזמן הלמידה המחשב רושם כל
-          כתובת שביקש, ואז בוחרים כאן מה לאשר. הלמידה אינה מאשרת דבר בעצמה.
+          אתר אחד נטען מעשרות כתובות: תמונות, גופנים, כניסה. במצב למידה המחשב רושם כל כתובת
+          שביקש, ואתם בוחרים כאן מה לאשר. הלמידה אינה מאשרת דבר בעצמה.
         </p>
+
+        <ol className="wl-steps small">
+          <li>לוחצים כאן <b>"התחל למידה"</b>.</li>
+          <li>
+            במחשב עצמו לוחצים <b>"רענן עכשיו"</b> ב-Filter+‎ שליד השעון. בלי זה הלמידה
+            מתחילה במחשב רק אחרי עד שלוש דקות.
+          </li>
+          <li>גולשים במחשב לאתרים שרוצים לאשר, ונכנסים לדפים שבאמת משתמשים בהם.</li>
+          <li>
+            חוזרים לכאן. הכתובות מופיעות ברשימה שלמטה: מסמנים, לוחצים <b>"אשר נבחרים"</b>,
+            ואז <b>"הפסק למידה"</b>.
+          </li>
+        </ol>
 
         {learning ? (
           <div className="wl-learning on">
@@ -599,17 +621,16 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
               <button disabled={busy} onClick={stopLearning}>הפסק למידה</button>
             </div>
 
-            <p className="small">
-              עכשיו גלשו <b>במחשב עצמו</b> לאתרים שרוצים לאשר, והיכנסו לדפים שבאמת משתמשים בהם.
-              {view.enabled
-                ? " בזמן הלמידה נפתחים במחשב גם אתרים שאינם ברשימה, חוץ מאתרים למבוגרים."
-                : ""}
-            </p>
+            {view.enabled && (
+              <p className="small">
+                בזמן הלמידה נפתחים במחשב גם אתרים שאינם ברשימה, חוץ מאתרים למבוגרים.
+              </p>
+            )}
           </div>
         ) : (
           <div className="wl-learning">
             <div className="wl-actions">
-              <button disabled={busy} onClick={startLearning}>התחל למידה</button>
+              <button className="primary" disabled={busy} onClick={startLearning}>התחל למידה</button>
               <span className="muted small">
                 נמשכת עד שתלחצו "הפסק למידה", ולכל היותר שעתיים.
               </span>
@@ -617,24 +638,9 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
           </div>
         )}
 
-        <p className="wl-hint small">
-          <b>שימו לב:</b> המחשב מתעדכן מהשרת אחת לשלוש דקות, ולכן הלמידה מתחילה אצלו עד שלוש
-          דקות אחרי הלחיצה. כדי להתחיל מיד, לחצו <b>"רענן עכשיו"</b> ב-Filter+‎ שליד השעון,
-          במחשב עצמו.
-        </p>
-      </section>
-
-      {/* ─────────────────────────────── מה שנצפה */}
-
-      <section className="wl-section">
-        <h3>
-          מה שהמחשב ביקש
-          {allGroups.length > 0 && <span className="muted small"> · {allGroups.length} אתרים</span>}
-        </h3>
-
         {allGroups.length > 0 && (
           <p className="muted small">
-            כתובות שהמחשב ביקש בזמן למידה ועוד לא אושרו. מה שמאשרים עובר מכאן ל"אתרים מאושרים".
+            כתובות שהמחשב ביקש ועוד לא אושרו. מה שמאשרים עובר מכאן ל"אתרים מאושרים".
           </p>
         )}
 
@@ -651,13 +657,15 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
         )}
 
         {allGroups.length === 0 ? (
-          <p className="muted small">
-            {learning
-              ? "עוד לא הגיע דבר. הרשימה מתעדכנת לבד, והשמות הראשונים מגיעים כמה דקות אחרי שהמחשב מתחיל ללמוד."
-              : (view.observed.length > 0
-                ? "כל מה שהמחשב ביקש כבר אושר."
-                : "אין מה להציג. הפעילו למידה וגלשו במחשב.")}
-          </p>
+          // בלי למידה ובלי דבר שנאסף אין מה לומר: השלבים שלמעלה כבר אומרים מה לעשות
+          learning ? (
+            <p className="muted small">
+              עוד לא הגיע דבר. הרשימה מתעדכנת לבד, והשמות הראשונים מגיעים כמה דקות אחרי
+              שהמחשב מתחיל ללמוד.
+            </p>
+          ) : view.observed.length > 0 ? (
+            <p className="muted small">כל מה שהמחשב ביקש כבר אושר.</p>
+          ) : null
         ) : groups.length === 0 ? (
           <p className="muted small">אין כתובת שמתאימה לחיפוש.</p>
         ) : (
@@ -758,12 +766,6 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
         )}
       </section>
 
-      {view.systemDomains.length > 0 && (
-        <p className="muted small">
-          תמיד פתוחים, גם ברשימה ריקה — בדיקת החיבור והשעון של Windows, ו-Filter+‎ עצמו:{" "}
-          <span dir="ltr">{view.systemDomains.join(", ")}</span>
-        </p>
-      )}
     </div>
   );
 }

@@ -250,13 +250,6 @@ export function GroupWhitelist({ groupId }: { groupId: string }): JSX.Element {
           היכנסו למסך של המחשב הספציפי.
         </p>
       </section>
-
-      {view.systemDomains.length > 0 && (
-        <p className="muted small">
-          תמיד פתוחים, גם ברשימה ריקה:{" "}
-          <span dir="ltr">{view.systemDomains.join(", ")}</span>
-        </p>
-      )}
     </div>
   );
 }

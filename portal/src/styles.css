@@ -3451,3 +3451,11 @@ button.tk-quote span { overflow: hidden; text-overflow: ellipsis; white-space: n
 }
 
 .contact-check input { width: auto; }
+
+/* שלבי מצב הלמידה ברשימה הלבנה */
+.wl-steps {
+  margin: 0;
+  padding-inline-start: 22px;
+  display: grid;
+  gap: 6px;
+}
