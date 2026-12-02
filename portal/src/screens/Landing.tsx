@@ -3,13 +3,18 @@ import { api, ApiError } from "../api";
 import { FAQ } from "../data/faq";
 import { motionReduced } from "../components/A11yMenu";
 import { Logo } from "../components/Logo";
+import { AiDemo, HeroMock, TrusteeDemo } from "../components/LandingDemos";
 import "../landing.css";
 
 /**
  * דף הנחיתה.
  *
- * הלוח הפותח מציג כותרת אחת לשני השימושים, ומתחתיה שני ריבועים:
- * משרד ובית. מי שנכנס צריך לראות מיד שהמוצר מיועד גם לו.
+ * הלוח הפותח מציג כותרת אחת לשני השימושים מול הדמיה של המוצר,
+ * ומתחתיהן שני טורים: משרד ובית. מי שנכנס צריך לראות מיד שהמוצר
+ * מיועד גם לו.
+ *
+ * הלוחות מתחלפים בין רקע כהה לבהיר (lp-dark, lp-light, lp-white),
+ * והצבעים של כל לוח מגיעים מהטוקנים שהמחלקה הזו קובעת.
  *
  * הדף אינו נגלל למטה אלא הצידה: כל מקטע הוא לוח בגובה המסך המלא,
  * והמעבר ביניהם הוא גלילה אופקית שנעצרת על כל לוח. שורת התוויות
@@ -476,26 +481,39 @@ export function Landing({
         {/* ─────────────────────────────────────────── גיבור */}
 
         <section
-          className="lp-panel"
+          className="lp-panel lp-dark"
           id="lp-hero"
           role="tabpanel"
           data-panel={0}
           aria-label={PANELS[0].label}
         >
-          <div className="lp-inner lp-open">
-            {/*
-              * שתי שורות נפרדות ולא <br> בתוך כותרת אחת: שבירה ידנית
-              * בעברית מייצרת שורה יתומה ברוחבי מסך מסוימים. הנקודה
-              * בתוך ה-em: ב-RTL פיסוק שמחוץ להדגשה מתנתק ממנה.
-              */}
-            <h1 className="lp-h1">
-              <span className="lp-h1-line">הסטנדרט החדש של סינון האינטרנט</span>
-              <span className="lp-h1-line">
-                <em>הגנה מתקדמת בכל סביבת גלישה.</em>
-              </span>
-            </h1>
+          <div className="lp-inner lp-hero">
+            {/* הטקסט ראשון במסמך, ולכן ב-RTL הוא מימין וההדמיה משמאל */}
+            <div className="lp-hero-top">
+              <div className="lp-hero-text">
+                {/*
+                  * שתי שורות נפרדות ולא <br> בתוך כותרת אחת: שבירה ידנית
+                  * בעברית מייצרת שורה יתומה ברוחבי מסך מסוימים. הנקודה
+                  * בתוך ה-em: ב-RTL פיסוק שמחוץ להדגשה מתנתק ממנה.
+                  */}
+                <h1 className="lp-h1">
+                  <span className="lp-h1-line">הסטנדרט החדש של סינון האינטרנט</span>
+                  <span className="lp-h1-line">
+                    <em>הגנה מתקדמת בכל סביבת גלישה.</em>
+                  </span>
+                </h1>
 
-            <span className="lp-eyebrow">30 יום ניסיון · ללא כרטיס אשראי</span>
+                <div className="lp-cta-row">
+                  <button className="lp-btn primary" onClick={onStart}>
+                    פתיחת חשבון
+                  </button>
+
+                  <span className="lp-trial">30 יום ניסיון · ללא כרטיס אשראי</span>
+                </div>
+              </div>
+
+              <HeroMock />
+            </div>
 
             <div className="lp-open-grid">
               <article className="lp-open-card">
@@ -511,15 +529,9 @@ export function Landing({
                   דוחים סינון רגיל.
                 </p>
 
-                <div className="lp-providers lp-fit">
-                  <span className="lp-providers-label">מתאים ל:</span>
-
-                  {WORKPLACES.map((p) => (
-                    <span className="lp-provider" key={p}>
-                      {p}
-                    </span>
-                  ))}
-                </div>
+                <p className="lp-fit">
+                  <span className="lp-fit-label">מתאים ל:</span> {WORKPLACES.join(", ")}
+                </p>
               </article>
 
               <article className="lp-open-card">
@@ -535,11 +547,9 @@ export function Landing({
                   לעקוף אותו.
                 </p>
 
-                <div className="lp-providers lp-fit">
-                  <span className="lp-providers-label">מתאים ל:</span>
-
-                  <span className="lp-provider">מחשב ביתי המתחבר לרשתות חיצוניות</span>
-                </div>
+                <p className="lp-fit">
+                  <span className="lp-fit-label">מתאים ל:</span> מחשב ביתי המתחבר לרשתות חיצוניות
+                </p>
               </article>
             </div>
           </div>
@@ -548,7 +558,7 @@ export function Landing({
         {/* ────────────────────────────────── מה הבעיה בעצם */}
 
         <section
-          className="lp-panel"
+          className="lp-panel lp-dark"
           id="lp-gap"
           role="tabpanel"
           data-panel={1}
@@ -558,7 +568,7 @@ export function Landing({
             <div className="lp-kicker">הבעיה</div>
 
             {/*
-              שני ריבועים, בהמשך לחלוקה של המסך הפותח: עבודה מימין ובית
+              שני טורים, בהמשך לחלוקה של המסך הפותח: עבודה מימין ובית
               משמאל. טבלה ולא שתי רשימות, כי כל שורה היא זוג של בעיה
               והמענה שלה, וקורא מסך צריך לקרוא אותן יחד.
             */}
@@ -606,7 +616,7 @@ export function Landing({
         {/* ───────────────────────────────────── מה מקבלים */}
 
         <section
-          className="lp-panel"
+          className="lp-panel lp-light"
           id="lp-what"
           role="tabpanel"
           data-panel={2}
@@ -621,56 +631,74 @@ export function Landing({
               כל שורה כאן היא יכולת שקיימת בסוכן או בתוסף היום. מה שעוד
               לא נבנה — חסימת תמונות בכל האתרים, מסרונים, macOS — אינו
               מופיע, גם אם הוא בתוכנית.
-            */}
-            <div className="lp-grid-3 lp-features">
-              <div className="lp-card">
-                <Icon name="list" />
-                <h4>רשימה לבנה</h4>
-                <p>
-                  המחשב פותח רק אתרים שאישרתם. מצב למידה אוסף את האתרים שהעבודה
-                  צריכה, ואתם בוחרים מתוכם.
-                </p>
-              </div>
 
-              <div className="lp-card">
-                <Icon name="ai" />
-                <h4>כלי בינה מלאכותית</h4>
+              רשת לא שווה של תאים מעוגלים, ולא שש כרטיסיות זהות. התא
+              של כלי ה-AI גדול מהשאר ומכיל הדמיה שאפשר להפעיל; "עמיד
+              לעקיפה" הוא התא הכהה, כי הוא מה שמחזיק את כל השאר.
+            */}
+            <div className="lp-bento">
+              <div className="lp-cell lp-cell-ai">
+                <AiDemo />
+
+                <h4>
+                  <Icon name="ai" />
+                  כלי בינה מלאכותית
+                </h4>
                 <p>
                   ב-ChatGPT, Copilot, Claude, Gemini ודומיהם: תמונות מוסתרות,
                   ותשובה שמכילה מילה שחסמתם מטושטשת.
                 </p>
               </div>
 
-              <div className="lp-card">
-                <Icon name="audio" />
-                <h4>יוטיוב לשמיעה בלבד</h4>
+              <div className="lp-cell lp-cell-wide">
+                <h4>
+                  <Icon name="list" />
+                  רשימה לבנה
+                </h4>
+                <p>
+                  המחשב פותח רק אתרים שאישרתם. מצב למידה אוסף את האתרים שהעבודה
+                  צריכה, ואתם בוחרים מתוכם.
+                </p>
+              </div>
+
+              <div className="lp-cell lp-cell-narrow">
+                <h4>
+                  <Icon name="audio" />
+                  יוטיוב לשמיעה בלבד
+                </h4>
                 <p>
                   שמע בלי וידאו ובלי תמונות ממוזערות, ורשימת ערוצים שמוצגים
                   במלואם.
                 </p>
               </div>
 
-              <div className="lp-card">
-                <Icon name="clock" />
-                <h4>שעות ורשתות</h4>
+              <div className="lp-cell lp-cell-narrow">
+                <h4>
+                  <Icon name="clock" />
+                  שעות ורשתות
+                </h4>
                 <p>
                   שעות גלישה מוגדרות, ואישור לכל רשת חדשה. נקודה חמה ו-Wi-Fi
                   ציבורי ממתינים לאישור שלכם.
                 </p>
               </div>
 
-              <div className="lp-card">
-                <Icon name="manage" />
-                <h4>ניהול מרוכז</h4>
+              <div className="lp-cell lp-cell-wide">
+                <h4>
+                  <Icon name="manage" />
+                  ניהול מרוכז
+                </h4>
                 <p>
                   כל המחשבים במסך אחד, קבוצות עם מדיניות משותפת, והתראה בדוא"ל
                   כשמשהו משתנה.
                 </p>
               </div>
 
-              <div className="lp-card">
-                <Icon name="lock" />
-                <h4>עמיד לעקיפה</h4>
+              <div className="lp-cell lp-cell-lock">
+                <h4>
+                  <Icon name="lock" />
+                  עמיד לעקיפה
+                </h4>
                 <p>
                   אפשר לחסום VPN ותוכנות עקיפה, וכשסינון יוטיוב או AI פעיל גם
                   דפדפנים אחרים וחלון פרטי. הסרה רק עם קוד חד-פעמי.
@@ -683,7 +711,7 @@ export function Landing({
         {/* ───────────────────────────────────── איך זה עובד */}
 
         <section
-          className="lp-panel"
+          className="lp-panel lp-white"
           id="lp-how"
           role="tabpanel"
           data-panel={3}
@@ -694,34 +722,48 @@ export function Landing({
 
             <h2 className="lp-h2">שלושה שלבים, ואז זה פשוט רץ.</h2>
 
-            <div className="lp-grid-3">
-              <div className="lp-card">
-                <div className="lp-step-num">01</div>
+            {/*
+              רשימה ממוספרת בלי מסגרות: המספר הגדול והקו שנמשך ממנו אל
+              השלב הבא הם מה שמחבר את השלושה לתהליך אחד. המספר עצמו
+              מוסתר מקורא מסך, כי הרשימה כבר ממספרת.
+            */}
+            <ol className="lp-steps">
+              <li className="lp-step">
+                <div className="lp-step-head" aria-hidden="true">
+                  <span className="lp-step-num">01</span>
+                  <i />
+                </div>
                 <h4>פותחים חשבון</h4>
                 <p>
                   הרשמה קצרה, ומקבלים קובץ התקנה שמשויך לחשבון. אין צורך בכרטיס
                   אשראי במשך כל תקופת הניסיון.
                 </p>
-              </div>
+              </li>
 
-              <div className="lp-card">
-                <div className="lp-step-num">02</div>
+              <li className="lp-step">
+                <div className="lp-step-head" aria-hidden="true">
+                  <span className="lp-step-num">02</span>
+                  <i />
+                </div>
                 <h4>מתקינים על המחשב</h4>
                 <p>
                   המתקין יודע לבד לאיזה חשבון להתחבר. תוך דקות המחשב מופיע במרכז
                   הניהול.
                 </p>
-              </div>
+              </li>
 
-              <div className="lp-card">
-                <div className="lp-step-num">03</div>
+              <li className="lp-step">
+                <div className="lp-step-head" aria-hidden="true">
+                  <span className="lp-step-num">03</span>
+                  <i />
+                </div>
                 <h4>בונים את הרשימה</h4>
                 <p>
                   מפעילים מצב למידה ליום עבודה, מאשרים את האתרים שנאספו, ומפעילים
                   את הסינון.
                 </p>
-              </div>
-            </div>
+              </li>
+            </ol>
 
             <p className="lp-fineprint">
               העדכונים מותקנים לבד, והסינון ממשיך לפעול גם כשאין קשר עם השרת.
@@ -754,6 +796,9 @@ export function Landing({
                   </p>
                 </div>
               </div>
+
+              {/* אחרי הטקסט במסמך, ולצידו במסך: כך נראית בקשה אצל הנאמן */}
+              <TrusteeDemo />
             </div>
           </div>
         </section>
@@ -761,7 +806,7 @@ export function Landing({
         {/* ──────────────────────────────────────────── שאלות */}
 
         <section
-          className="lp-panel"
+          className="lp-panel lp-light"
           id="lp-faq"
           role="tabpanel"
           data-panel={4}
@@ -777,7 +822,7 @@ export function Landing({
         {/* ─────────────────────────────────────────── מחירון */}
 
         <section
-          className="lp-panel"
+          className="lp-panel lp-dark"
           id="lp-pricing"
           role="tabpanel"
           data-panel={5}
@@ -806,7 +851,7 @@ export function Landing({
         {/* ──────────────────────────────────────── יצירת קשר */}
 
         <section
-          className="lp-panel"
+          className="lp-panel lp-white"
           id="lp-contact"
           role="tabpanel"
           data-panel={6}
