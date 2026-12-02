@@ -507,25 +507,26 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
       */}
       <section className="wl-section">
         <h3>
-          מצב למידה: מה שהמחשב מבקש
-          {allGroups.length > 0 && <span className="muted small"> · {allGroups.length} אתרים</span>}
+          מצב למידה
+          {allGroups.length > 0 && <span className="muted small"> ({allGroups.length} אתרים ממתינים)</span>}
         </h3>
 
         <p className="muted small">
-          אתר אחד נטען מעשרות כתובות: תמונות, גופנים, כניסה. במצב למידה המחשב רושם כל כתובת
-          שביקש, ואתם בוחרים כאן מה לאשר. הלמידה אינה מאשרת דבר בעצמה.
+          אתרים טוענים תוכן ממגוון כתובות ברקע, כמו תמונות ושרתים חיצוניים. מצב הלמידה
+          מתעד את כל הכתובות שהמחשב מנסה לגשת אליהן, ומאפשר לכם לבחור בקלות מה לאשר, בלי
+          לפתוח דבר באופן אוטומטי.
         </p>
 
         <ol className="wl-steps small">
-          <li>לוחצים כאן <b>"התחל למידה"</b>.</li>
+          <li>לוחצים על <b>"התחל למידה"</b>.</li>
           <li>
-            במחשב עצמו לוחצים <b>"רענן עכשיו"</b> ב-Filter+‎ שליד השעון. בלי זה הלמידה
-            מתחילה במחשב רק אחרי עד שלוש דקות.
+            במחשב המנוהל, לוחצים על <b>"רענן עכשיו"</b> בסמל של Filter+‎ שליד השעון. כך
+            הלמידה מתחילה מיד, במקום להמתין עד 3 דקות.
           </li>
-          <li>גולשים במחשב לאתרים שרוצים לאשר, ונכנסים לדפים שבאמת משתמשים בהם.</li>
+          <li>גולשים כרגיל באתרים ובדפים שרוצים לפתוח לשימוש.</li>
           <li>
-            חוזרים לכאן. הכתובות מופיעות ברשימה שלמטה: מסמנים, לוחצים <b>"אשר נבחרים"</b>,
-            ואז <b>"הפסק למידה"</b>.
+            חוזרים לכאן: מסמנים מתוך הרשימה למטה את הכתובות הרצויות, לוחצים על{" "}
+            <b>"אשר נבחרים"</b>, ולסיום לוחצים על <b>"הפסק למידה"</b>.
           </li>
         </ol>
 
@@ -551,7 +552,7 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
             <div className="wl-actions">
               <button className="primary" disabled={busy} onClick={startLearning}>התחל למידה</button>
               <span className="muted small">
-                נמשכת עד שתלחצו "הפסק למידה", ולכל היותר שעתיים.
+                מצב הלמידה פעיל עד שתעצרו אותו, או למשך שעתיים לכל היותר.
               </span>
             </div>
           </div>
@@ -690,7 +691,7 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
       <section className="wl-section">
         <h3>
           אתרים מאושרים
-          {view.domains.length > 0 && <span className="muted small"> · {view.domains.length}</span>}
+          {view.domains.length > 0 && <span className="muted small"> ({view.domains.length})</span>}
         </h3>
 
         {view.domains.length > 1 && (
@@ -734,8 +735,9 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
         )}
 
         <p className="muted small">
-          אישור של אתר כולל את כל מה שתחתיו: example.co.il מתיר גם את www.example.co.il
-          ואת images.example.co.il.
+          אישור כתובת ראשית, כמו <span dir="ltr">example.co.il</span>, פותח אוטומטית את כל
+          תתי-הדומיינים שלה, כגון <span dir="ltr">www.example.co.il</span> או{" "}
+          <span dir="ltr">images.example.co.il</span>.
         </p>
 
         <div className="wl-add">
@@ -752,7 +754,7 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
               {draftCount > 1 ? `הוסף ${draftCount} אתרים` : "הוסף"}
             </button>
             <span className="muted small">
-              אפשר להדביק כמה אתרים או קישורים, מופרדים ברווח, בפסיק או בשורה חדשה.
+              ניתן להדביק מספר כתובות או קישורים בבת אחת, מופרדים ברווח, פסיק או שורה חדשה.
             </span>
           </div>
         </div>
