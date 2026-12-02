@@ -23,7 +23,7 @@ import "../landing.css";
  * (29.11.2026). לנתיב עדיין אין כללים: מחשב שמחובר דרכה היה מדווח
  * "אינו מסונן". שם ברשימה הזו הוא הבטחה.
  */
-const PROVIDERS = ["נטפרי", "רימון", "אתרוג"];
+const WORKPLACES = ["משרדים", "ארגונים", "בתי תוכנה", "סביבות מאובטחות"];
 
 /** הלוחות לפי הסדר, והתווית של כל אחד בסרגל. */
 const PANELS = [
@@ -32,7 +32,6 @@ const PANELS = [
   { id: "lp-gap", label: "הבעיה" },
   { id: "lp-what", label: "הפתרון" },
   { id: "lp-how", label: "איך זה עובד" },
-  { id: "lp-who", label: "למי זה מתאים" },
   { id: "lp-faq", label: "שאלות ותשובות" },
   { id: "lp-pricing", label: "מחירון" },
   { id: "lp-contact", label: "יצירת קשר" },
@@ -511,6 +510,16 @@ export function Landing({
                   להעביר את הגלישה דרך שרת חיצוני — בדיוק הדברים שבגללם ארגונים
                   דוחים סינון רגיל.
                 </p>
+
+                <div className="lp-providers lp-fit">
+                  <span className="lp-providers-label">מתאים ל:</span>
+
+                  {WORKPLACES.map((p) => (
+                    <span className="lp-provider" key={p}>
+                      {p}
+                    </span>
+                  ))}
+                </div>
               </article>
 
               <article className="lp-open-card">
@@ -525,6 +534,12 @@ export function Landing({
                   שהגלישה עוברת דרך ספק הסינון שלכם, ומתריע או חוסם כשמנסים
                   לעקוף אותו.
                 </p>
+
+                <div className="lp-providers lp-fit">
+                  <span className="lp-providers-label">מתאים ל:</span>
+
+                  <span className="lp-provider">מחשב ביתי המתחבר לרשתות חיצוניות</span>
+                </div>
               </article>
             </div>
           </div>
@@ -743,69 +758,14 @@ export function Landing({
           </div>
         </section>
 
-        {/* ─────────────────────────────────── למי זה מתאים */}
-
-        <section
-          className="lp-panel"
-          id="lp-who"
-          role="tabpanel"
-          data-panel={4}
-          aria-label={PANELS[4].label}
-        >
-          <div className="lp-inner">
-            <div className="lp-kicker">למי זה מתאים</div>
-
-            <h2 className="lp-h2">שלושה סוגי שימוש, חשבון אחד.</h2>
-
-            <div className="lp-grid-3">
-              <div className="lp-card">
-                <Icon name="office" />
-                <h4>משרד וארגון</h4>
-                <p>
-                  מחשבים שאין בהם סינון כלל. רשימה לבנה לכל קבוצה, ניהול מרוכז,
-                  ותיעוד של כל שינוי ושל כל ניסיון עקיפה.
-                </p>
-              </div>
-
-              <div className="lp-card">
-                <Icon name="code" />
-                <h4>בית תוכנה וסביבה מאובטחת</h4>
-                <p>
-                  בלי תעודות ובלי יירוט, כך ש-Git, Docker וכלי הענן אינם נתקלים
-                  בשגיאות תעודה. מצב הלמידה אוסף את השרתים שהם צריכים.
-                </p>
-              </div>
-
-              <div className="lp-card">
-                <Icon name="home" />
-                <h4>בית ועבודה מרחוק</h4>
-                <p>
-                  בודק שהמחשב גולש דרך ספק סינון גם כשהוא עובר לרשת אחרת, מתריע
-                  כשלא, ולפי בחירתכם גם חוסם את הגלישה.
-                </p>
-              </div>
-            </div>
-
-            <div className="lp-providers">
-              <span className="lp-providers-label">בבית, לצד הספק שלכם:</span>
-
-              {PROVIDERS.map((p) => (
-                <span className="lp-provider" key={p}>
-                  {p}
-                </span>
-              ))}
-            </div>
-          </div>
-        </section>
-
         {/* ──────────────────────────────────────────── שאלות */}
 
         <section
           className="lp-panel"
           id="lp-faq"
           role="tabpanel"
-          data-panel={5}
-          aria-label={PANELS[5].label}
+          data-panel={4}
+          aria-label={PANELS[4].label}
         >
           <div className="lp-inner">
             <h2 className="lp-kicker">שאלות ותשובות</h2>
@@ -820,8 +780,8 @@ export function Landing({
           className="lp-panel"
           id="lp-pricing"
           role="tabpanel"
-          data-panel={6}
-          aria-label={PANELS[6].label}
+          data-panel={5}
+          aria-label={PANELS[5].label}
         >
           <div className="lp-inner lp-pricing">
             <div className="lp-kicker">מחירון</div>
@@ -849,8 +809,8 @@ export function Landing({
           className="lp-panel"
           id="lp-contact"
           role="tabpanel"
-          data-panel={7}
-          aria-label={PANELS[7].label}
+          data-panel={6}
+          aria-label={PANELS[6].label}
         >
           <div className="lp-inner">
             <div className="lp-kicker">יצירת קשר</div>

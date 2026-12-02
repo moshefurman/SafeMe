@@ -1465,3 +1465,9 @@ html.a11y-text-1 .lp-panel,
 html.a11y-text-2 .lp-panel {
   scrollbar-width: thin;
 }
+
+/* שורת ההתאמה בתחתית כל ריבוע במסך הפותח */
+.lp-open-card { display: flex; flex-direction: column; }
+/* נדחפת לתחתית הריבוע, כדי שתשב באותו גובה בשניהם */
+.lp-fit { margin-top: auto; padding-top: clamp(10px, 1.8vh, 18px); gap: 6px; }
+.lp-fit .lp-provider { font-size: var(--lp-fine); padding: 4px 11px; }
