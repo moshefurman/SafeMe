@@ -13,8 +13,8 @@ import "../landing.css";
  * ומתחתיהן שני טורים: משרד ובית. מי שנכנס צריך לראות מיד שהמוצר
  * מיועד גם לו.
  *
- * הלוחות מתחלפים בין רקע כהה לבהיר (lp-dark, lp-light, lp-white),
- * והצבעים של כל לוח מגיעים מהטוקנים שהמחלקה הזו קובעת.
+ * כל הלוחות כחולים, בשלוש דרגות של אותו כחול (lp-dark, lp-dark-2,
+ * lp-dark-3), והצבעים של כל לוח מגיעים מהטוקנים שהמחלקה הזו קובעת.
  *
  * הדף אינו נגלל למטה אלא הצידה: כל מקטע הוא לוח בגובה המסך המלא,
  * והמעבר ביניהם הוא גלילה אופקית שנעצרת על כל לוח. שורת התוויות
@@ -599,7 +599,7 @@ export function Landing({
         {/* ───────────────────────────────────── מה מקבלים */}
 
         <section
-          className="lp-panel lp-light"
+          className="lp-panel lp-dark-2"
           id="lp-what"
           role="tabpanel"
           data-panel={2}
@@ -694,7 +694,7 @@ export function Landing({
         {/* ───────────────────────────────────── איך זה עובד */}
 
         <section
-          className="lp-panel lp-white"
+          className="lp-panel lp-dark-3"
           id="lp-how"
           role="tabpanel"
           data-panel={3}
@@ -748,10 +748,6 @@ export function Landing({
               </li>
             </ol>
 
-            <p className="lp-fineprint">
-              העדכונים מותקנים לבד, והסינון ממשיך לפעול גם כשאין קשר עם השרת.
-            </p>
-
             {/*
               * העיקרון היה לוח נפרד. הוא חלק מהתשובה ל"איך זה עובד",
               * ולכן הוא יושב כאן, מתחת לשלבים, בגרסה קצרה.
@@ -789,7 +785,7 @@ export function Landing({
         {/* ──────────────────────────────────────────── שאלות */}
 
         <section
-          className="lp-panel lp-light"
+          className="lp-panel lp-dark-2"
           id="lp-faq"
           role="tabpanel"
           data-panel={4}
@@ -834,7 +830,7 @@ export function Landing({
         {/* ──────────────────────────────────────── יצירת קשר */}
 
         <section
-          className="lp-panel lp-white"
+          className="lp-panel lp-dark-3"
           id="lp-contact"
           role="tabpanel"
           data-panel={6}

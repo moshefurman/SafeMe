@@ -10,14 +10,15 @@
  * הסוכן ושל מרכז הניהול: ירוק לסינון פעיל ולאישור, כתום למה
  * שממתין, אדום לדחייה. הם מופיעים רק בהדמיות ובכותרות של בעיה.
  *
- * הלוחות מתחלפים בין כהה לבהיר. כל לוח קובע את הטוקנים שלו
- * (--ground, --ink, --line וכן הלאה) דרך המחלקה lp-dark, lp-light
- * או lp-white, וכל רכיב שבתוכו קורא רק לטוקנים. כך אותו רכיב נראה
- * נכון על שני הרקעים בלי כלל נפרד לכל אחד.
+ * כל הלוחות כחולים, כמו הפורטל ומסך הכניסה: מי שעובר מהאתר לאזור
+ * האישי נשאר באותו מקום. ההבדל בין לוח ללוח הוא דרגה אחת של אותו
+ * כחול (lp-dark, lp-dark-2, lp-dark-3) וכתם אור במקום אחר, ולא מעבר
+ * בין כהה לבהיר. כל רכיב קורא רק לטוקנים (--ground, --panel, --line
+ * וכן הלאה), ולכן הוא נראה נכון בכל אחת מהדרגות.
  *
- * הכפתור הראשי מתהפך עם הלוח: תכלת עם טקסט כחול על רקע כהה, וכחול
- * עם טקסט לבן על רקע בהיר (--accent ו---accent-ink). התכלת בהירה
- * מדי לטקסט על רקע בהיר, ולכן שם --accent-text הוא טורקיז כהה.
+ * הכפתור הראשי תכלת עם טקסט כחול (--accent ו---accent-ink). שני
+ * החלונות הלבנים, חלונית המצב והבקשה לנאמן, הם ההדמיות של מה שצף
+ * מעל המסך, והם היחידים שנשארו בהירים.
  *
  * ── הצורה ──────────────────────────────────────────────────
  *
@@ -99,32 +100,21 @@
   color: var(--ink);
 }
 
-.lp-light,
-.lp-white {
-  --ground: var(--paper);
-  --panel: #fff;
-  --panel-2: #e3eff3;
-  --line: #c9dbe3;
-  --line-soft: #dde9ee;
-
-  --ink: #062345;
-  --ink-2: #3d566f;
-  --muted: #587086;
-
-  --accent: #062345;
-  --accent-ink: #fff;
-  --accent-text: #0b6477;
-  --accent-soft: rgba(11, 100, 119, 0.1);
-
-  --alert-text: #9a5b00;
-  --bad-text: #b3261e;
-  --safe-text: #17713f;
-  --focus: #0b6477;
+/* שתי הדרגות הנוספות: אותו כחול, בהיר מעט מהבסיס */
+.lp-dark-2 {
+  --ground: #08294f;
+  --panel: #0e3660;
+  --panel-2: #154272;
+  --line: #24507f;
+  --line-soft: #1a4472;
 }
 
-.lp-white {
-  --ground: #fff;
-  --panel: var(--paper);
+.lp-dark-3 {
+  --ground: #072648;
+  --panel: #0c3159;
+  --panel-2: #133d6b;
+  --line: #224c7a;
+  --line-soft: #183f6b;
 }
 
 /* ניגודיות גבוהה: כל הלוחות חוזרים לשחור ולבן של תפריט הנגישות */
@@ -336,7 +326,21 @@ html.a11y-contrast .lp .lp-panel {
     var(--ground);
 }
 
-html.a11y-contrast .lp-dark {
+.lp-dark-2 {
+  background:
+    radial-gradient(55vmax 55vmax at 92% 12%, rgba(114, 211, 218, 0.12), transparent 60%),
+    radial-gradient(45vmax 45vmax at 0% 100%, rgba(46, 120, 214, 0.2), transparent 62%),
+    var(--ground);
+}
+
+.lp-dark-3 {
+  background:
+    radial-gradient(55vmax 55vmax at 8% 8%, rgba(46, 120, 214, 0.22), transparent 60%),
+    radial-gradient(45vmax 45vmax at 100% 92%, rgba(114, 211, 218, 0.1), transparent 62%),
+    var(--ground);
+}
+
+html.a11y-contrast .lp-panel {
   background: var(--ground);
 }
 
@@ -933,7 +937,7 @@ html.a11y-contrast .lp-dark {
   background: var(--panel);
   border-radius: 22px;
   padding: clamp(12px, 2.4vh, 24px) clamp(14px, 1.7vw, 24px);
-  box-shadow: 0 1px 2px rgba(6, 35, 69, 0.04), 0 14px 32px -22px rgba(6, 35, 69, 0.26);
+  box-shadow: 0 14px 32px -22px rgba(2, 14, 30, 0.7);
 }
 
 .lp-cell-ai {
@@ -951,14 +955,11 @@ html.a11y-contrast .lp-dark {
   grid-column: span 3;
 }
 
-/* התא הכהה. הוא קובע טוקנים כהים, ולכן הטקסט שבו מתהפך לבד. */
+/* התא המודגש: מסגרת תכלת ורקע עמוק יותר משל שכניו */
 .lp-cell-lock {
   grid-column: span 7;
-  --panel: var(--navy);
-  --ink: #f4fbfc;
-  --ink-2: #c2d6e6;
-  --accent-text: #72d3da;
-  color: var(--ink);
+  --panel: #051c38;
+  box-shadow: inset 0 0 0 1px rgba(114, 211, 218, 0.45);
 }
 
 .lp-cell h4,
@@ -1165,7 +1166,7 @@ html.a11y-contrast .lp-dark {
   font-weight: 800;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
-  color: color-mix(in srgb, var(--accent-text) 34%, var(--ground));
+  color: color-mix(in srgb, var(--accent-text) 55%, var(--ground));
 }
 
 /* קו של נקודות עגולות שנגמר בעיגול מלא: הכניסה לשלב הבא */
@@ -1268,7 +1269,7 @@ html.a11y-contrast .lp-dark {
   color: var(--ink);
   border: 1px solid var(--line-soft);
   border-radius: 22px;
-  box-shadow: 0 28px 56px -28px rgba(6, 35, 69, 0.45);
+  box-shadow: 0 28px 56px -24px rgba(2, 14, 30, 0.85);
   overflow: hidden;
 }
 
@@ -1415,8 +1416,8 @@ html.a11y-contrast .lp-dark {
 
 .lp-q.open {
   box-shadow:
-    0 0 0 2px color-mix(in srgb, var(--accent-text) 28%, transparent),
-    0 16px 32px -22px rgba(6, 35, 69, 0.35);
+    0 0 0 2px color-mix(in srgb, var(--accent-text) 45%, transparent),
+    0 16px 32px -22px rgba(2, 14, 30, 0.7);
 }
 
 .lp-q h4 {
@@ -1468,8 +1469,8 @@ html.a11y-contrast .lp-dark {
 
 .lp-q.open .lp-q-mark {
   transform: rotate(180deg);
-  background: var(--ink);
-  color: var(--panel);
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 
 .lp-a {
