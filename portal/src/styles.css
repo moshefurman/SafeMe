@@ -2843,10 +2843,17 @@ html.a11y-no-motion *::after {
   gap: 6px;
 }
 
-.kind-toggle button[aria-checked="true"] {
+/* הנבחר מלא בצבע הכפתור הראשי, והשני שקוף עם מסגרת: ברור מי מסומן */
+.kind-toggle button {
+  background: transparent;
+}
+
+.kind-toggle button[aria-checked="true"],
+.kind-toggle button[aria-checked="true"]:hover:not(:disabled) {
   border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--ink);
+  background: var(--accent);
+  color: #06121d;
+  font-weight: 700;
 }
 
 .id-number {
@@ -3461,3 +3468,22 @@ button.tk-quote span { overflow: hidden; text-overflow: ellipsis; white-space: n
   display: grid;
   gap: 6px;
 }
+
+/* ─────────────────────────────── שאלות ותשובות, באזור האישי */
+
+.faq-screen { --brand: var(--accent); }
+
+.faq-screen h3 {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 22px 0 10px;
+}
+
+.faq-screen section:first-child h3 { margin-top: 0; }
+
+.faq-screen .lp-q { background: var(--panel-2); }
+.faq-screen .lp-q h4 button:hover:not(:disabled) { background: transparent; }
+
+.faq-screen { max-width: 860px; }
+.faq-screen .panel-body { display: block; }
+.faq-screen .panel-body p { max-width: none; margin: 0 0 7px; }

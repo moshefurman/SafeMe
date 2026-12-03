@@ -114,11 +114,12 @@ const SUPPORT_TOPICS = {
   billing: "מנוי ותשלומים",
   uninstall: "הסרת התוכנה",
   general: "שאלה כללית",
+  suggestion: "הצעת ייעול",
   other: "אחר",
 } as const;
 
 const supportBody = z.object({
-  topic: z.enum(["support", "billing", "uninstall", "general", "other"]).default("support"),
+  topic: z.enum(["support", "billing", "uninstall", "general", "suggestion", "other"]).default("support"),
 
   message: z
     .string({ required_error: "יש לכתוב הודעה" })

@@ -13,13 +13,14 @@ import { deviceLabel, type Fleet } from "../fleet";
  * פרטיו ועם יומן טכני ממנו.
  */
 
-type Topic = "support" | "billing" | "uninstall" | "general" | "other";
+type Topic = "support" | "billing" | "uninstall" | "general" | "suggestion" | "other";
 
 const TOPICS: ReadonlyArray<{ key: Topic; label: string }> = [
   { key: "support", label: "תמיכה טכנית" },
   { key: "billing", label: "מנוי ותשלומים" },
   { key: "uninstall", label: "הסרת התוכנה" },
   { key: "general", label: "שאלה כללית" },
+  { key: "suggestion", label: "הצעת ייעול" },
   { key: "other", label: "אחר" },
 ];
 
@@ -94,7 +95,7 @@ export function Contact(
               value={device}
               onChange={(e) => setDevice(e.target.value)}
             >
-              <option value="">לא קשור למחשב מסוים</option>
+              <option value="">כללי</option>
               {devices.map((d) => <option key={d.id} value={d.id}>{deviceLabel(d)}</option>)}
             </select>
 

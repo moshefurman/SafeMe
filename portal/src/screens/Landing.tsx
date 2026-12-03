@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api";
-import { FAQ } from "../data/faq";
+import { FaqList } from "../components/FaqList";
+import { HOME_FAQ } from "../data/faq";
 import { motionReduced } from "../components/A11yMenu";
 import { Logo } from "../components/Logo";
 import "../landing.css";
@@ -20,26 +21,24 @@ import "../landing.css";
 const PANELS = [
   // המסך הפותח: לוח בלי לשונית בסרגל, מגיעים אליו מהלוגו
   { id: "lp-hero", label: "Filter+‎" },
-  { id: "lp-gap", label: "הבעיה" },
-  { id: "lp-what", label: "הפתרון" },
-  { id: "lp-how", label: "איך זה עובד" },
+  { id: "lp-gap", label: "הבעיה והפתרון" },
+  { id: "lp-what", label: "איך זה עובד" },
   { id: "lp-faq", label: "שאלות ותשובות" },
   { id: "lp-pricing", label: "מחירון" },
   { id: "lp-contact", label: "יצירת קשר" },
 ] as const;
 
 /**
- * לוח "הבעיה": שני קהלים, ולכל אחד טור של בעיות נפוצות מול טור של
- * מה ש-Filter+ עושה במקומן. כל שורה היא זוג, בעיה והמענה שלה.
+ * לוח "הבעיה והפתרון": שני קהלים, ולכל אחד רשימת בעיות נפוצות.
+ * כל בעיה נפתחת בלחיצה ומציגה את מה ש-Filter+ עושה במקומה.
  *
  * כמו בשאלות ותשובות, כל מענה כאן הוא הבטחה: הוא מנוסח לפי מה
  * שהמוצר עושה בפועל, ובאותן מילים שבלוח "הפתרון".
  */
 const GAPS = [
   {
-    icon: "office",
     title: "סינון לעבודה ולארגון",
-    tagline: "סינון רגיל לא נכנס לכל משרד.",
+    tagline: "סינון רגיל לא נכנס לכל משרד",
     rows: [
       ["מתקין תעודת אבטחה ומפענח תעבורה מוצפנת", "פועל על המחשב עצמו, בלי תעודה ובלי יירוט"],
       ["הגלישה עוברת דרך שרת של הספק", "הגלישה נשארת ישירה, במהירות מלאה"],
@@ -49,9 +48,8 @@ const GAPS = [
     ],
   },
   {
-    icon: "home",
     title: "סינון לבית ולמשפחה",
-    tagline: "גם סינון טוב אפשר לעקוף.",
+    tagline: "גם סינון טוב אפשר לעקוף",
     rows: [
       ["אפשר להתחבר לרשת אחרת, שאינה מסוננת", "הסינון על המחשב עצמו, בלי תלות ברשת"],
       ["נקודה חמה מהטלפון או סטיק סלולרי, וגולשים חופשי", "רשת חדשה ממתינה לאישור שלכם"],
@@ -61,36 +59,6 @@ const GAPS = [
     ],
   },
 ] as const;
-
-/** סימן קטן לראש טור: משולש אזהרה לבעיות, עיגול עם וי לפתרון. */
-function Mark({ kind }: { kind: "bad" | "good" }) {
-  return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.9"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {kind === "bad" ? (
-        <>
-          <path d="M12 4 21 19.5H3Z" />
-          <path d="M12 10v4.5" />
-          <path d="M12 17.2v.1" />
-        </>
-      ) : (
-        <>
-          <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z" />
-          <path d="M8 12.4l2.7 2.7L16 9.6" />
-        </>
-      )}
-    </svg>
-  );
-}
 
 /**
  * אייקוני קו, בסגנון הלוגו: קו אחיד, קצוות מעוגלים, בלי מילוי.
@@ -112,12 +80,8 @@ const ICONS = {
   manage: ["M3 5h18v11H3Z", "M9 20h6", "M12 16v4", "M7 9h5", "M7 12h8"],
   // מנעול
   lock: ["M6 11h12v9H6Z", "M8.5 11V8a3.5 3.5 0 0 1 7 0v3", "M12 14.5v2"],
-  // בניין
-  office: ["M5 21V4h10v17", "M15 9h4v12", "M3 21h18", "M8.5 8h3", "M8.5 12h3", "M8.5 16h3"],
   // סוגריים של קוד
   code: ["M8 7l-5 5 5 5", "M16 7l5 5-5 5", "M13.5 5l-3 14"],
-  // בית
-  home: ["M3 11.5 12 4l9 7.5", "M5.5 10v10h13V10", "M10 20v-5.5h4V20"],
 } as const;
 
 function Icon({ name }: { name: keyof typeof ICONS }) {
@@ -476,23 +440,20 @@ export function Landing({
           <div className="lp-inner lp-open">
             {/*
               * שתי שורות נפרדות ולא <br> בתוך כותרת אחת: שבירה ידנית
-              * בעברית מייצרת שורה יתומה ברוחבי מסך מסוימים. הנקודה
-              * בתוך ה-em: ב-RTL פיסוק שמחוץ להדגשה מתנתק ממנה.
+              * בעברית מייצרת שורה יתומה ברוחבי מסך מסוימים.
               */}
             <h1 className="lp-h1">
               <span className="lp-h1-line">הסטנדרט החדש של סינון האינטרנט</span>
               <span className="lp-h1-line">
-                <em>הגנה מתקדמת בכל סביבת גלישה.</em>
+                <em>הגנה מתקדמת בכל סביבת גלישה</em>
               </span>
             </h1>
-
-            <span className="lp-eyebrow">30 יום ניסיון · ללא כרטיס אשראי</span>
 
             <div className="lp-open-grid">
               <article className="lp-open-card">
                 <h2 className="lp-open-title">
                   <span className="lp-h1-line">סינון אינטרנט למשרד,</span>
-                  <span className="lp-h1-line"><em>מבלי לפגוע באבטחת המידע.</em></span>
+                  <span className="lp-h1-line"><em>מבלי לפגוע באבטחת המידע</em></span>
                 </h2>
 
                 <p className="lp-lead">
@@ -506,7 +467,7 @@ export function Landing({
               <article className="lp-open-card">
                 <h2 className="lp-open-title">
                   <span className="lp-h1-line">סינון אינטרנט לבית,</span>
-                  <span className="lp-h1-line"><em>בלי להשאיר פתח לעקיפה.</em></span>
+                  <span className="lp-h1-line"><em>בלי להשאיר פתח לעקיפה</em></span>
                 </h2>
 
                 <p className="lp-lead">
@@ -516,6 +477,14 @@ export function Landing({
                   לעקוף אותו.
                 </p>
               </article>
+            </div>
+
+            <div className="lp-open-cta">
+              <p className="lp-open-trial">30 יום ניסיון ללא כרטיס אשראי</p>
+
+              <button className="lp-btn primary" onClick={onStart}>
+                להצטרפות עכשיו
+              </button>
             </div>
           </div>
         </section>
@@ -530,50 +499,11 @@ export function Landing({
           aria-label={PANELS[1].label}
         >
           <div className="lp-inner">
-            <div className="lp-kicker">הבעיה</div>
+            <div className="lp-kicker">הבעיה והפתרון</div>
 
-            {/*
-              שני ריבועים, בהמשך לחלוקה של המסך הפותח: עבודה מימין ובית
-              משמאל. טבלה ולא שתי רשימות, כי כל שורה היא זוג של בעיה
-              והמענה שלה, וקורא מסך צריך לקרוא אותן יחד.
-            */}
+            {/* שני ריבועים, בהמשך לחלוקה של המסך הפותח: עבודה מימין ובית משמאל */}
             <div className="lp-gaps">
-              {GAPS.map((gap) => (
-                <article className="lp-gap-card" key={gap.title}>
-                  <header className="lp-gap-head">
-                    <Icon name={gap.icon} />
-
-                    <div>
-                      <h2 className="lp-gap-title">{gap.title}</h2>
-                      <p className="lp-gap-tagline">{gap.tagline}</p>
-                    </div>
-                  </header>
-
-                  <table className="lp-vs">
-                    <thead>
-                      <tr>
-                        <th scope="col" className="bad">
-                          <Mark kind="bad" />
-                          הבעיות הנפוצות
-                        </th>
-                        <th scope="col" className="good">
-                          <Mark kind="good" />
-                          הפתרון: Filter+‎
-                        </th>
-                      </tr>
-                    </thead>
-
-                    <tbody>
-                      {gap.rows.map(([problem, answer]) => (
-                        <tr key={problem}>
-                          <td>{problem}</td>
-                          <td className="good">{answer}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </article>
-              ))}
+              {GAPS.map((gap, i) => <GapCard key={gap.title} gap={gap} index={i} />)}
             </div>
           </div>
         </section>
@@ -588,9 +518,23 @@ export function Landing({
           aria-label={PANELS[2].label}
         >
           <div className="lp-inner">
-            <div className="lp-kicker">הפתרון</div>
+            <div className="lp-kicker">איך זה עובד</div>
 
-            <h2 className="lp-h2">מה Filter+‎ עושה במחשב.</h2>
+            <h2 className="lp-h2">העיקרון: להחמיר — כן. להקל — לא לבד</h2>
+
+            {/* שתי שורות טקסט ולא שני ריבועים: מה אפשר לבד, ומה דורש אישור */}
+            <div className="lp-rule">
+              <p>
+                <b className="yes">אפשר מיד:</b> להוסיף חסימות, לצמצם את הרשימה, לנעול
+                מחשב מרחוק, לחסום גלישה בחיבור לא מסונן.
+              </p>
+
+              <p>
+                <b className="no">דורש אישור או ידיעה של הנאמן:</b> להקל את ההגדרות,
+                לאשר רשת, לבטל חסימה ולהסיר את התוכנה. בחשבון בלי נאמן, בעל החשבון
+                מאשר בסיסמה שלו.
+              </p>
+            </div>
 
             {/*
               כל שורה כאן היא יכולת שקיימת בסוכן או בתוסף היום. מה שעוד
@@ -599,8 +543,10 @@ export function Landing({
             */}
             <div className="lp-grid-3 lp-features">
               <div className="lp-card">
-                <Icon name="list" />
-                <h4>רשימה לבנה</h4>
+                <h4 className="lp-feature-title">
+                  <Icon name="list" />
+                  רשימה לבנה
+                </h4>
                 <p>
                   המחשב פותח רק אתרים שאישרתם. מצב למידה אוסף את האתרים שהעבודה
                   צריכה, ואתם בוחרים מתוכם.
@@ -608,8 +554,10 @@ export function Landing({
               </div>
 
               <div className="lp-card">
-                <Icon name="ai" />
-                <h4>כלי בינה מלאכותית</h4>
+                <h4 className="lp-feature-title">
+                  <Icon name="ai" />
+                  כלי בינה מלאכותית
+                </h4>
                 <p>
                   ב-ChatGPT, Copilot, Claude, Gemini ודומיהם: תמונות מוסתרות,
                   ותשובה שמכילה מילה שחסמתם מטושטשת.
@@ -617,8 +565,10 @@ export function Landing({
               </div>
 
               <div className="lp-card">
-                <Icon name="audio" />
-                <h4>יוטיוב לשמיעה בלבד</h4>
+                <h4 className="lp-feature-title">
+                  <Icon name="audio" />
+                  יוטיוב לשמיעה בלבד
+                </h4>
                 <p>
                   שמע בלי וידאו ובלי תמונות ממוזערות, ורשימת ערוצים שמוצגים
                   במלואם.
@@ -626,8 +576,10 @@ export function Landing({
               </div>
 
               <div className="lp-card">
-                <Icon name="clock" />
-                <h4>שעות ורשתות</h4>
+                <h4 className="lp-feature-title">
+                  <Icon name="clock" />
+                  שעות ורשתות
+                </h4>
                 <p>
                   שעות גלישה מוגדרות, ואישור לכל רשת חדשה. נקודה חמה ו-Wi-Fi
                   ציבורי ממתינים לאישור שלכם.
@@ -635,8 +587,10 @@ export function Landing({
               </div>
 
               <div className="lp-card">
-                <Icon name="manage" />
-                <h4>ניהול מרוכז</h4>
+                <h4 className="lp-feature-title">
+                  <Icon name="manage" />
+                  ניהול מרוכז
+                </h4>
                 <p>
                   כל המחשבים במסך אחד, קבוצות עם מדיניות משותפת, והתראה בדוא"ל
                   כשמשהו משתנה.
@@ -644,8 +598,10 @@ export function Landing({
               </div>
 
               <div className="lp-card">
-                <Icon name="lock" />
-                <h4>עמיד לעקיפה</h4>
+                <h4 className="lp-feature-title">
+                  <Icon name="lock" />
+                  עמיד לעקיפה
+                </h4>
                 <p>
                   אפשר לחסום VPN ותוכנות עקיפה, וכשסינון יוטיוב או AI פעיל גם
                   דפדפנים אחרים וחלון פרטי. הסרה רק עם קוד חד-פעמי.
@@ -655,21 +611,56 @@ export function Landing({
           </div>
         </section>
 
-        {/* ───────────────────────────────────── איך זה עובד */}
+        {/* ──────────────────────────────────────────── שאלות */}
 
         <section
           className="lp-panel"
-          id="lp-how"
+          id="lp-faq"
           role="tabpanel"
           data-panel={3}
           aria-label={PANELS[3].label}
         >
           <div className="lp-inner">
-            <div className="lp-kicker">איך זה עובד</div>
+            <h2 className="lp-kicker">שאלות ותשובות</h2>
 
-            <h2 className="lp-h2">שלושה שלבים, ואז זה פשוט רץ.</h2>
+            {/* רק השאלות החשובות, בטור אחד. הרשימה המלאה באזור האישי */}
+            <div className="lp-faq-home">
+              <FaqList items={HOME_FAQ} idPrefix="faq-home" />
+            </div>
+          </div>
+        </section>
 
-            <div className="lp-grid-3">
+        {/* ─────────────────────────────────────────── מחירון */}
+
+        <section
+          className="lp-panel"
+          id="lp-pricing"
+          role="tabpanel"
+          data-panel={4}
+          aria-label={PANELS[4].label}
+        >
+          <div className="lp-inner lp-pricing">
+            <div className="lp-kicker">מחירון</div>
+
+            <h2 className="lp-h2">מתחילים בחינם</h2>
+
+            <div className="lp-price-card">
+              <div className="lp-price-name">מנוי ניסיון</div>
+              <div className="lp-price-amount">30 יום חינם</div>
+
+              <p>
+                כל האפשרויות פתוחות, בלי כרטיס אשראי ובלי התחייבות
+              </p>
+
+              <button className="lp-btn primary" onClick={onStart}>
+                פתיחת חשבון
+              </button>
+            </div>
+
+            {/* השלבים היו לוח נפרד ("איך זה עובד"); הם יושבים כאן, מתחת למנוי */}
+            <h3 className="lp-h3 lp-steps-head">3 שלבים, ואז זה פשוט רץ</h3>
+
+            <div className="lp-grid-3 lp-steps">
               <div className="lp-card">
                 <div className="lp-step-num">01</div>
                 <h4>פותחים חשבון</h4>
@@ -697,80 +688,6 @@ export function Landing({
                 </p>
               </div>
             </div>
-
-            {/*
-              * העיקרון היה לוח נפרד. הוא חלק מהתשובה ל"איך זה עובד",
-              * ולכן הוא יושב כאן, מתחת לשלבים, בגרסה קצרה.
-              */}
-            <div className="lp-principle">
-              <h3 className="lp-h3">העיקרון: להחמיר — כן. להקל — לא לבד.</h3>
-
-              <div className="lp-ratchet">
-                <div className="lp-ratchet-side yes">
-                  <div className="lp-ratchet-label">אפשר מיד</div>
-                  <p className="lp-ratchet-text">
-                    להוסיף חסימות, לצמצם את הרשימה, לנעול מחשב מרחוק, לחסום גלישה
-                    בחיבור לא מסונן.
-                  </p>
-                </div>
-
-                <div className="lp-ratchet-side no">
-                  <div className="lp-ratchet-label">דורש אישור או ידיעה של הנאמן</div>
-                  <p className="lp-ratchet-text">
-                    להקל את ההגדרות, לאשר רשת, לבטל חסימה ולהסיר את התוכנה.
-                    {/* שורה משלה: זה מקרה נפרד, ולא המשך של הרשימה שלפניו */}
-                    <span className="lp-ratchet-line">
-                      בחשבון בלי נאמן, בעל החשבון מאשר בסיסמה שלו.
-                    </span>
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ──────────────────────────────────────────── שאלות */}
-
-        <section
-          className="lp-panel"
-          id="lp-faq"
-          role="tabpanel"
-          data-panel={4}
-          aria-label={PANELS[4].label}
-        >
-          <div className="lp-inner">
-            <h2 className="lp-kicker">שאלות ותשובות</h2>
-
-            <Faq />
-          </div>
-        </section>
-
-        {/* ─────────────────────────────────────────── מחירון */}
-
-        <section
-          className="lp-panel"
-          id="lp-pricing"
-          role="tabpanel"
-          data-panel={5}
-          aria-label={PANELS[5].label}
-        >
-          <div className="lp-inner lp-pricing">
-            <div className="lp-kicker">מחירון</div>
-
-            <h2 className="lp-h2">מתחילים בחינם.</h2>
-
-            <div className="lp-price-card">
-              <div className="lp-price-name">מנוי ניסיון</div>
-              <div className="lp-price-amount">30 יום חינם</div>
-
-              <p>
-                כל האפשרויות פתוחות, בלי כרטיס אשראי ובלי התחייבות.
-              </p>
-
-              <button className="lp-btn primary" onClick={onStart}>
-                פתיחת חשבון
-              </button>
-            </div>
           </div>
         </section>
 
@@ -780,13 +697,15 @@ export function Landing({
           className="lp-panel"
           id="lp-contact"
           role="tabpanel"
-          data-panel={6}
-          aria-label={PANELS[6].label}
+          data-panel={5}
+          aria-label={PANELS[5].label}
         >
           <div className="lp-inner">
             <div className="lp-kicker">יצירת קשר</div>
 
-            <h2 className="lp-h2">נשמח לשמוע מכם.</h2>
+            <h2 className="lp-h2">נשמח לשמוע מכם</h2>
+
+            <p className="lp-contact-lead">יש לכם שאלות או רעיונות לשיפור? כתבו לנו</p>
 
             <div className="lp-contact">
               <ContactForm />
@@ -885,8 +804,8 @@ function ContactForm() {
   if (sent) {
     return (
       <div className="lp-form lp-form-done" role="status">
-        <h4>הפנייה נשלחה.</h4>
-        <p>נחזור אליכם בדוא"ל בהקדם.</p>
+        <h4>הפנייה נשלחה</h4>
+        <p>נחזור אליכם בדוא"ל בהקדם</p>
       </div>
     );
   }
@@ -937,76 +856,62 @@ function ContactForm() {
  * לא מזיזה דבר בטור השני. בכל טור תשובה אחת פתוחה בכל רגע, כי
  * הלוח הוא מסך אחד בגובה קבוע.
  */
-function Faq() {
-  return (
-    <div className="lp-faq">
-      {FAQ.map((category) => <FaqColumn key={category.key} category={category} />)}
-    </div>
-  );
-}
-
-function FaqColumn({ category }: { category: (typeof FAQ)[number] }) {
-  const [open, setOpen] = useState<string | null>(null);
+/**
+ * ריבוע של קהל אחד בלוח "הבעיה והפתרון". כל בעיה היא שורה שנפתחת,
+ * והפתרון שלה מתחתיה. הראשונה פתוחה מההתחלה, כדי שיהיה ברור שהשורות
+ * נפתחות.
+ */
+function GapCard({ gap, index }: { gap: (typeof GAPS)[number]; index: number }) {
+  const [open, setOpen] = useState(0);
 
   return (
-        <section className="lp-faq-col" aria-labelledby={`faq-h-${category.key}`}>
-          <h3 className="lp-faq-head" id={`faq-h-${category.key}`}>{category.label}</h3>
+    <article className="lp-gap-card">
+      <header className="lp-gap-head">
+        <h2 className="lp-gap-title">{gap.title}</h2>
+        <p className="lp-gap-tagline">{gap.tagline}</p>
+      </header>
 
-          <div className="lp-faq-list">
-            {category.items.map((item, i) => {
-              const id = `faq-${category.key}-${i}`;
-              const isOpen = open === id;
+      <div className="lp-gap-list">
+        {gap.rows.map(([problem, answer], i) => {
+          const id = `gap-${index}-${i}`;
+          const isOpen = open === i;
 
-              return (
-                <div className={isOpen ? "lp-q open" : "lp-q"} key={item.q}>
-                  <h4>
-                    <button
-                      aria-expanded={isOpen}
-                      aria-controls={id}
-                      onClick={() => setOpen(isOpen ? null : id)}
-                    >
-                      <span>{item.q}</span>
+          return (
+            <div className={isOpen ? "lp-q open" : "lp-q"} key={problem}>
+              <h3>
+                <button
+                  aria-expanded={isOpen}
+                  aria-controls={id}
+                  onClick={() => setOpen(isOpen ? -1 : i)}
+                >
+                  <span>{problem}</span>
 
-                      <svg
-                        className="lp-q-mark"
-                        width="16"
-                        height="16"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="M6 9l6 6 6-6" />
-                      </svg>
-                    </button>
-                  </h4>
+                  <svg
+                    className="lp-q-mark"
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M6 9l6 6 6-6" />
+                  </svg>
+                </button>
+              </h3>
 
-                  {isOpen && (
-                    /*
-                     * לחיצה על התשובה סוגרת אותה. מי שגורר לסמן טקסט
-                     * להעתקה לא רוצה שהיא תיסגר לו, ולכן בחירה פעילה
-                     * עוצרת את הסגירה. במקלדת הכפתור שבשאלה עושה זאת.
-                     */
-                    <div
-                      className="lp-a"
-                      id={id}
-                      role="region"
-                      aria-label={item.q}
-                      onClick={() => {
-                        if (window.getSelection()?.toString()) return;
-                        setOpen(null);
-                      }}
-                    >
-                      {item.a.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </section>
+              {isOpen && (
+                <p className="lp-gap-answer" id={id}>
+                  <b>הפתרון:</b> {answer}
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </article>
   );
 }

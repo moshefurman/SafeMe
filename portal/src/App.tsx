@@ -19,6 +19,7 @@ import { Browsing, type BrowsingTopic } from "./screens/Browsing";
 import { History } from "./screens/History";
 import { Settings, type SettingsTopic } from "./screens/Settings";
 import { Contact } from "./screens/Contact";
+import { Faq } from "./screens/Faq";
 import { TrusteeLink } from "./screens/TrusteeLink";
 import { AdminPortal } from "./screens/AdminPortal";
 import { GoogleComplete } from "./screens/GoogleComplete";
@@ -297,7 +298,7 @@ export function App() {
   return <Portal me={me} onSignOut={() => void signOut()} />;
 }
 
-type View = "computers" | "browsing" | "history" | "billing" | "settings" | "contact";
+type View = "computers" | "browsing" | "history" | "billing" | "settings" | "faq" | "contact";
 
 /**
  * מרכז הניהול, אחרי כניסה.
@@ -363,6 +364,7 @@ function Portal({
     { key: "history", label: "היסטוריה והתראות", show: true },
     { key: "billing", label: "מנוי ותשלומים", show: me.tenantId !== null },
     { key: "settings", label: "הגדרות", show: true },
+    { key: "faq", label: "שאלות ותשובות", show: true },
     { key: "contact", label: "יצירת קשר", show: me.tenantId !== null },
   ];
 
@@ -528,6 +530,8 @@ function Portal({
               onDevice={(id) => setScope({ kind: "device", id })}
             />
           )}
+
+          {view === "faq" && <Faq />}
 
           {view === "contact" && <Contact fleet={fleet} deviceId={focusDevice} />}
 
