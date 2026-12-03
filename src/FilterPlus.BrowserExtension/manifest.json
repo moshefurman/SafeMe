@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Filter+",
-  "version": "1.2.0",
-  "description": "YouTube audio-only mode, thumbnail hiding, AI image filtering, and the approved-sites block page, managed by Filter+.",
+  "version": "1.2.1",
+  "description": "Filter+ companion: on-device web filtering for offices and organizations. Approved-sites list, AI-tool and YouTube filtering.",
 
   "permissions": [
     "declarativeNetRequest",
