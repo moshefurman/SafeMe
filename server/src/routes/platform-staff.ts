@@ -645,7 +645,13 @@ export async function registerPlatformStaffRoutes(app: FastifyInstance, deps: De
         { userId: session.user.userId, reason: "יומן פעולות" },
         async (tx) => {
           const r = await tx.query(
-            `SELECT a.at, a.actor_type::text AS actor_type, a.action, a.payload,
+            `SELECT a.at, a.action, a.payload,
+                    CASE
+                      WHEN a.actor_type IN ('platform_user', 'tenant_user') AND u.role IS NOT NULL
+                        THEN CASE WHEN u.role IN ('platform_admin', 'support_operator')
+                                  THEN 'platform_user' ELSE 'tenant_user' END
+                      ELSE a.actor_type::text
+                    END AS actor_type,
                     u.email::text AS actor_email, t.name AS tenant_name, a.tenant_id
                FROM audit_log a
                LEFT JOIN users u ON u.id = a.actor_id

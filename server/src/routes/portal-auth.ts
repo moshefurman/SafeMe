@@ -175,11 +175,23 @@ async function audit(
   },
 ): Promise<void> {
   await withPlatform(pool, SYSTEM_ACTOR, async (tx) => {
+    // סוג המבצע לפי התפקיד שלו. עד כה כל משתמש מזוהה נרשם כאן כצוות,
+    // וכניסה של לקוח הופיעה ביומן כפעולה של איש צוות.
+    let actorType = "system";
+
+    if (entry.actorId) {
+      const u = await tx.query<{ role: string }>(
+        `SELECT role::text AS role FROM users WHERE id = $1`, [entry.actorId]);
+
+      actorType = isPlatformRole((u.rows[0]?.role ?? "tenant_owner") as never)
+        ? "platform_user" : "tenant_user";
+    }
+
     await tx.query(
       `INSERT INTO audit_log (actor_type, actor_id, actor_ip, action, tenant_id, payload)
        VALUES ($1, $2, NULLIF($3, '')::inet, $4, $5, $6)`,
       [
-        entry.actorId ? "platform_user" : "system",
+        actorType,
         entry.actorId ?? null,
         entry.ip ?? "",
         entry.action,
