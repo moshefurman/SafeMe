@@ -363,8 +363,14 @@ h2 {
   margin: 0;
 }
 
+/*
+ * position: relative כדי שטקסט נסתר לקוראי מסך (sr-only, שממוקם
+ * absolute) בתוך טבלה רחבה יישאר בתוך אזור הגלילה. בלי זה הוא ברח
+ * החוצה והרחיב את כל הדף לצדדים במסך צר.
+ */
 .scroller {
   overflow-x: auto;
+  position: relative;
 }
 
 table {
@@ -2207,17 +2213,20 @@ html.a11y-no-motion *::after {
 @media (max-width: 760px) {
   .topbar-inner { padding: 10px 16px; }
 
-  /* במסך צר הלשוניות נגללות לרוחב בשורה משלהן, והסרגל נשאר נמוך */
+  /* במסך צר הלשוניות יורדות לשורות משלהן, וכולן נראות בלי גלילה לצדדים */
   .tabs {
     order: 3;
     flex: 1 1 100%;
     margin-inline-start: 0;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: thin;
+    flex-wrap: wrap;
+    gap: 4px 2px;
   }
 
-  .tabs .tab { white-space: nowrap; }
+  .tabs .tab {
+    white-space: nowrap;
+    padding: 5px 9px;
+    font-size: 13px;
+  }
   .who { display: none; }
 }
 

@@ -658,7 +658,7 @@ export function Landing({
             </div>
 
             {/* השלבים היו לוח נפרד ("איך זה עובד"); הם יושבים כאן, מתחת למנוי */}
-            <h3 className="lp-h3 lp-steps-head">3 שלבים, ואז זה פשוט רץ</h3>
+            <h3 className="lp-h3 lp-steps-head">3 שלבים, וזה פשוט רץ</h3>
 
             <div className="lp-grid-3 lp-steps">
               <div className="lp-card">
