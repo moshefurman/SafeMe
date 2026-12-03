@@ -1107,23 +1107,6 @@
   --brand-soft: rgba(114, 211, 218, 0.11);
 }
 
-.lp-icon {
-  display: grid;
-  place-items: center;
-  width: clamp(30px, 4.6vh, 38px);
-  height: clamp(30px, 4.6vh, 38px);
-  border-radius: 10px;
-  background: var(--brand-soft);
-  border: 1px solid rgba(114, 211, 218, 0.22);
-  color: var(--brand);
-  margin-bottom: clamp(7px, 1.4vh, 13px);
-}
-
-.lp-icon svg {
-  width: 58%;
-  height: 58%;
-}
-
 /* שש כרטיסיות בלוח אחד: הריווח מצטמצם כדי ששתי שורות ייכנסו בגובה המסך */
 .lp-features {
   margin-top: clamp(10px, 2.2vh, 26px);
@@ -1481,35 +1464,15 @@ html.a11y-text-2 .lp-panel {
   margin: 0 0 clamp(3px, 0.7vh, 6px);
 }
 
-.lp-rule b { font-weight: 700; }
-.lp-rule b.yes { color: var(--safe-text); }
-.lp-rule b.no { color: var(--bad-text); }
+.lp-rule b { font-weight: 700; color: var(--brand); }
 
 .lp .lp-features { margin-top: clamp(12px, 2.4vh, 26px); }
 
-/* שם היכולת והאייקון שלה באותה שורה. האייקון קו בלבד, בלי ריבוע סביבו */
+/* שם היכולת, בלי אייקון */
 .lp .lp-card .lp-feature-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
   font-size: clamp(17px, 2.9vh, 22px);
   line-height: 1.2;
   margin: 0 0 clamp(6px, 1.2vh, 11px);
-}
-
-.lp-feature-title .lp-icon {
-  flex: none;
-  width: 1.25em;
-  height: 1.25em;
-  margin: 0;
-  background: none;
-  border: 0;
-  border-radius: 0;
-}
-
-.lp-feature-title .lp-icon svg {
-  width: 100%;
-  height: 100%;
 }
 
 /* יצירת קשר: שם המסך והכותרת שמתחתיו צמודים, ומתחתיהם שורת הזמנה */

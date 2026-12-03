@@ -1306,19 +1306,29 @@ button.ghost {
 /* ─────────────────────────────────────────── יציאה מטופס הכניסה */
 
 /*
- * בראש הכרטיס ומיושר להתחלה. הכרטיס ממורכז, ולכן כפתור ממורכז כאן
- * היה נראה כמו חלק מהתוכן ולא כמו יציאה ממנו.
+ * כפתור של ממש, עם מסגרת, ולא טקסט אפור: זו הדרך היחידה החוצה
+ * מהטופס. הוא צמוד לפינה העליונה של החלון ולא לכרטיס, ולכן נשאר
+ * במקומו גם כשטופס ההרשמה הארוך נגלל.
  */
 .auth-back {
-  align-self: flex-start;
-  background: transparent;
-  border: none;
-  color: var(--muted);
-  font-size: 13px;
-  padding: 0 0 12px;
+  position: fixed;
+  top: 14px;
+  inset-inline-start: 16px;
+  z-index: 5;
+  background: var(--panel);
+  border: 1px solid var(--accent);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+  padding: 7px 14px;
 }
 
-.auth-back:hover { color: var(--ink-2); background: transparent; }
+.auth-back:hover:not(:disabled) { background: var(--accent-soft); }
+
+/* במסך צר הכרטיס ממלא את הרוחב, ולכן הוא מתחיל מתחת לכפתור */
+@media (max-width: 700px) {
+  .auth-wrap { padding-top: 64px; }
+}
 
 /* ─────────────────────────────────────────── הוספת מחשב */
 

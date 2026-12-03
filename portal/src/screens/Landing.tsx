@@ -60,51 +60,6 @@ const GAPS = [
   },
 ] as const;
 
-/**
- * אייקוני קו, בסגנון הלוגו: קו אחיד, קצוות מעוגלים, בלי מילוי.
- *
- * מסלולים מוטמעים ולא ספריית אייקונים: יש כאן פחות מתריסר, וספרייה
- * שלמה בשבילם הייתה תלות בלי תמורה. הצבע מגיע מ-currentColor,
- * כך שהמסגרת שסביבם קובעת אותו.
- */
-const ICONS = {
-  // רשימה עם סימוני וי
-  list: ["M4 6.5l1.6 1.6L8.4 5", "M4 12.5l1.6 1.6 2.8-3.1", "M4 18.5l1.6 1.6 2.8-3.1", "M12 7h8", "M12 13h8", "M12 19h5"],
-  // בועת שיחה עם ניצוץ
-  ai: ["M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.2A8 8 0 1 1 20 12Z", "M12 8.2l.9 2.4 2.4.9-2.4.9-.9 2.4-.9-2.4-2.4-.9 2.4-.9Z"],
-  // אוזניות
-  audio: ["M4 14v-2a8 8 0 0 1 16 0v2", "M4 14h3v5H5.5A1.5 1.5 0 0 1 4 17.5Z", "M20 14h-3v5h1.5a1.5 1.5 0 0 0 1.5-1.5Z"],
-  // שעון
-  clock: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", "M12 7v5l3.2 2"],
-  // מסך עם שורות
-  manage: ["M3 5h18v11H3Z", "M9 20h6", "M12 16v4", "M7 9h5", "M7 12h8"],
-  // מנעול
-  lock: ["M6 11h12v9H6Z", "M8.5 11V8a3.5 3.5 0 0 1 7 0v3", "M12 14.5v2"],
-  // סוגריים של קוד
-  code: ["M8 7l-5 5 5 5", "M16 7l5 5-5 5", "M13.5 5l-3 14"],
-} as const;
-
-function Icon({ name }: { name: keyof typeof ICONS }) {
-  return (
-    <span className="lp-icon" aria-hidden="true">
-      <svg
-        width="20"
-        height="20"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        {ICONS[name].map((d) => (
-          <path key={d} d={d} />
-        ))}
-      </svg>
-    </span>
-  );
-}
-
 /** העדפת המערכת, או "עצירת תנועה" בתפריט הנגישות. */
 /** משך המעבר בין לוחות, באלפיות שנייה */
 const SCROLL_MS = 320;
@@ -525,12 +480,12 @@ export function Landing({
             {/* שתי שורות טקסט ולא שני ריבועים: מה אפשר לבד, ומה דורש אישור */}
             <div className="lp-rule">
               <p>
-                <b className="yes">אפשר מיד:</b> להוסיף חסימות, לצמצם את הרשימה, לנעול
+                <b>אפשר מיד:</b> להוסיף חסימות, לצמצם את הרשימה, לנעול
                 מחשב מרחוק, לחסום גלישה בחיבור לא מסונן.
               </p>
 
               <p>
-                <b className="no">דורש אישור או ידיעה של הנאמן:</b> להקל את ההגדרות,
+                <b>דורש אישור או ידיעה של הנאמן:</b> להקל את ההגדרות,
                 לאשר רשת, לבטל חסימה ולהסיר את התוכנה. בחשבון בלי נאמן, בעל החשבון
                 מאשר בסיסמה שלו.
               </p>
@@ -544,7 +499,6 @@ export function Landing({
             <div className="lp-grid-3 lp-features">
               <div className="lp-card">
                 <h4 className="lp-feature-title">
-                  <Icon name="list" />
                   רשימה לבנה
                 </h4>
                 <p>
@@ -555,7 +509,6 @@ export function Landing({
 
               <div className="lp-card">
                 <h4 className="lp-feature-title">
-                  <Icon name="ai" />
                   כלי בינה מלאכותית
                 </h4>
                 <p>
@@ -566,7 +519,6 @@ export function Landing({
 
               <div className="lp-card">
                 <h4 className="lp-feature-title">
-                  <Icon name="audio" />
                   יוטיוב לשמיעה בלבד
                 </h4>
                 <p>
@@ -577,7 +529,6 @@ export function Landing({
 
               <div className="lp-card">
                 <h4 className="lp-feature-title">
-                  <Icon name="clock" />
                   שעות ורשתות
                 </h4>
                 <p>
@@ -588,7 +539,6 @@ export function Landing({
 
               <div className="lp-card">
                 <h4 className="lp-feature-title">
-                  <Icon name="manage" />
                   ניהול מרוכז
                 </h4>
                 <p>
@@ -599,7 +549,6 @@ export function Landing({
 
               <div className="lp-card">
                 <h4 className="lp-feature-title">
-                  <Icon name="lock" />
                   עמיד לעקיפה
                 </h4>
                 <p>
