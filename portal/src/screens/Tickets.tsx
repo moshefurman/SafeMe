@@ -35,6 +35,8 @@ interface TicketRow {
   messages: number;
   /** הודעות של אחרים שנכתבו מאז שפתחתי את הפנייה. */
   unread?: number;
+  /** פנייה פתוחה שההודעה האחרונה בה אינה שלי. */
+  awaiting?: boolean;
 }
 
 interface Message {
@@ -114,12 +116,14 @@ function fail(e: unknown, fallback: string): string {
 export function Tickets(props: {
   openId: string | null;
   onOpen: (id: string | null) => void;
+  /** נשלחה הודעה או שהפנייה נסגרה או נפתחה: הספירה שבלשונית השתנתה. */
+  onChanged?: () => void;
 }): JSX.Element {
-  const { openId, onOpen } = props;
+  const { openId, onOpen, onChanged } = props;
 
   return openId !== null
     // key: מעבר מפנייה לפנייה (למשל מהתראה) מתחיל מסך נקי, בלי טיוטה של הקודמת
-    ? <TicketThread key={openId} id={openId} onBack={() => onOpen(null)} />
+    ? <TicketThread key={openId} id={openId} onBack={() => onOpen(null)} onChanged={onChanged} />
     : <TicketList onOpen={(id) => { onOpen(id); window.scrollTo({ top: 0 }); }} />;
 }
 
@@ -305,7 +309,7 @@ function TicketList({ onOpen }: { onOpen: (id: string) => void }): JSX.Element {
   const [available, setAvailable] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [status, setStatus] = useState<"open" | "closed" | "all">("open");
+  const [status, setStatus] = useState<"mine" | "open" | "closed" | "all">("open");
   const [kind, setKind] = useState<Kind | "all">("all");
 
   const [creating, setCreating] = useState(false);
@@ -398,9 +402,11 @@ function TicketList({ onOpen }: { onOpen: (id: string) => void }): JSX.Element {
   const all = tickets ?? [];
   const openCount = all.filter((t) => t.status === "open").length;
   const closedCount = all.length - openCount;
+  const mineCount = all.filter((t) => t.awaiting === true).length;
 
   const shown = all.filter((t) =>
-    (status === "all" || t.status === status) && (kind === "all" || t.kind === kind));
+    (status === "all" || (status === "mine" ? t.awaiting === true : t.status === status))
+    && (kind === "all" || t.kind === kind));
 
   return (
     <>
@@ -506,6 +512,7 @@ function TicketList({ onOpen }: { onOpen: (id: string) => void }): JSX.Element {
       <div className="tk-filters">
         <div className="tk-seg" role="group" aria-label="מצב הפנייה">
           {([
+            ["mine", `מחכות לתגובה שלי (${mineCount})`],
             ["open", `פתוחות (${openCount})`],
             ["closed", `סגורות (${closedCount})`],
             ["all", "הכול"],
@@ -544,7 +551,9 @@ function TicketList({ onOpen }: { onOpen: (id: string) => void }): JSX.Element {
           <p className="muted tk-empty">
             {all.length === 0
               ? "עוד לא נפתחה אף פנייה."
-              : status === "open" ? "אין פניות פתוחות." : "אין פניות שמתאימות לסינון."}
+              : status === "open" ? "אין פניות פתוחות."
+                : status === "mine" ? "אין פניות שמחכות לתגובה שלך."
+                  : "אין פניות שמתאימות לסינון."}
           </p>
         ) : (
           <ul className="tk-list">
@@ -570,6 +579,7 @@ function TicketList({ onOpen }: { onOpen: (id: string) => void }): JSX.Element {
                       {t.unread === 1 ? "הודעה חדשה" : `${t.unread} חדשות`}
                     </span>
                   )}
+                  {t.awaiting === true && <span className="tk-wait">מחכה לתגובה שלך</span>}
                   <span className={t.kind === "bug" ? "tag warn" : "tag"}>{KIND_LABEL[t.kind]}</span>
                   <span className={t.status === "open" ? "tag ok" : "tag"}>
                     {t.status === "open" ? "פתוחה" : "סגורה"}
@@ -586,7 +596,11 @@ function TicketList({ onOpen }: { onOpen: (id: string) => void }): JSX.Element {
 
 // ───────────────────────────────────────────────────────────── פנייה אחת
 
-function TicketThread({ id, onBack }: { id: string; onBack: () => void }): JSX.Element {
+function TicketThread({ id, onBack, onChanged }: {
+  id: string;
+  onBack: () => void;
+  onChanged?: (() => void) | undefined;
+}): JSX.Element {
   const [thread, setThread] = useState<Thread | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -645,6 +659,7 @@ function TicketThread({ id, onBack }: { id: string; onBack: () => void }): JSX.E
       setReplyTo(null);
       setNote(r.note ?? null);
       await load();
+      onChanged?.();
     } catch (e) {
       setError(fail(e, "שליחת ההודעה נכשלה"));
     } finally {
@@ -659,6 +674,7 @@ function TicketThread({ id, onBack }: { id: string; onBack: () => void }): JSX.E
     try {
       await api.post(`${BASE}/${id}/${action}`);
       await load();
+      onChanged?.();
     } catch (e) {
       setError(fail(e, "הפעולה נכשלה"));
     } finally {
@@ -777,7 +793,7 @@ function TicketThread({ id, onBack }: { id: string; onBack: () => void }): JSX.E
       <div className="tk-reply">
         {!open && (
           <p className="muted small" style={{ margin: "0 0 8px" }}>
-            הפנייה סגורה. אפשר עדיין לכתוב בה, ואפשר לפתוח אותה מחדש.
+            הפנייה סגורה. הודעה חדשה תפתח אותה מחדש.
           </p>
         )}
 

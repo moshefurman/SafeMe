@@ -83,10 +83,15 @@ export function AdminPortal({ me, onSignOut }: { me: Me; onSignOut: () => void }
    *
    * נבדק מכאן ולא ממסך הפניות, כי כל העניין הוא לדעת על הודעה
    * כשנמצאים במסך אחר. כשההודעה האחרונה שלא נקראה מתחלפת, קופצת
-   * התראה למעלה; המספר שליד הלשונית נשאר עד שפותחים את הפנייה.
+   * התראה למעלה.
+   *
+   * המספר שליד הלשונית הוא כמה פניות מחכות לתגובה שלי: פניות פתוחות
+   * שההודעה האחרונה בהן אינה שלי. הוא אינו נעלם כשפותחים את הפנייה,
+   * אלא רק כשעונים בה או סוגרים אותה, כך שגם אחרי שההתראה נעלמה
+   * ברור מה עוד מחכה.
    */
   const [ticketId, setTicketId] = useState<string | null>(null);
-  const [unread, setUnread] = useState(0);
+  const [awaiting, setAwaiting] = useState(0);
   const [toast, setToast] = useState<{ latest: UnreadLatest; count: number } | null>(null);
 
   const announced = useRef<string | null>(null);
@@ -97,19 +102,19 @@ export function AdminPortal({ me, onSignOut }: { me: Me; onSignOut: () => void }
 
   const checkUnread = useCallback(async () => {
     try {
-      const r = await api.get<{ count: number; latest: UnreadLatest | null }>(
+      const r = await api.get<{ count: number; latest: UnreadLatest | null; awaiting?: number }>(
         "/api/portal/v1/platform/tickets/unread");
 
       const latest = r.latest;
 
+      // שרת ישן אינו שולח את הספירה, ואז מוצג מה שלא נקרא, כמו קודם
+      setAwaiting(r.awaiting ?? r.count);
+
       if (latest !== null && latest.ticketId === watching.current) {
-        // נקראת ברגע זה, ולכן אינה נספרת ואינה מוכרזת
+        // נקראת ברגע זה, ולכן אינה מוכרזת
         announced.current = latest.id;
-        setUnread(Math.max(r.count - 1, 0));
         return;
       }
-
-      setUnread(r.count);
 
       if (latest !== null && latest.id !== announced.current) {
         announced.current = latest.id;
@@ -149,8 +154,8 @@ export function AdminPortal({ me, onSignOut }: { me: Me; onSignOut: () => void }
   useEffect(() => {
     const base = document.title.replace(/^\(\d+\) /, "");
 
-    document.title = unread > 0 ? `(${unread}) ${base}` : base;
-  }, [unread]);
+    document.title = awaiting > 0 ? `(${awaiting}) ${base}` : base;
+  }, [awaiting]);
 
   function openTicket(id: string): void {
     setToast(null);
@@ -184,8 +189,14 @@ export function AdminPortal({ me, onSignOut }: { me: Me; onSignOut: () => void }
                 }}
               >
                 {t.label}
-                {t.key === "tickets" && unread > 0 && (
-                  <span className="tab-count" aria-label={`${unread} הודעות שלא נקראו`}>{unread}</span>
+                {t.key === "tickets" && awaiting > 0 && (
+                  <span
+                    className="tab-count"
+                    title="פניות שמחכות לתגובה שלך"
+                    aria-label={awaiting === 1 ? "פנייה אחת מחכה לתגובה שלך" : `${awaiting} פניות מחכות לתגובה שלך`}
+                  >
+                    {awaiting}
+                  </span>
                 )}
               </button>
             ))}
@@ -245,7 +256,7 @@ export function AdminPortal({ me, onSignOut }: { me: Me; onSignOut: () => void }
           {view === "blocklist" && <Blocklist />}
           {view === "audit" && <AuditLog />}
           {view === "staff" && <Staff />}
-          {view === "tickets" && <Tickets openId={ticketId} onOpen={setTicketId} />}
+          {view === "tickets" && <Tickets openId={ticketId} onOpen={setTicketId} onChanged={() => void checkUnread()} />}
 
           {view === "security" && (
             <>

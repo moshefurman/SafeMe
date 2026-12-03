@@ -26,7 +26,22 @@ import type { Mailer } from "../notify/mailer.ts";
  * הודעה של מישהו אחר שנכתבה אחרי כן היא "חדשה", והפורטל מציג עליה
  * התראה בכל מסך. הודעה יכולה גם להשיב להודעה מסוימת, כך שבשיחה
  * ארוכה ברור על מה עונים.
+ *
+ * "ממתינה לתגובה שלי" הוא דבר אחר ממה שלא נקרא, והוא אינו נעלם
+ * בקריאה: פנייה פתוחה שההודעה האחרונה בה נכתבה בידי מישהו אחר.
+ * היא יורדת מהספירה כשעונים בה או כשסוגרים אותה. הודעה בפנייה
+ * סגורה פותחת אותה מחדש, כך שתשובה לעולם אינה נשארת בפנייה שאיש
+ * אינו מסתכל בה.
  */
+
+/** פנייה פתוחה שההודעה האחרונה בה אינה שלי. me הוא מציין הפרמטר של המזהה שלי. */
+function awaitingSql(me: string): string {
+  return `(t.status = 'open' AND EXISTS (SELECT 1 FROM (
+                             SELECT m.author_id FROM staff_ticket_messages m
+                              WHERE m.ticket_id = t.id AND m.kind = 'message'
+                              ORDER BY m.created_at DESC, m.id DESC LIMIT 1) lm
+                            WHERE lm.author_id IS DISTINCT FROM ${me}))`;
+}
 
 interface Deps {
   pool: pg.Pool;
@@ -318,6 +333,7 @@ export async function registerPlatformTicketRoutes(app: FastifyInstance, deps: D
             `SELECT t.id, t.number, t.kind, t.title, t.status,
                     t.created_at, t.last_activity_at, t.closed_at,
                     ${unread} AS unread,
+                    ${awaitingSql("$1")} AS awaiting,
                     COALESCE(u.display_name, u.email) AS created_by,
                     (SELECT count(*)::int FROM staff_ticket_messages m
                       WHERE m.ticket_id = t.id AND m.kind = 'message') AS messages,
@@ -331,7 +347,7 @@ export async function registerPlatformTicketRoutes(app: FastifyInstance, deps: D
                LEFT JOIN users u ON u.id = t.created_by
               ORDER BY (t.status = 'open') DESC, t.last_activity_at DESC
               LIMIT 500`,
-            extras ? [session.user.userId] : [],
+            [session.user.userId],
           );
 
           return r.rows as Array<Record<string, unknown>>;
@@ -353,6 +369,7 @@ export async function registerPlatformTicketRoutes(app: FastifyInstance, deps: D
           closedAt: t["closed_at"],
           messages: t["messages"],
           unread: t["unread"],
+          awaiting: t["awaiting"],
         })),
       });
     } catch (error) {
@@ -430,11 +447,19 @@ export async function registerPlatformTicketRoutes(app: FastifyInstance, deps: D
     const session = request.portal!.session;
 
     try {
-      const row = await withPlatform(
+      const { row, awaiting } = await withPlatform(
         pool,
         { userId: session.user.userId, reason: "פניות הצוות" },
         async (tx) => {
-          if (!(await hasExtras(tx))) return null;
+          // כמה פניות מחכות לתגובה שלי. נשאר גם אחרי שקראתי אותן.
+          const w = await tx.query<{ n: number }>(
+            `SELECT count(*)::int AS n FROM staff_tickets t WHERE ${awaitingSql("$1")}`,
+            [session.user.userId],
+          );
+
+          const awaiting = w.rows[0]?.n ?? 0;
+
+          if (!(await hasExtras(tx))) return { row: null, awaiting };
 
           const r = await tx.query(
             `SELECT m.id, m.kind, m.body, m.created_at,
@@ -453,14 +478,15 @@ export async function registerPlatformTicketRoutes(app: FastifyInstance, deps: D
             [session.user.userId],
           );
 
-          return (r.rows[0] as Record<string, unknown> | undefined) ?? null;
+          return { row: (r.rows[0] as Record<string, unknown> | undefined) ?? null, awaiting };
         },
       );
 
-      if (row === null) return reply.send({ count: 0, latest: null });
+      if (row === null) return reply.send({ count: 0, latest: null, awaiting });
 
       return reply.send({
         count: row["total"],
+        awaiting,
         latest: {
           id: row["id"],
           kind: row["kind"],
@@ -475,7 +501,7 @@ export async function registerPlatformTicketRoutes(app: FastifyInstance, deps: D
         },
       });
     } catch (error) {
-      if (missingTable(error)) return reply.send({ count: 0, latest: null });
+      if (missingTable(error)) return reply.send({ count: 0, latest: null, awaiting: 0 });
 
       throw error;
     }
@@ -674,12 +700,36 @@ export async function registerPlatformTicketRoutes(app: FastifyInstance, deps: D
         pool,
         { userId: session.user.userId, reason: "הודעה בפניית צוות" },
         async (tx) => {
-          const t = await tx.query(
-            "UPDATE staff_tickets SET last_activity_at = now() WHERE id = $1 RETURNING id",
+          const t = await tx.query<{ status: string }>(
+            "SELECT status FROM staff_tickets WHERE id = $1 FOR UPDATE",
             [id.data],
           );
 
           if (t.rows.length === 0) return "missing" as const;
+
+          /*
+           * הודעה בפנייה סגורה פותחת אותה מחדש.
+           *
+           * פנייה סגורה אינה ברשימת הפתוחות, ותשובה שנכתבה בה הייתה
+           * נשארת במקום שאיש אינו מסתכל בו. הפתיחה נרשמת בשיחה כמו
+           * פתיחה בכפתור, אלפית שנייה לפני ההודעה, כדי שתופיע מעליה.
+           */
+          if (t.rows[0]!.status === "closed") {
+            await tx.query(
+              `UPDATE staff_tickets
+                  SET status = 'open', closed_by = NULL, closed_at = NULL, last_activity_at = now()
+                WHERE id = $1`,
+              [id.data],
+            );
+
+            await tx.query(
+              `INSERT INTO staff_ticket_messages (ticket_id, author_id, kind, created_at)
+               VALUES ($1, $2, 'reopened', now() - interval '1 millisecond')`,
+              [id.data, session.user.userId],
+            );
+          } else {
+            await tx.query("UPDATE staff_tickets SET last_activity_at = now() WHERE id = $1", [id.data]);
+          }
 
           const extras = await hasExtras(tx);
 

@@ -3306,6 +3306,17 @@ button.tk-remove {
   color: #06131f;
 }
 
+/* פנייה שמחכה לתגובה שלי: מסגרת בלבד, כדי לא להתחרות ב"הודעה חדשה" המלאה */
+.tk-wait {
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 1px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+}
+
 .tab-count {
   display: inline-block;
   min-width: 20px;
