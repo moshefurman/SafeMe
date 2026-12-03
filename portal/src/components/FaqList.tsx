@@ -42,8 +42,12 @@ export function FaqList({ items, idPrefix }: { items: FaqItem[]; idPrefix: strin
               </button>
             </h4>
 
-            {isOpen && (
+            {
               /*
+               * התשובה תמיד ב-DOM, ורק מוסתרת כשהיא סגורה. כך הטקסט
+               * שלה נמצא ב-HTML שנבנה מראש, וסורק שאינו מריץ
+               * JavaScript קורא אותה.
+               *
                * לחיצה על התשובה סוגרת אותה. מי שגורר לסמן טקסט
                * להעתקה לא רוצה שהיא תיסגר לו, ולכן בחירה פעילה
                * עוצרת את הסגירה. במקלדת הכפתור שבשאלה עושה זאת.
@@ -53,6 +57,7 @@ export function FaqList({ items, idPrefix }: { items: FaqItem[]; idPrefix: strin
                 id={id}
                 role="region"
                 aria-label={item.q}
+                hidden={!isOpen}
                 onClick={() => {
                   if (window.getSelection()?.toString()) return;
                   setOpen(null);
@@ -60,7 +65,7 @@ export function FaqList({ items, idPrefix }: { items: FaqItem[]; idPrefix: strin
               >
                 {item.a.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
               </div>
-            )}
+            }
           </div>
         );
       })}

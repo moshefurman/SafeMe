@@ -76,6 +76,41 @@
     <meta name="theme-color" content="#0e1218" />
     <link rel="preload" href="/fonts/heebo-hebrew-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/fonts/fonts.css" />
+
+    <!--
+      דף הבית נשתל בתוך #root בזמן הבנייה (scripts/prerender.mjs), כדי
+      שסורקים שאינם מריצים JavaScript יקראו אותו. מבקר רגיל רואה אותו
+      מיד, ו-React מחליף אותו באותו מראה.
+
+      מי שלא אמור לראות דף בית מקבל no-prerender והשתל מוסתר עד
+      ש-React עולה: כתובת הניהול, קישור עם נתיב או שאילתה (איפוס
+      סיסמה, נאמן, חזרה מ-Google), ומי שנראה מחובר. App.tsx קורא את
+      אותה מחלקה, כך שההחלטה מתקבלת במקום אחד.
+    -->
+    <style>
+      #prerendered { display: contents; }
+      html.no-prerender #prerendered { display: none; }
+    </style>
+    <script>
+      (function () {
+        var signedIn = false;
+
+        try {
+          signedIn =
+            document.cookie.indexOf("filterplus_csrf=") !== -1 ||
+            sessionStorage.getItem("filterplus.csrf") !== null;
+        } catch (e) {}
+
+        if (
+          location.hostname.indexOf("admin.") === 0 ||
+          location.pathname !== "/" ||
+          location.search !== "" ||
+          signedIn
+        ) {
+          document.documentElement.classList.add("no-prerender");
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -852,11 +852,10 @@ function GapCard({ gap, index }: { gap: (typeof GAPS)[number]; index: number }) 
                 </button>
               </h3>
 
-              {isOpen && (
-                <p className="lp-gap-answer" id={id}>
-                  <b>הפתרון:</b> {answer}
-                </p>
-              )}
+              {/* תמיד ב-DOM, כמו ב-FaqList: כדי שיהיה ב-HTML שנבנה מראש */}
+              <p className="lp-gap-answer" id={id} hidden={!isOpen}>
+                <b>הפתרון:</b> {answer}
+              </p>
             </div>
           );
         })}

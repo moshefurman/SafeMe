@@ -41,6 +41,16 @@ import { ROLE_LABEL, type Me } from "./types";
 const ADMIN_HOST = window.location.hostname.startsWith("admin.");
 
 /**
+ * דף הבית כבר על המסך לפני ש-React עלה: הוא נשתל ב-HTML בזמן
+ * הבנייה. ההחלטה מתי לא להציג אותו מתקבלת בתסריט שב-index.html,
+ * שמסמן no-prerender; כאן רק קוראים אותה.
+ *
+ * כשהוא מוצג, אין טעם להחליף אותו בלוגו בזמן בדיקת ההפעלה ואז
+ * להחזיר אותו: מבקר שאינו מחובר רואה דף בית רצוף.
+ */
+const LANDING_FIRST = !document.documentElement.classList.contains("no-prerender");
+
+/**
  * שורש הפורטל.
  *
  * הניווט מנוהל במצב מקומי ולא בספריית ניתוב: יש שני מסכים בלבד,
@@ -203,7 +213,7 @@ export function App() {
     );
   }
 
-  if (checking) {
+  if (checking && !(LANDING_FIRST && gate === "landing")) {
     return (
       <div className="auth-wrap" id="main" role="main" tabIndex={-1}>
         <Logo size={40} />

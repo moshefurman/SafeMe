@@ -27,8 +27,16 @@ const TOUCH_EVERY_MS = 3 * 60 * 1000;
 let lastActivity = Date.now();
 let lastMarkedRequest = 0;
 
-for (const type of ["pointerdown", "keydown", "wheel", "touchstart"]) {
-  window.addEventListener(type, () => { lastActivity = Date.now(); }, { passive: true, capture: true });
+/*
+ * דף הבית מרונדר ל-HTML גם בזמן הבנייה (ראה prerender.tsx), ושם אין
+ * דפדפן. המודול נטען בכל זאת, כי טופס הפנייה מייבא אותו.
+ */
+const IN_BROWSER = typeof window !== "undefined";
+
+if (IN_BROWSER) {
+  for (const type of ["pointerdown", "keydown", "wheel", "touchstart"]) {
+    window.addEventListener(type, () => { lastActivity = Date.now(); }, { passive: true, capture: true });
+  }
 }
 
 function userIsActive(): boolean {
@@ -40,7 +48,7 @@ function userIsActive(): boolean {
  * ואינו מאריך דבר. פעם בכמה דקות, אם הוא פעיל ולא יצאה בקשה
  * מסומנת, נשלחת אחת. רק כשיש חיבור: בלי אסימון אין את מי להאריך.
  */
-window.setInterval(() => {
+if (IN_BROWSER) window.setInterval(() => {
   if (!userIsActive() || Date.now() - lastMarkedRequest < TOUCH_EVERY_MS) return;
   if ((csrfToken ?? readCsrfCookie()) === null) return;
 
