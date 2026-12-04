@@ -86,6 +86,36 @@ export async function registerBillingRoutes(
   ];
 
   /**
+   * המחירון, לדף הבית.
+   *
+   * בלי כניסה: מי ששוקל להירשם צריך לדעת כמה זה עולה אחרי חודש
+   * הניסיון. רק תוכניות למכירה שנקבע להן מחיר, ורק מה שמוצג ממילא
+   * לכל לקוח במסך המנוי.
+   */
+  app.get("/api/public/v1/plans", async (_request, reply) => {
+    const rows = await withPlatform(pool, SYSTEM, async (tx) => {
+      const r = await tx.query<{ device_limit: number; monthly_agorot: number; yearly_agorot: number }>(
+        `SELECT device_limit, monthly_agorot, yearly_agorot
+           FROM plans
+          WHERE active AND monthly_agorot > 0
+          ORDER BY sort_order, device_limit`,
+      );
+
+      return r.rows;
+    });
+
+    return reply
+      .header("cache-control", "public, max-age=300")
+      .send({
+        plans: rows.map((r) => ({
+          deviceLimit: r.device_limit,
+          monthly: r.monthly_agorot / 100,
+          yearly: r.yearly_agorot / 100,
+        })),
+      });
+  });
+
+  /**
    * המחירון, לכל מי שמחובר.
    *
    * תוכניות כבויות מוחזרות רק למנהל הפלטפורמה: הוא צריך לראות מה

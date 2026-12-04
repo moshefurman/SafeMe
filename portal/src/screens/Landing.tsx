@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api";
 import { FaqList } from "../components/FaqList";
+import { HeroFlow } from "../components/HeroFlow";
 import { HOME_FAQ } from "../data/faq";
 import { motionReduced } from "../components/A11yMenu";
 import { Logo } from "../components/Logo";
@@ -29,15 +30,30 @@ const PANELS = [
 ] as const;
 
 /**
- * לוח "הבעיה והפתרון": שני קהלים, ולכל אחד רשימת בעיות נפוצות.
- * כל בעיה נפתחת בלחיצה ומציגה את מה ש-Filter+ עושה במקומה.
+ * לוח "הבעיה והפתרון": שני קהלים, ולכל אחד לשונית משלו. בכל לשונית
+ * חמש שורות, ובכל שורה בעיה נפוצה ומה ש-Filter+ עושה במקומה.
  *
  * כמו בשאלות ותשובות, כל מענה כאן הוא הבטחה: הוא מנוסח לפי מה
- * שהמוצר עושה בפועל, ובאותן מילים שבלוח "הפתרון".
+ * שהמוצר עושה בפועל, ובאותן מילים שבלוח "איך זה עובד".
  */
+interface PublicPlan {
+  deviceLimit: number;
+  monthly: number;
+  yearly: number;
+}
+
+const shekel = (n: number): string =>
+  n.toLocaleString("he-IL", {
+    style: "currency",
+    currency: "ILS",
+    // מחיר עגול מוצג בלי אגורות
+    minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
+    maximumFractionDigits: 2,
+  });
+
 const GAPS = [
   {
-    title: "סינון לעבודה ולארגון",
+    tab: "לעבודה ולארגון",
     tagline: "סינון רגיל לא נכנס לכל משרד",
     rows: [
       ["מתקין תעודת אבטחה ומפענח תעבורה מוצפנת", "פועל על המחשב עצמו, בלי תעודה ובלי יירוט"],
@@ -48,7 +64,7 @@ const GAPS = [
     ],
   },
   {
-    title: "סינון לבית ולמשפחה",
+    tab: "לבית ולמשפחה",
     tagline: "גם סינון טוב אפשר לעקוף",
     rows: [
       ["אפשר להתחבר לרשת אחרת, שאינה מסוננת", "הסינון על המחשב עצמו, בלי תלות ברשת"],
@@ -104,6 +120,15 @@ export function Landing({
   onLogin: () => void;
 }) {
   const [active, setActive] = useState(0);
+
+  // המחירון נטען מהשרת. עד שהגיע, או אם לא הגיע, המחירים פשוט אינם מוצגים
+  const [plans, setPlans] = useState<PublicPlan[]>([]);
+
+  useEffect(() => {
+    api.get<{ plans: PublicPlan[] }>("/api/public/v1/plans")
+      .then((r) => setPlans(r.plans ?? []))
+      .catch(() => undefined);
+  }, []);
 
   const deckRef = useRef<HTMLDivElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -392,6 +417,8 @@ export function Landing({
           data-panel={0}
           aria-label={PANELS[0].label}
         >
+          <HeroFlow />
+
           <div className="lp-inner lp-open">
             {/*
               * שתי שורות נפרדות ולא <br> בתוך כותרת אחת: שבירה ידנית
@@ -456,10 +483,8 @@ export function Landing({
           <div className="lp-inner">
             <div className="lp-kicker">הבעיה והפתרון</div>
 
-            {/* שני ריבועים, בהמשך לחלוקה של המסך הפותח: עבודה מימין ובית משמאל */}
-            <div className="lp-gaps">
-              {GAPS.map((gap, i) => <GapCard key={gap.title} gap={gap} index={i} />)}
-            </div>
+            {/* שתי לשוניות, בהמשך לחלוקה של המסך הפותח: עבודה ובית */}
+            <GapTabs />
           </div>
         </section>
 
@@ -593,17 +618,35 @@ export function Landing({
 
             <h2 className="lp-h2">מתחילים בחינם</h2>
 
-            <div className="lp-price-card">
-              <div className="lp-price-name">מנוי ניסיון</div>
-              <div className="lp-price-amount">30 יום חינם</div>
+            <div className={plans.length > 0 ? "lp-price-card with-plans" : "lp-price-card"}>
+              <div className="lp-price-trial">
+                <div className="lp-price-name">מנוי ניסיון</div>
+                <div className="lp-price-amount">30 יום חינם</div>
 
-              <p>
-                כל האפשרויות פתוחות, בלי כרטיס אשראי ובלי התחייבות
-              </p>
+                <p>
+                  כל האפשרויות פתוחות, בלי כרטיס אשראי ובלי התחייבות
+                </p>
 
-              <button className="lp-btn primary" onClick={onStart}>
-                פתיחת חשבון
-              </button>
+                <button className="lp-btn primary" onClick={onStart}>
+                  פתיחת חשבון
+                </button>
+              </div>
+
+              {/* המחיר שאחרי חודש הניסיון, מהמחירון שבשרת */}
+              {plans.length > 0 && (
+                <div className="lp-price-after">
+                  <div className="lp-price-after-head">אחרי 30 הימים, לפי מספר המחשבים</div>
+
+                  <ul>
+                    {plans.map((plan) => (
+                      <li key={plan.deviceLimit}>
+                        <span>{plan.deviceLimit === 1 ? "מחשב אחד" : `עד ${plan.deviceLimit} מחשבים`}</span>
+                        <b>{shekel(plan.monthly)} לחודש</b>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
 
             {/* השלבים היו לוח נפרד ("איך זה עובד"); הם יושבים כאן, מתחת למנוי */}
@@ -798,68 +841,59 @@ function ContactForm() {
 }
 
 /**
- * שאלות ותשובות: שני טורים נפרדים, אחד לכל קטגוריה.
+ * "הבעיה והפתרון": לשונית לעבודה ולשונית לבית.
  *
- * הכלליות מימין והסינון ואבטחת המידע משמאל, כדי שיראו מיד שיש שני
- * סוגים. כל טור נגלל לבדו ומחזיק תשובה פתוחה משלו: פתיחה בטור אחד
- * לא מזיזה דבר בטור השני. בכל טור תשובה אחת פתוחה בכל רגע, כי
- * הלוח הוא מסך אחד בגובה קבוע.
+ * בכל רגע מוצג קהל אחד, כדי שיהיה פחות על המסך. השורות פתוחות ואין
+ * מה ללחוץ בהן: בעיה מימין והפתרון שלה משמאל, כל אחד בשורה אחת.
+ * שתי הלשוניות נמצאות ב-DOM תמיד, כדי ששתיהן יהיו ב-HTML שנבנה מראש.
  */
-/**
- * ריבוע של קהל אחד בלוח "הבעיה והפתרון". כל בעיה היא שורה שנפתחת,
- * והפתרון שלה מתחתיה. הראשונה פתוחה מההתחלה, כדי שיהיה ברור שהשורות
- * נפתחות.
- */
-function GapCard({ gap, index }: { gap: (typeof GAPS)[number]; index: number }) {
-  const [open, setOpen] = useState(0);
+function GapTabs() {
+  const [who, setWho] = useState(0);
 
   return (
-    <article className="lp-gap-card">
-      <header className="lp-gap-head">
-        <h2 className="lp-gap-title">{gap.title}</h2>
-        <p className="lp-gap-tagline">{gap.tagline}</p>
-      </header>
-
-      <div className="lp-gap-list">
-        {gap.rows.map(([problem, answer], i) => {
-          const id = `gap-${index}-${i}`;
-          const isOpen = open === i;
-
-          return (
-            <div className={isOpen ? "lp-q open" : "lp-q"} key={problem}>
-              <h3>
-                <button
-                  aria-expanded={isOpen}
-                  aria-controls={id}
-                  onClick={() => setOpen(isOpen ? -1 : i)}
-                >
-                  <span>{problem}</span>
-
-                  <svg
-                    className="lp-q-mark"
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M6 9l6 6 6-6" />
-                  </svg>
-                </button>
-              </h3>
-
-              {/* תמיד ב-DOM, כמו ב-FaqList: כדי שיהיה ב-HTML שנבנה מראש */}
-              <p className="lp-gap-answer" id={id} hidden={!isOpen}>
-                <b>הפתרון:</b> {answer}
-              </p>
-            </div>
-          );
-        })}
+    <div className="lp-gaps">
+      <div className="lp-gap-tabs" role="tablist" aria-label="למי הסינון">
+        {GAPS.map((gap, i) => (
+          <button
+            key={gap.tab}
+            role="tab"
+            id={`gap-tab-${i}`}
+            aria-selected={who === i}
+            aria-controls={`gap-pane-${i}`}
+            className={who === i ? "lp-gap-tab on" : "lp-gap-tab"}
+            onClick={() => setWho(i)}
+          >
+            {gap.tab}
+          </button>
+        ))}
       </div>
-    </article>
+
+      {GAPS.map((gap, i) => (
+        <div
+          key={gap.tab}
+          className="lp-gap-pane"
+          role="tabpanel"
+          id={`gap-pane-${i}`}
+          aria-labelledby={`gap-tab-${i}`}
+          hidden={who !== i}
+        >
+          <h2 className="lp-gap-title">{gap.tagline}</h2>
+
+          <div className="lp-gap-rows">
+            <div className="lp-gap-row head" aria-hidden="true">
+              <span>הבעיה</span>
+              <span>הפתרון של Filter+‎</span>
+            </div>
+
+            {gap.rows.map(([problem, answer]) => (
+              <div className="lp-gap-row" key={problem}>
+                <span className="lp-gap-problem">{problem}</span>
+                <span className="lp-gap-answer">{answer}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }

@@ -473,73 +473,94 @@
   margin: 0;
 }
 
-/* ─────────────────────────── הבעיה: שני קהלים, בעיה מול מענה */
+/* ─────────────────────────── הבעיה והפתרון: לשונית לכל קהל */
 
 .lp-gaps {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: clamp(14px, 2vw, 28px);
-  margin-top: clamp(10px, 2.4vh, 26px);
+  max-width: 1060px;
+  margin: clamp(10px, 2.4vh, 26px) auto 0;
 }
 
-.lp-gap-card {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: clamp(14px, 2.6vh, 26px) clamp(14px, 1.8vw, 26px);
+.lp-gap-tabs {
+  display: flex;
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
 }
 
-.lp-gap-head {
-  margin-bottom: clamp(10px, 2vh, 20px);
+.lp .lp-gap-tab {
+  font: inherit;
+  font-size: clamp(15px, 2.4vh, 18px);
+  font-weight: 600;
+  color: var(--ink-2);
+  background: none;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 8px 8px 0 0;
+  padding: clamp(8px, 1.6vh, 13px) clamp(14px, 2vw, 26px);
+  margin-bottom: -1px;
+  cursor: pointer;
 }
+
+.lp .lp-gap-tab:hover:not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+.lp .lp-gap-tab.on {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+.lp-gap-pane { padding-top: clamp(14px, 2.8vh, 28px); }
 
 .lp-gap-title {
-  font-size: clamp(17px, min(2.1vw, 3.2vh), 26px);
+  font-size: clamp(18px, min(2.2vw, 3.4vh), 28px);
   line-height: 1.2;
   font-weight: 700;
   letter-spacing: -0.015em;
-  margin: 0;
+  margin: 0 0 clamp(10px, 2.2vh, 22px);
 }
 
-.lp-gap-tagline {
-  font-size: var(--lp-lead);
+/* בעיה מימין והפתרון שלה משמאל, באותה שורה */
+.lp-gap-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(12px, 2vw, 32px);
+  align-items: center;
+  padding: clamp(9px, 1.9vh, 16px) 4px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: var(--lp-body);
+  line-height: 1.45;
+}
+
+.lp-gap-row:last-child { border-bottom: 0; }
+
+.lp-gap-row.head {
+  font-size: var(--lp-fine);
   font-weight: 600;
-  color: var(--accent);
-  margin: 2px 0 0;
+  color: var(--muted);
+  padding-top: 0;
+  border-bottom-color: var(--line);
 }
 
-/* הבעיות: שורות נפתחות, באותה צורה של השאלות והתשובות */
-.lp-gap-list {
-  display: flex;
-  flex-direction: column;
-  gap: clamp(5px, 1vh, 8px);
-}
-
-.lp-gap-list .lp-q { background: var(--panel-2); }
+.lp-gap-problem { color: var(--ink-2); }
 
 .lp-gap-answer {
-  font-size: var(--lp-body);
-  line-height: 1.5;
   color: var(--ink);
-  margin: 0;
-  padding: 0 16px clamp(10px, 1.8vh, 14px);
+  font-weight: 600;
 }
 
-.lp-gap-answer b {
-  font-weight: 700;
-  color: var(--safe-text);
-}
+.lp-gap-row.head span:last-child { color: var(--accent); }
 
 /* במסך רחב כל משפט בשורה אחת; במסך צר אין לזה מקום והוא נשבר */
 @media (min-width: 1100px) {
-  .lp-gap-title,
-  .lp-gap-tagline,
-  .lp-gap-list .lp-q button span,
-  .lp-gap-answer { white-space: nowrap; }
+  .lp-gap-row span { white-space: nowrap; }
 }
 
-@media (max-width: 860px) {
-  .lp-gaps { grid-template-columns: 1fr; }
+/* בטלפון הפתרון יורד אל מתחת לבעיה, והכותרות של הטורים מיותרות */
+@media (max-width: 700px) {
+  .lp-gap-row { grid-template-columns: 1fr; gap: 3px; }
+  .lp-gap-row.head { display: none; }
+  .lp .lp-gap-tab { flex: 1; padding-inline: 8px; }
 }
 
 .lp-card {
@@ -1489,4 +1510,93 @@ html.a11y-text-2 .lp-panel {
 .lp-faq-home {
   max-width: 860px;
   margin-top: clamp(10px, 2.2vh, 24px);
+}
+
+/* ───────────── המסך הראשי: רקע נע של גלישה שעוברת סינון (HeroFlow) */
+
+#lp-hero { position: relative; }
+
+.lp-hero-flow {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* התוכן מעל הרקע */
+#lp-hero .lp-inner { position: relative; }
+
+html.a11y-contrast .lp-hero-flow { display: none; }
+
+/*
+ * שאלות ותשובות נפתחות כלפי מטה.
+ *
+ * שאר הלוחות ממורכזים לגובה. כאן הגובה משתנה בכל פתיחה, ומרכוז היה
+ * מזיז את כל הלוח למעלה ולמטה בכל לחיצה. הלוח מעוגן מלמעלה, והתשובה
+ * שנפתחת דוחפת רק את מה שמתחתיה.
+ */
+#lp-faq .lp-inner {
+  margin-block: clamp(20px, 9vh, 96px) auto;
+}
+
+/*
+ * המחיר שאחרי חודש הניסיון.
+ *
+ * במסך רחב הוא יושב לצד מנוי הניסיון ולא מתחתיו, כדי שהלוח לא יתארך
+ * והשלבים שמתחת יישארו על המסך. במסך צר הוא יורד אל מתחת.
+ */
+.lp-price-card.with-plans {
+  width: min(720px, 100%);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: clamp(18px, 3vw, 40px);
+}
+
+.lp-price-trial p:last-of-type { margin-bottom: clamp(12px, 2.4vh, 22px); }
+
+.lp-price-after {
+  border-inline-start: 1px solid var(--line);
+  padding-inline-start: clamp(18px, 3vw, 40px);
+  text-align: start;
+}
+
+@media (max-width: 700px) {
+  .lp-price-card.with-plans { grid-template-columns: 1fr; }
+
+  .lp-price-after {
+    border-inline-start: 0;
+    padding-inline-start: 0;
+    border-top: 1px solid var(--line);
+    padding-top: 14px;
+  }
+}
+
+.lp-price-after-head {
+  font-size: var(--lp-fine);
+  font-weight: 500;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.lp-price-after ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.lp-price-after li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--lp-body);
+  color: var(--ink-2);
+  padding: clamp(4px, 1vh, 8px) 0;
+}
+
+.lp-price-after li b {
+  color: var(--ink);
+  font-weight: 700;
+  white-space: nowrap;
 }
