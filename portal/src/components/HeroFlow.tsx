@@ -181,7 +181,8 @@ export function HeroFlow(): JSX.Element {
 
       for (const dir of [-1, 1]) {
         const lane: Lane = {
-          apex: dir === -1 ? Math.max(top / 2 - 6, 30) : Math.min((bottom + height) / 2 + 6, height - 30),
+          // ראש הקשת מוזז מעט אל התוכן, כדי להשאיר מקום לשם שמעל המגן ומתחתיו
+          apex: dir === -1 ? Math.max(top / 2 + 6, 46) : Math.min((bottom + height) / 2 - 6, height - 46),
           sites: [],
         };
 
@@ -367,10 +368,20 @@ export function HeroFlow(): JSX.Element {
       ctx.fill(shield);
       ctx.fillStyle = `rgba(${AQUA}, 0.12)`;
       ctx.fill(shield);
-      ctx.strokeStyle = `rgba(${AQUA}, 0.8)`;
-      ctx.lineWidth = 0.7;
+      ctx.strokeStyle = `rgba(${AQUA}, 0.9)`;
+      ctx.lineWidth = 0.8;
       ctx.lineJoin = "round";
       ctx.stroke(shield);
+      ctx.restore();
+
+      // השם כתוב ליד המגן, בצד שרחוק מהתוכן: המגן לבדו אינו אומר מי מסנן
+      ctx.save();
+      ctx.direction = "ltr";
+      ctx.font = `700 14px ${family}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = `rgba(${AQUA}, 0.95)`;
+      ctx.fillText("Filter+", p.x, p.y + (p.y < midY ? -(size / 2 + 12) : size / 2 + 13));
       ctx.restore();
     };
 
