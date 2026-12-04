@@ -537,7 +537,7 @@
 .lp-gap-row.head {
   font-size: var(--lp-fine);
   font-weight: 600;
-  color: var(--muted);
+  color: var(--accent);
   padding-top: 0;
   border-bottom-color: var(--line);
 }
@@ -548,8 +548,6 @@
   color: var(--ink);
   font-weight: 600;
 }
-
-.lp-gap-row.head span:last-child { color: var(--accent); }
 
 /* במסך רחב כל משפט בשורה אחת; במסך צר אין לזה מקום והוא נשבר */
 @media (min-width: 1100px) {
