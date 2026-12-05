@@ -1510,11 +1510,21 @@ html.a11y-text-2 .lp-panel {
   margin-top: clamp(10px, 2.2vh, 24px);
 }
 
-/* ───────────── המסך הראשי: רקע נע של גלישה שעוברת סינון (HeroFlow) */
+/*
+ * המסך הראשי: רקע עומד של רשת.
+ *
+ * גלובוס מנוקד בפינה הימנית התחתונה, רשת דקה של קווים ונקודות, וכמה
+ * סמלים של Filter+ על צמתים שלה. הציור דוהה לכיוון שמאל, כדי שלא
+ * יעבור מאחורי הטקסט בעוצמה מלאה. התמונה עומדת; התנועה שעליה היא
+ * שכבה נפרדת.
+ */
+#lp-hero {
+  position: relative;
+  background: url("/hero-net.svg") right bottom / cover no-repeat;
+}
 
-#lp-hero { position: relative; }
-
-.lp-hero-flow {
+/* הפעימות שנעות על קווי הרשת (HeroPulse): שכבה מעל התמונה, מתחת לתוכן */
+.lp-hero-pulse {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -1522,10 +1532,10 @@ html.a11y-text-2 .lp-panel {
   pointer-events: none;
 }
 
-/* התוכן מעל הרקע */
 #lp-hero .lp-inner { position: relative; }
 
-html.a11y-contrast .lp-hero-flow { display: none; }
+html.a11y-contrast #lp-hero { background-image: none; }
+html.a11y-contrast .lp-hero-pulse { display: none; }
 
 /*
  * שאלות ותשובות נפתחות כלפי מטה.

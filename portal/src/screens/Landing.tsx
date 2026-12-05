@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api";
 import { FaqList } from "../components/FaqList";
-import { HeroFlow } from "../components/HeroFlow";
+import { HeroPulse } from "../components/HeroPulse";
 import { HOME_FAQ } from "../data/faq";
 import { motionReduced } from "../components/A11yMenu";
 import { Logo } from "../components/Logo";
@@ -417,7 +417,8 @@ export function Landing({
           data-panel={0}
           aria-label={PANELS[0].label}
         >
-          <HeroFlow />
+          {/* מידע שעובר בקווי הרשת שברקע, ו-Filter+ שמסנן אותו */}
+          <HeroPulse />
 
           <div className="lp-inner lp-open">
             {/*
