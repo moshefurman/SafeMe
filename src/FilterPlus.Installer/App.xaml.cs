@@ -34,6 +34,11 @@ public partial class App : Application
          */
         var upgrade = token is null && InstallEngine.IsAlreadyEnrolled();
 
+#if DEBUG
+        // לתצוגה בלבד, ורק בבניית פיתוח: מסך ההתקנה הראשונה גם במחשב שכבר רשום
+        if (_args.Contains("--fresh")) upgrade = false;
+#endif
+
         if (upgrade) token = "";
 
         // אין קוד וזו התקנה ראשונה. שואלים, במקום להיכשל.
@@ -43,6 +48,13 @@ public partial class App : Application
         if (token is null)
         {
             var chooser = new ChooseModeWindow();
+
+#if DEBUG
+            // לתצוגה בלבד: ‎--page network / uninstall / seal
+            var page = Array.IndexOf(_args, "--page");
+
+            if (page >= 0 && page + 1 < _args.Length) chooser.Preview(_args[page + 1]);
+#endif
 
             chooser.ShowDialog();
 

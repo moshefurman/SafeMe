@@ -101,6 +101,99 @@
             </Setter>
         </Style>
 
+        <!-- שדה טקסט כהה, עם מסגרת שנדלקת במיקוד -->
+        <Style x:Key="Field" TargetType="TextBox">
+            <Setter Property="Background" Value="#FF0A1018" />
+            <Setter Property="Foreground" Value="{StaticResource Fg}" />
+            <Setter Property="CaretBrush" Value="{StaticResource Fg}" />
+            <Setter Property="BorderBrush" Value="#FF303A48" />
+            <Setter Property="Padding" Value="14,12" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Root" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1.5"
+                                CornerRadius="8">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Root" Property="BorderBrush" Value="{StaticResource Accent}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!--
+          אפשרות בחירה ככרטיס: כותרת ושורת הסבר, והכרטיס כולו לחיץ.
+          הנבחר מסומן במסגרת בצבע המותג ובנקודה מלאה.
+        -->
+        <Style x:Key="OptionCard" TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Margin" Value="0,0,0,10" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Root" Background="{StaticResource BgPanel}"
+                                BorderBrush="{StaticResource BgSubtle}" BorderThickness="1.5"
+                                CornerRadius="10" Padding="16,12">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="30" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <Grid Width="18" Height="18" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                    <Ellipse x:Name="Ring" Stroke="{StaticResource FgMuted}" StrokeThickness="1.5" />
+                                    <Ellipse x:Name="Dot" Width="8" Height="8" Fill="{StaticResource Accent}"
+                                             Visibility="Collapsed" />
+                                </Grid>
+
+                                <ContentPresenter Grid.Column="1" />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Root" Property="BorderBrush" Value="#FF3D4959" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Root" Property="BorderBrush" Value="#FF5A6A80" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Root" Property="BorderBrush" Value="{StaticResource Accent}" />
+                                <Setter TargetName="Root" Property="Background" Value="#FF14233C" />
+                                <Setter TargetName="Ring" Property="Stroke" Value="{StaticResource Accent}" />
+                                <Setter TargetName="Dot" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- כפתור שנראה כקישור: לפעולה משנית שאינה צריכה נוכחות של כפתור -->
+        <Style x:Key="Link" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="{StaticResource FgMuted}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <TextBlock x:Name="Label" Text="{TemplateBinding Content}"
+                                   Foreground="{TemplateBinding Foreground}"
+                                   TextDecorations="Underline" />
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Label" Property="Foreground" Value="{StaticResource Fg}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- פס ההתקדמות. דק, בלי מסגרת, בצבע המותג. -->
         <Style TargetType="ProgressBar">
             <Setter Property="Height" Value="4" />

@@ -175,6 +175,41 @@ public sealed class InstallEngine
         }
     }
 
+    /// <summary>
+    /// פרטי הרישום שכבר שמורים במחשב, להצגה במסך העדכון.
+    ///
+    /// קובץ המצב מוצפן ב-DPAPI בהיקף מכונה, באותה אנטרופיה שבה השירות
+    /// כותב אותו, והמתקין רץ כמנהל ולכן יכול לקרוא. נקראים רק השדות
+    /// שמוצגים: האסימון והמפתחות אינם נטענים כלל.
+    ///
+    /// שם החשבון אינו כאן, כי הוא אינו נשמר במחשב: המחשב מכיר רק את
+    /// המזהה שלו. null כשאין קובץ או שאי אפשר לקרוא אותו.
+    /// </summary>
+    public static EnrollmentInfo? ReadEnrollment()
+    {
+        try
+        {
+            var path = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+                "FilterPlus", "state", "device.dat");
+
+            if (!File.Exists(path)) return null;
+
+            var plain = System.Security.Cryptography.ProtectedData.Unprotect(
+                File.ReadAllBytes(path),
+                "FilterPlus/state/v1"u8.ToArray(),
+                System.Security.Cryptography.DataProtectionScope.LocalMachine);
+
+            return FilterPlus.Core.FilterPlusJson.Deserialize<EnrollmentInfo>(
+                System.Text.Encoding.UTF8.GetString(plain));
+        }
+        catch (Exception)
+        {
+            // קובץ פגום או נעול. המסך יציג "המחשב כבר רשום" בלי פרטים.
+            return null;
+        }
+    }
+
     public static string FindServer(string[] args)
         => ArgValue(args, "--server") ?? DefaultServerUrl;
 
@@ -646,4 +681,17 @@ public sealed class InstallEngine
 
         return index >= 0 && index + 1 < args.Length ? args[index + 1] : null;
     }
+}
+
+/// <summary>
+/// מה שמוצג מתוך קובץ המצב של מחשב רשום. שמות השדות כמו ב-DeviceState
+/// של השירות, כי זה אותו קובץ.
+/// </summary>
+public sealed class EnrollmentInfo
+{
+    public Guid? DeviceId { get; set; }
+    public DateTimeOffset InstalledUtc { get; set; }
+    public DateTimeOffset? LastServerContactUtc { get; set; }
+    public bool LicenseValid { get; set; }
+    public DateTimeOffset? LicenseExpiresUtc { get; set; }
 }

@@ -9,7 +9,8 @@ namespace FilterPlus.Installer.Views;
 /// <summary>
 /// חלון ההתקנה.
 ///
-/// שלושה מצבים באותו חלון ולא אשף רב-עמודים: הסבר, התקדמות, תוצאה.
+/// שלושה מצבים באותו חלון ולא אשף רב-עמודים: לפני, התקדמות, תוצאה.
+/// הכותרת שבראש התוכן היא שמתחלפת ביניהם, והחלון עצמו אינו משנה גודל.
 /// למשתמש אין כאן החלטות לקבל — האסימון כבר בשם הקובץ, ואין מה
 /// לבחור — ולכן אשף היה ארבע לחיצות "הבא" בלי תוכן.
 /// </summary>
@@ -19,6 +20,7 @@ public partial class InstallWindow : Window
     private readonly string _token;
     private readonly string _server;
     private readonly ObservableCollection<StepRow> _steps = [];
+    private readonly ObservableCollection<DetailRow> _details = [];
 
     /// <summary>התקנה ללא חשבון: חסימה מוחלטת. שונה משדרוג.</summary>
     private readonly bool _sealed;
@@ -55,14 +57,15 @@ public partial class InstallWindow : Window
         {
             // אין חשבון ואין שרת. הצגת כתובת שרת כאן הייתה שקר
             // קטן שמסתיר בדיוק את מה שהמשתמש צריך להבין.
-            AccountText.Text = "ללא חשבון";
-            AccountText.Foreground = (Brush)FindResource("Danger");
-            ServerText.Text = "אין — המחשב לא ידבר עם שום שרת";
+            IntroPanel.Visibility = Visibility.Visible;
 
-            IntroTitle.Text = "המחשב ייחסם לחלוטין";
-            IntroBody.Text =
-                "כל התעבורה תיחסם — לא רק תוכן מסוים, אלא הכול. לא יהיה מרכז ניהול, "
-                + "לא יהיו דוחות, ולא יהיו הגדרות לשנות.";
+            AddDetail("חשבון", "ללא חשבון", color: (Brush)FindResource("Danger"));
+            AddDetail("שרת", "אין — המחשב לא ידבר עם שום שרת");
+
+            HeadTitle.Text = "המחשב ייחסם לחלוטין";
+            HeadSub.Text = "כל התעבורה תיחסם — לא רק תוכן מסוים, אלא הכול";
+
+            IntroBody.Text = "לא יהיה מרכז ניהול, לא יהיו דוחות, ולא יהיו הגדרות לשנות.";
 
             IntroSecondary.Text =
                 "נדרשות הרשאות מנהל. אם סביבת ההרצה של Microsoft אינה מותקנת, "
@@ -78,8 +81,22 @@ public partial class InstallWindow : Window
         }
         else
         {
-            AccountText.Text = InstallEngine.Mask(token);
-            ServerText.Text = server;
+            if (upgrade)
+            {
+                HeadTitle.Text = "עדכון Filter+\u200E";
+                HeadSub.Text = "המחשב כבר רשום, וההתקנה תעדכן את התוכנה";
+
+                AddEnrollment(InstallEngine.ReadEnrollment());
+
+                PrimaryButton.Content = "עדכן";
+            }
+            else
+            {
+                AddDetail("חשבון", InstallEngine.Mask(token), mono: true);
+            }
+
+            // כתובת השרת מעניינת רק כשהיא אינה הרגילה: בפיתוח ובבדיקות
+            if (server != InstallEngine.DefaultServerUrl) AddDetail("שרת", server, ltr: true);
         }
 
         /*
@@ -92,6 +109,70 @@ public partial class InstallWindow : Window
         PrimaryButton.IsDefault = !_sealed;
 
         StepList.ItemsSource = _steps;
+        DetailList.ItemsSource = _details;
+    }
+
+    // ---------------------------------------------------------------- פרטים
+
+    private void AddDetail(string label, string value, bool mono = false, bool ltr = false, Brush? color = null)
+        => _details.Add(new DetailRow(
+            label,
+            value,
+            color ?? (Brush)FindResource("Fg"),
+            new FontFamily(mono ? "Consolas, Courier New" : "Segoe UI, Arial"),
+            mono || ltr ? FlowDirection.LeftToRight : FlowDirection.RightToLeft,
+            new Thickness(0, _details.Count == 0 ? 0 : 9, 0, 0)));
+
+    /// <summary>
+    /// פרטי הרישום של מחשב שכבר רשום.
+    ///
+    /// רק מה שהמחשב עצמו יודע: שמו, המזהה שקיבל ברישום, מתי הותקן
+    /// ומתי דיבר עם השרת לאחרונה. שם החשבון אינו נשמר במחשב.
+    /// </summary>
+    private void AddEnrollment(EnrollmentInfo? info)
+    {
+        AddDetail("שם המחשב", Environment.MachineName, ltr: true);
+
+        if (info is null)
+        {
+            // הקובץ קיים אך לא נקרא. שורה ריקה הייתה נראית כתקלה.
+            AddDetail("רישום", "המחשב כבר רשום");
+            return;
+        }
+
+        if (info.DeviceId is not { } id)
+        {
+            AddDetail("רישום", "מותקן בלי חשבון");
+            AddDetail("הותקן", info.InstalledUtc.LocalDateTime.ToString("dd/MM/yyyy"), ltr: true);
+            return;
+        }
+
+        AddDetail("מזהה המחשב", id.ToString("D")[..13].ToUpperInvariant(), mono: true);
+        AddDetail("נרשם", info.InstalledUtc.LocalDateTime.ToString("dd/MM/yyyy"), ltr: true);
+
+        AddDetail(
+            "קשר אחרון עם השרת",
+            info.LastServerContactUtc is { } seen ? seen.LocalDateTime.ToString("dd/MM/yyyy HH:mm") : "עדיין לא היה",
+            ltr: info.LastServerContactUtc is not null);
+
+        if (info.LicenseExpiresUtc is { } until)
+        {
+            AddDetail(
+                "רישיון",
+                (info.LicenseValid ? "בתוקף עד " : "לא בתוקף, עד ") + until.LocalDateTime.ToString("dd/MM/yyyy"));
+        }
+    }
+
+    private sealed record DetailRow(
+        string Label, string Value, Brush Color, FontFamily Font, FlowDirection Flow, Thickness Margin);
+
+    // ---------------------------------------------------------------- מסגרת
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+
+        DarkTitleBar.Apply(this);
     }
 
     // ---------------------------------------------------------------- פעולות
@@ -112,7 +193,10 @@ public partial class InstallWindow : Window
         ProgressPanel.Visibility = Visibility.Visible;
 
         PrimaryButton.IsEnabled = false;
-        PrimaryButton.Content = _sealed ? "חוסם..." : "מתקין...";
+        PrimaryButton.Content = _sealed ? "חוסם..." : _upgrade ? "מעדכן..." : "מתקין...";
+
+        HeadTitle.Text = _sealed ? "חוסם את המחשב" : _upgrade ? "מעדכן" : "מתקין";
+        HeadSub.Text = "זה לוקח כדקה, אין לסגור את החלון";
 
         // הסגירה נחסמת בזמן ההתקנה: חצי התקנה גרועה מאין התקנה,
         // והיא המצב שקשה ביותר לתקן מרחוק.
@@ -200,14 +284,16 @@ public partial class InstallWindow : Window
         PrimaryButton.IsEnabled = true;
         PrimaryButton.Content = "סגור";
 
+        // הכותרת נושאת את התוצאה, והשורה שמתחתיה מתפנה
+        HeadSub.Visibility = Visibility.Collapsed;
+
         if (result.Succeeded)
         {
             ResultHint.Visibility = Visibility.Visible;
 
             if (_sealed)
             {
-                ResultTitle.Text = "המחשב נחסם";
-                ResultTitle.Foreground = (Brush)FindResource("Danger");
+                HeadTitle.Text = "המחשב נחסם";
 
                 ResultBody.Text =
                     "כל התעבורה חסומה. תג המצב בפינת המסך יראה את מצב החסימה.";
@@ -219,8 +305,7 @@ public partial class InstallWindow : Window
                 return;
             }
 
-            ResultTitle.Text = "ההתקנה הושלמה";
-            ResultTitle.Foreground = (Brush)FindResource("Success");
+            HeadTitle.Text = _upgrade ? "העדכון הושלם" : "ההתקנה הושלמה";
 
             ResultBody.Text =
                 "תג המצב יופיע בפינת המסך תוך כמה שניות, והמחשב יופיע במרכז הניהול שלך.";
@@ -234,8 +319,8 @@ public partial class InstallWindow : Window
             return;
         }
 
-        ResultTitle.Text = "ההתקנה נכשלה";
-        ResultTitle.Foreground = (Brush)FindResource("Danger");
+        HeadTitle.Text = "ההתקנה נכשלה";
+        HeadTitle.Foreground = (Brush)FindResource("Danger");
         ResultBody.Text = result.Message;
 
         ResultHint.Visibility = Visibility.Visible;

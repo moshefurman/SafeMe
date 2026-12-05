@@ -20,10 +20,12 @@ public enum ChosenMode
 /// <summary>
 /// המסך שמוצג כשאין קוד התקנה.
 ///
-/// שתי האפשרויות אינן שקולות, והמסך לא מתיימר שכן. הזנת הקוד היא
-/// המסלול הרגיל ולכן היא למעלה, עם הכפתור הראשי. החסימה המוחלטת
-/// היא מסלול חד-כיווני, ולכן היא בתיבה אדומה, דורשת סימון מפורש,
-/// ואומרת במפורש שההסרה בתשלום.
+/// שאלה אחת בכל מסך: הקוד, מה קורה ברשת חדשה, ואיך אפשר להסיר.
+///
+/// שתי הדרכים אינן שקולות, והמסך לא מתיימר שכן. הזנת הקוד היא
+/// המסלול הרגיל, ולכן היא המסך הראשון עם הכפתור הראשי. החסימה
+/// המוחלטת היא מסלול חד-כיווני, ולכן היא מסך נפרד שמגיעים אליו
+/// בקישור, דורשת סימון מפורש, ואומרת במפורש שההסרה בתשלום.
 ///
 /// אין כאן "האם אתה בטוח" נוסף אחרי הלחיצה. תיבת אישור שמופיעה
 /// אחרי שכבר סימנת וכבר לחצת היא הרגל של ללחוץ "כן" בלי לקרוא, וזה
@@ -53,7 +55,75 @@ public partial class ChooseModeWindow : Window
     /// </summary>
     public string NetworkFloor { get; private set; } = "";
 
+    private enum Page { Code, Network, Uninstall, Seal }
+
+    private Page _page = Page.Code;
+
     public ChooseModeWindow() => InitializeComponent();
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+
+        DarkTitleBar.Apply(this);
+    }
+
+    // ---------------------------------------------------------------- מסכים
+
+    /// <summary>מציג מסך אחד, ומתאים אליו את הכותרת ואת הכפתורים.</summary>
+    private void Show(Page page)
+    {
+        _page = page;
+
+        PageCode.Visibility = page == Page.Code ? Visibility.Visible : Visibility.Collapsed;
+        PageNetwork.Visibility = page == Page.Network ? Visibility.Visible : Visibility.Collapsed;
+        PageUninstall.Visibility = page == Page.Uninstall ? Visibility.Visible : Visibility.Collapsed;
+        PageSeal.Visibility = page == Page.Seal ? Visibility.Visible : Visibility.Collapsed;
+
+        var seal = page == Page.Seal;
+
+        StepText.Visibility = seal ? Visibility.Collapsed : Visibility.Visible;
+        StepText.Text = $"שלב {(int)page + 1} מתוך 3";
+
+        (HeadTitle.Text, HeadSub.Text) = page switch
+        {
+            Page.Network => ("רשת חדשה", "מה יקרה כשהמחשב יתחבר לרשת שעוד לא אושרה"),
+            Page.Uninstall => ("הסרת התוכנה", "איך יהיה אפשר להסיר את Filter+\u200E מהמחשב"),
+            Page.Seal => ("חסימה מוחלטת, בלי חשבון", "המחשב הזה יישאר בלי אינטרנט"),
+            _ => ("קוד ההתקנה", "הקוד מקשר את המחשב הזה לחשבון שלך"),
+        };
+
+        HeadTitle.Foreground = (System.Windows.Media.Brush)FindResource(seal ? "Danger" : "Fg");
+
+        BackButton.Content = page == Page.Code ? "ביטול" : "חזרה";
+
+        EnrollButton.Visibility = seal ? Visibility.Collapsed : Visibility.Visible;
+        EnrollButton.Content = page == Page.Uninstall ? "התקן" : "המשך";
+        SealButton.Visibility = seal ? Visibility.Visible : Visibility.Collapsed;
+
+        // יציאה ממסך החסימה מבטלת את הסימון: אישור אינו נשמר לפעם הבאה
+        if (!seal) SealConfirm.IsChecked = false;
+    }
+
+    private void OnOpenSealClick(object sender, RoutedEventArgs e) => Show(Page.Seal);
+
+    private void OnBackClick(object sender, RoutedEventArgs e)
+    {
+        switch (_page)
+        {
+            case Page.Code:
+                DialogResult = false;
+                break;
+
+            case Page.Uninstall:
+                Show(Page.Network);
+                break;
+
+            default:
+                Show(Page.Code);
+                break;
+        }
+    }
 
     // ---------------------------------------------------------------- קוד
 
@@ -71,7 +141,7 @@ public partial class ChooseModeWindow : Window
         if (raw.Length == 0)
         {
             EnrollButton.IsEnabled = false;
-            TokenHint.Text = "ההתקנה תקשר את המחשב לחשבון, ותוכל לנהל אותו מרחוק.";
+            TokenHint.Text = "הקוד מופיע במרכז הניהול, ליד כפתור ההורדה";
 
             return;
         }
@@ -89,12 +159,25 @@ public partial class ChooseModeWindow : Window
         Token = valid ? token!.ToUpperInvariant() : "";
 
         TokenHint.Text = valid
-            ? "הקוד בנוי כשורה. הקישור לחשבון ייבדק מול השרת בזמן ההתקנה."
-            : "הקוד אינו בנוי כשורה. הוא מתחיל ב-ENR ואחריו 24 תווים.";
+            ? "הקוד בנוי כשורה. הקישור לחשבון ייבדק מול השרת בזמן ההתקנה"
+            : "הקוד אינו בנוי כשורה. הוא מתחיל ב-ENR ואחריו 24 תווים";
     }
 
     private void OnEnrollClick(object sender, RoutedEventArgs e)
     {
+        // הכפתור הראשי מתקדם מסך אחר מסך, ומתקין רק מהאחרון
+        if (_page == Page.Code)
+        {
+            Show(Page.Network);
+            return;
+        }
+
+        if (_page == Page.Network)
+        {
+            Show(Page.Uninstall);
+            return;
+        }
+
         UninstallPolicy = SupportOnlyOption.IsChecked == true ? "support_only" : "self_service";
 
         /*
@@ -124,6 +207,11 @@ public partial class ChooseModeWindow : Window
         Mode = ChosenMode.Seal;
         DialogResult = true;
     }
-
-    private void OnCancelClick(object sender, RoutedEventArgs e) => DialogResult = false;
+#if DEBUG
+    /// <summary>לתצוגה בלבד, ורק בבניית פיתוח: פותח את החלון ישר על מסך מסוים.</summary>
+    internal void Preview(string page)
+    {
+        if (Enum.TryParse<Page>(page, ignoreCase: true, out var parsed)) Show(parsed);
+    }
+#endif
 }

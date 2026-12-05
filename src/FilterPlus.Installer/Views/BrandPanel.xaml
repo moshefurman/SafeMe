@@ -1,0 +1,84 @@
+<UserControl x:Class="FilterPlus.Installer.Views.BrandPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+      לוח המותג שבצד כל חלון של המתקין: הסמל, השם, והרקע של המסך
+      הראשי באתר (כחול לילה, רשת דקה וקצה של גלובוס).
+
+      רכיב אחד לכל החלונות, כדי שמסך הזנת הקוד וחלון ההתקנה ייראו
+      כאותה תוכנה. הציור בכיוון שמאל לימין, אחרת הסמל היה מתהפך יחד
+      עם כיוון החלון והפלוס היה עובר לצד השני.
+    -->
+    <Grid ClipToBounds="True" FlowDirection="LeftToRight">
+        <Grid.Background>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Color="#FF0B1626" Offset="0" />
+                <GradientStop Color="#FF0F2748" Offset="1" />
+            </LinearGradientBrush>
+        </Grid.Background>
+
+        <Canvas>
+            <!-- הגלובוס, בפינה התחתונה -->
+            <Ellipse Canvas.Left="60" Canvas.Top="350" Width="460" Height="460"
+                     Stroke="#5572D3DA" StrokeThickness="1">
+                <Ellipse.Fill>
+                    <RadialGradientBrush GradientOrigin="0.35,0.25" Center="0.4,0.3" RadiusX="0.8" RadiusY="0.8">
+                        <GradientStop Color="#552E78D6" Offset="0" />
+                        <GradientStop Color="#0016407A" Offset="1" />
+                    </RadialGradientBrush>
+                </Ellipse.Fill>
+            </Ellipse>
+            <Ellipse Canvas.Left="150" Canvas.Top="350" Width="280" Height="460"
+                     Stroke="#227FC0F5" StrokeThickness="1" />
+            <Ellipse Canvas.Left="60" Canvas.Top="420" Width="460" Height="320"
+                     Stroke="#227FC0F5" StrokeThickness="1" />
+
+            <!-- הרשת -->
+            <Path Stroke="#307FC0F5" StrokeThickness="0.8"
+                  Data="M24,58 L96,30 L170,74 L262,40 M96,30 L74,128 L24,58 M74,128 L170,74 L236,150 L262,40
+                        M236,150 L290,214 M20,300 L84,352 L40,430 L112,470 L84,352 L176,330 L236,392 L176,330 L232,286 L290,214
+                        M40,430 L20,500 M112,470 L196,452 L236,392 L296,440" />
+
+            <Path Fill="#B09CCDF7"
+                  Data="M24,58 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0 M96,30 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0
+                        M170,74 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0 M262,40 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0
+                        M74,128 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0 M236,150 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0
+                        M290,214 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0 M84,352 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0
+                        M40,430 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0 M112,470 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0
+                        M176,330 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0 M236,392 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0
+                        M232,286 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0 M196,452 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
+        </Canvas>
+
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,40">
+            <!-- הסמל של Filter+: אותם מסלולים של הלוגו שבאתר -->
+            <Viewbox Width="104" Height="107" HorizontalAlignment="Center">
+                <Canvas Width="446" Height="458">
+                    <Canvas.RenderTransform>
+                        <TranslateTransform X="-290" Y="-205" />
+                    </Canvas.RenderTransform>
+
+                    <Path Fill="#FF72D3DA"
+                          Data="M341,267 Q426,263 512,219 Q566,248 619,260 L617,284 Q564,273 512,246 Q428,289 364,291 L364,296 L341,296 Z" />
+                    <Path Fill="#FF72D3DA"
+                          Data="F0 M304,314 L566,314 L566,338 L359,338 L394,374 L617,374 Q618,394 631,407 L554,487 L554,560 L469,596 L469,487 Z
+                                M415,397 L492,478 L492,561 L531,545 L531,478 L607,397 Z" />
+                    <Path Fill="#FF72D3DA"
+                          Data="M341,377 L364,402 L364,428 Q368,545 510,624 Q652,545 659,414 L683,398 Q683,558 510,650 Q341,558 341,428 Z" />
+
+                    <Rectangle Canvas.Left="638.5" Canvas.Top="257" Width="29" Height="139"
+                               RadiusX="14.5" RadiusY="14.5" Fill="#FFDDF8FB" />
+                    <Rectangle Canvas.Left="583.5" Canvas.Top="312" Width="139" Height="29"
+                               RadiusX="14.5" RadiusY="14.5" Fill="#FFDDF8FB" />
+                </Canvas>
+            </Viewbox>
+
+            <TextBlock Margin="0,20,0,0" HorizontalAlignment="Center"
+                       Foreground="White" FontSize="34" FontWeight="Bold" Text="Filter+" />
+
+            <TextBlock Margin="0,6,0,0" HorizontalAlignment="Center" FlowDirection="RightToLeft"
+                       Foreground="#FF9DB7D6" FontSize="13.5"
+                       Text="הסטנדרט החדש של סינון האינטרנט" />
+        </StackPanel>
+    </Grid>
+</UserControl>
