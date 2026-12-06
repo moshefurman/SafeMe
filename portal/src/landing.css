@@ -5,8 +5,9 @@
  *
  * דף שגרתי ושקט, בצבעי הלוגו: לבן, הכחול הכהה והטורקיז. גופן אחד,
  * IBM Plex Sans Hebrew. כל המקטעים באותה פריסה ובאותו רוחב: כותרת
- * ממורכזת ומתחתיה התוכן, ורקע שמתחלף בין לבן לאפור בהיר. בראש הדף
- * צילום מסך של מרכז הניהול, והוא התמונה היחידה בדף.
+ * ממורכזת ומתחתיה התוכן, ורקע שמתחלף בין לבן לאפור בהיר. ראש הדף
+ * נכנס במסך אחד: טקסט וכפתור, ולצידם צילום מסך של מרכז הניהול,
+ * שהוא התמונה היחידה בדף.
  *
  * ── טוקנים ─────────────────────────────────────────────────
  *
@@ -221,28 +222,42 @@ html:has(.lp) {
 
 /* ─────────────────────────────────────────────── ראש הדף */
 
+/*
+ * ראש הדף נכנס כולו במסך אחד: הטקסט והכפתור בטור אחד, וצילום המסך
+ * בטור שלצידו. הגובה המזערי הוא גובה המסך פחות הסרגל.
+ */
 .lp-hero {
-  text-align: center;
-  padding-block: clamp(40px, 6vw, 80px) clamp(48px, 6vw, 88px);
+  display: grid;
+  align-items: center;
+  min-height: calc(100vh - 65px);
+  min-height: calc(100dvh - 65px);
+  padding-block: clamp(28px, 4vw, 56px);
+}
+
+.lp-hero-grid {
+  --lp-max: 1280px;
+
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: clamp(28px, 4vw, 64px);
+  align-items: center;
 }
 
 .lp-h1 {
-  font-size: clamp(30px, 4vw, 48px);
+  font-size: clamp(30px, 3.5vw, 46px);
   line-height: 1.2;
   font-weight: 700;
   letter-spacing: -0.02em;
   text-wrap: balance;
-  max-width: 30ch;
-  margin: 0 auto 20px;
+  margin: 0 0 18px;
 }
 
 .lp-lead {
-  font-size: clamp(17px, 1.5vw, 19px);
+  font-size: clamp(17px, 1.4vw, 19px);
   line-height: 1.7;
   color: var(--ink-2);
   text-wrap: pretty;
-  max-width: 62ch;
-  margin: 0 auto 28px;
+  margin: 0 0 26px;
 }
 
 .lp-fine {
@@ -253,7 +268,7 @@ html:has(.lp) {
 
 /* צילום המסך: מסגרת דקה, וחיתוך מלמטה כדי שייראה ראש המסך בלבד */
 .lp-shot {
-  margin: clamp(36px, 5vw, 64px) 0 0;
+  margin: 0;
 }
 
 .lp-shot-frame {
@@ -276,7 +291,20 @@ html:has(.lp) {
 .lp-shot figcaption {
   font-size: 14.5px;
   color: var(--muted);
-  margin-top: 14px;
+  text-align: center;
+  margin-top: 12px;
+}
+
+/* במסך צר הצילום יורד אל מתחת לטקסט, והטקסט ממורכז */
+@media (max-width: 900px) {
+  .lp-hero {
+    min-height: 0;
+    text-align: center;
+  }
+
+  .lp-hero-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 560px) {

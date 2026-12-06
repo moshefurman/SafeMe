@@ -214,7 +214,8 @@ export function Landing({
         {/* ─────────────────────────────────────────── ראש הדף */}
 
         <section className="lp-hero" id="lp-hero">
-          <div className="lp-wrap">
+          <div className="lp-wrap lp-hero-grid">
+            <div className="lp-hero-copy">
             <h1 className="lp-h1">סינון אינטרנט שיושב על המחשב עצמו, והולך איתו לכל רשת</h1>
 
             <p className="lp-lead">
@@ -230,10 +231,13 @@ export function Landing({
             <p className="lp-fine">
               בלי כרטיס אשראי ובלי התחייבות. למחשבי Windows 10 ו-11.
             </p>
+            </div>
 
             {/*
               צילום מסך של מרכז הניהול עצמו, עם נתוני דוגמה. הוא נחתך
               מלמטה ב-CSS, כך שרואים את לוח הבקרה ואת ראש רשימת המחשבים.
+              הוא לצד הטקסט ולא מתחתיו, כדי שכל ראש הדף ייכנס במסך אחד
+              בלי גלילה.
             */}
             <figure className="lp-shot">
               <div className="lp-shot-frame">
