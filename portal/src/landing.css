@@ -3,78 +3,66 @@
  *
  * ── הצורה ──────────────────────────────────────────────────
  *
- * דף אחד שנגלל כלפי מטה, על רקע בהיר וחם. ירוק יער עמוק לטקסט
- * ולעוגני האמון, מרווה רכה להדגשות, וחול חם כגוון שני. אין אדום
- * אזהרה ואין רקע כהה של "האקרים": המוצר מוכר שקט, והדף נראה כך.
+ * שלושה צבעים, כולם מהלוגו: לבן, הכחול הכהה של האריח והטורקיז של
+ * המגן. גופן אחד, IBM Plex Sans Hebrew, בשלושה משקלים. אין כרטיסים,
+ * אין צללים, אין מעברי צבע ואין אייקונים: המבנה נבנה מגודל האותיות,
+ * מקווים דקים ומשני משטחי צבע מלאים (העיקרון והמחירון).
+ *
+ * הדבר היחיד שמושך את העין הוא "קיר המילים" שבראש הדף. כל השאר
+ * שקט בכוונה.
  *
  * ── טוקנים ─────────────────────────────────────────────────
  *
  * הדף מגדיר מחדש, בתוך .lp בלבד, את אותם שמות טוקנים של מרכז
- * הניהול (--ground, --panel, --ink ודומיהם). כך רכיבים משותפים,
- * כמו רשימת השאלות, נראים בהירים כאן וכהים באזור האישי בלי שורה
- * אחת של קוד נפרד.
- *
- * ── טיפוגרפיה ──────────────────────────────────────────────
- *
- * כותרות ב-Frank Ruhl Libre, גוף וממשק ב-Heebo. מרווח אותיות הדוק
- * רק בכותרות גדולות; בגוף הטקסט מרווח אותיות בעברית מפרק מילים.
+ * הניהול (--ground, --panel, --ink ודומיהם). כך רשימת השאלות,
+ * שמשותפת לדף הבית ולאזור האישי, בהירה כאן וכהה שם.
  *
  * ── כפתורים ────────────────────────────────────────────────
  *
  * styles.css נותן לכל <button> רקע כהה ומסגרת, גם במעבר עכבר. כאן
- * כל כפתור מאופס, ומעבר העכבר נקבע בשני משתנים (--hover-bg,
- * --hover-line) שכל סוג כפתור ממלא לעצמו.
+ * כל כפתור מאופס, ומעבר העכבר נקבע במשתנה (--hover-bg) שכל סוג
+ * כפתור ממלא לעצמו.
  */
 
 .lp {
-  --ground: #f9f8f6;
+  --navy: #062345;
+  --aqua: #72d3da;
+
+  --ground: #ffffff;
   --panel: #ffffff;
-  --panel-2: #f3f1ec;
-  --line: #e5e3dd;
-  --line-soft: #eeece6;
+  --panel-2: #f1f4f7;
+  --line: #d3dae3;
+  --line-soft: #e4e9ef;
 
-  --ink: #0f2922;
-  --ink-2: #3e534c;
-  --muted: #5c6e68;
+  --ink: #062345;
+  --ink-2: #3a4d68;
+  --muted: #5f6f85;
+  --faint: #b4bdc9;
 
-  --accent: #1f5c4a;
-  --accent-soft: #e6efea;
-  --brand: #1f5c4a;
+  --accent: #062345;
+  --accent-soft: #e2f5f6;
+  --brand: #062345;
+  --bad-text: #a3312a;
 
-  --safe: #2e7d5b;
-  --bad-text: #a8402f;
-
-  /* גוונים של הדף הזה בלבד */
-  --forest: #0f2922;
-  --sage: #e6efea;
-  --sage-line: #c9dcd2;
-  --sand: #f1e9da;
-  --sand-ink: #6b5325;
-  --clay: #c26a4c;
-  --mustard: #d6a23f;
-  --plum: #8b5f7c;
-
-  --serif: "Frank Ruhl Libre", "Heebo", serif;
-  --lp-max: 1160px;
-  --lp-pad: clamp(20px, 4vw, 40px);
-  --lp-radius: 20px;
-  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --lp-max: 1240px;
+  --lp-pad: clamp(20px, 4vw, 48px);
 
   min-height: 100vh;
   min-height: 100dvh;
   background: var(--ground);
   color: var(--ink);
-  font-size: 16px;
-  line-height: 1.7;
+  font-family: "IBM Plex Sans Hebrew", "Heebo", "Segoe UI", Arial, sans-serif;
+  font-size: 17px;
+  line-height: 1.65;
 }
 
 /* הרקע של המסמך כולו, כדי שגלילה מעבר לקצה לא תחשוף את הרקע הכהה */
 html:has(.lp) body {
-  background: #f9f8f6;
+  background: #fff;
 }
 
 html:has(.lp) {
-  scroll-padding-top: 84px;
+  scroll-padding-top: 72px;
 }
 
 .lp-wrap {
@@ -88,8 +76,14 @@ html:has(.lp) {
   display: block;
 }
 
-.lp-icon {
-  flex: none;
+/* טקסט לקורא מסך בלבד */
+.lp-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* איפוס כפתורים, ראו הערת הפתיחה */
@@ -105,62 +99,47 @@ html:has(.lp) {
 
 .lp button:hover:not(:disabled) {
   background: var(--hover-bg, transparent);
-  border-color: var(--hover-line, transparent);
+  border-color: transparent;
 }
 
 .lp :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--navy);
   outline-offset: 3px;
 }
 
 /* ─────────────────────────────────────────────── כפתורים */
 
 .lp .lp-btn {
-  --hover-bg: var(--panel-2);
-  --hover-line: var(--ink);
+  --hover-bg: #0d3a6e;
 
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
+  font-size: 15.5px;
   font-weight: 500;
-  font-size: 16px;
   line-height: 1.2;
   white-space: nowrap;
-  text-decoration: none;
+  color: #fff;
+  background: var(--navy);
+  border-radius: 6px;
+  padding: 11px 18px;
+  transition: background 0.15s;
+}
+
+.lp .lp-btn.big {
+  font-size: 18px;
+  padding: 17px 30px;
+}
+
+/* כפתור משני: טקסט בלבד, עם קו במעבר עכבר */
+.lp .lp-btn.plain {
+  --hover-bg: transparent;
+
   color: var(--ink);
-  background: transparent;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 14px 26px;
-  transition: background 0.2s, border-color 0.2s, color 0.2s, transform 0.2s var(--ease);
+  background: none;
+  padding-inline: 8px;
+  text-underline-offset: 5px;
 }
 
-.lp .lp-btn.small {
-  font-size: 14.5px;
-  padding: 9px 18px;
-}
-
-.lp .lp-btn.primary {
-  --hover-bg: var(--accent);
-  --hover-line: var(--accent);
-
-  color: #f9f8f6;
-  background: var(--forest);
-  border-color: var(--forest);
-}
-
-.lp .lp-btn.ghost {
-  border-color: #cfcdc6;
-}
-
-.lp a.lp-btn:hover {
-  background: var(--panel-2);
-  border-color: var(--ink);
-}
-
-.lp .lp-btn:active:not(:disabled) {
-  transform: scale(0.98);
+.lp .lp-btn.plain:hover {
+  text-decoration: underline;
 }
 
 .lp .lp-btn:disabled {
@@ -174,17 +153,15 @@ html:has(.lp) {
   position: sticky;
   top: 0;
   z-index: 50;
-  background: color-mix(in srgb, var(--ground) 86%, transparent);
-  -webkit-backdrop-filter: saturate(1.4) blur(14px);
-  backdrop-filter: saturate(1.4) blur(14px);
-  border-bottom: 1px solid var(--line-soft);
+  background: #fff;
+  border-bottom: 1px solid var(--line);
 }
 
 .lp-nav-row {
   display: flex;
   align-items: center;
-  gap: clamp(12px, 2vw, 28px);
-  min-height: 68px;
+  gap: clamp(12px, 2.4vw, 36px);
+  min-height: 64px;
 }
 
 .lp-brand {
@@ -193,7 +170,7 @@ html:has(.lp) {
   align-items: center;
   gap: 10px;
   font-weight: 700;
-  font-size: 19px;
+  font-size: 20px;
   letter-spacing: -0.01em;
   color: var(--ink);
   text-decoration: none;
@@ -203,990 +180,324 @@ html:has(.lp) {
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
-  justify-content: center;
-  gap: 2px;
+  gap: clamp(14px, 2vw, 28px);
 }
 
 .lp-link {
-  font-size: 15px;
+  font-size: 15.5px;
+  line-height: 64px;
   color: var(--ink-2);
   text-decoration: none;
   white-space: nowrap;
-  padding: 7px 13px;
-  border-radius: 999px;
-  transition: color 0.2s, background 0.2s;
 }
 
 .lp-link:hover {
   color: var(--ink);
-  background: var(--panel-2);
 }
 
+/* הקישור הפעיל: קו טורקיז בתחתית הסרגל, על הקו שלו */
 .lp-link.on {
-  color: var(--accent);
-  background: var(--accent-soft);
+  color: var(--ink);
+  box-shadow: inset 0 -3px 0 var(--aqua);
 }
 
 .lp-nav-actions {
   flex: none;
   display: flex;
-  gap: 8px;
+  align-items: center;
+  gap: 6px;
   margin-inline-start: auto;
 }
 
 /* מתחת לרוחב הזה אין מקום לקישורים לצד הכפתורים, והדף ממילא נגלל ברצף */
-@media (max-width: 980px) {
+@media (max-width: 1020px) {
   .lp-links {
     display: none;
   }
 }
 
-@media (max-width: 420px) {
-  .lp .lp-btn.small {
-    padding: 8px 13px;
-    font-size: 13.5px;
-  }
-
-  .lp-brand {
-    font-size: 17px;
+@media (max-width: 400px) {
+  .lp .lp-btn {
+    font-size: 14.5px;
+    padding-inline: 13px;
   }
 }
 
 /* ─────────────────────────────────────────────── גיבור */
 
 .lp-hero {
-  position: relative;
-  overflow: hidden;
-  padding-block: clamp(40px, 7vw, 96px) clamp(48px, 7vw, 96px);
-}
-
-/* כתם מרווה רך מאחורי ההדמיה, וכתם חול בפינה שמנגד */
-.lp-hero::before,
-.lp-hero::after {
-  content: "";
-  position: absolute;
-  border-radius: 50%;
-  pointer-events: none;
-  filter: blur(70px);
-}
-
-.lp-hero::before {
-  width: 520px;
-  height: 520px;
-  inset-inline-end: -120px;
-  top: -80px;
-  background: #dcebe3;
-  opacity: 0.9;
-}
-
-.lp-hero::after {
-  width: 380px;
-  height: 380px;
-  inset-inline-start: -140px;
-  bottom: -160px;
-  background: var(--sand);
-  opacity: 0.8;
-}
-
-.lp-hero-grid {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-  align-items: center;
-  gap: clamp(32px, 5vw, 80px);
-}
-
-.lp-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--accent);
-  background: var(--panel);
-  border: 1px solid var(--sage-line);
-  border-radius: 999px;
-  padding: 6px 14px;
-  margin: 0 0 clamp(18px, 2.4vw, 28px);
-}
-
-.lp-eyebrow-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--safe);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--safe) 18%, transparent);
+  padding-block: clamp(36px, 6vw, 88px) clamp(48px, 7vw, 104px);
 }
 
 .lp-h1 {
-  font-family: var(--serif);
-  font-size: clamp(36px, 4.5vw, 58px);
-  line-height: 1.1;
-  text-wrap: balance;
+  font-size: clamp(36px, 6.3vw, 92px);
+  line-height: 1.04;
   font-weight: 700;
-  letter-spacing: -0.025em;
-  margin: 0 0 clamp(18px, 2.2vw, 28px);
+  letter-spacing: -0.03em;
+  margin: 0 0 clamp(32px, 5vw, 72px);
 }
 
-.lp-h1 em,
-.lp-who-title em {
-  font-style: normal;
-  color: var(--accent);
+/* הטקסט והכפתור בטור צר מימין, וקיר המילים בטור הרחב שלצידו */
+.lp-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+  gap: clamp(28px, 5vw, 88px);
+  align-items: start;
 }
 
 .lp-lead {
-  font-size: clamp(17px, 1.5vw, 19.5px);
-  line-height: 1.75;
+  font-size: clamp(17px, 1.45vw, 20px);
+  line-height: 1.7;
   color: var(--ink-2);
-  max-width: 54ch;
-  margin: 0 0 clamp(24px, 3vw, 36px);
+  margin: 0 0 28px;
 }
 
-.lp-cta-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.lp-trust {
-  list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 22px;
-  margin: clamp(22px, 3vw, 34px) 0 0;
-  padding: 0;
+.lp-fine {
   font-size: 14.5px;
+  color: var(--muted);
+  margin: 16px 0 0;
+}
+
+/* ───────────────────────────────────────── קיר המילים */
+
+.lp-wall-block {
+  border-top: 2px solid var(--navy);
+}
+
+.lp-switch {
+  display: flex;
+  gap: 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+.lp .lp-switch button {
+  font-size: 15.5px;
+  font-weight: 500;
+  color: var(--muted);
+  padding: 13px 0 11px;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+}
+
+.lp .lp-switch button:hover {
+  color: var(--ink);
+}
+
+.lp .lp-switch button.on {
+  color: var(--ink);
+  border-bottom-color: var(--aqua);
+}
+
+.lp-wall {
+  font-size: clamp(25px, 3.3vw, 47px);
+  line-height: 1.38;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  margin: clamp(16px, 2vw, 26px) 0;
+}
+
+.lp-word {
+  white-space: nowrap;
+  transition: color 0.3s;
+}
+
+.lp-word small {
+  display: none;
+  font-size: max(12px, 0.34em);
+  font-weight: 500;
+  letter-spacing: 0;
+  vertical-align: 0.55em;
   color: var(--ink-2);
+  margin-inline-start: 0.3em;
 }
 
-.lp-trust li {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
+.lp-word .lp-sr {
+  display: none;
 }
 
-.lp-trust .lp-icon {
-  color: var(--safe);
+/* מסונן: מה שאינו ברשימה מחוק ודהוי */
+.lp-wall.clean .lp-word.shut {
+  color: var(--faint);
+  text-decoration: line-through;
+  text-decoration-thickness: 0.06em;
 }
 
-@media (max-width: 960px) {
+.lp-wall.clean .lp-word.shut .lp-sr {
+  display: block;
+}
+
+/* נפתח בהגבלה: סימון טורקיז, כמו מדגיש, וההגבלה כתובה לצידו */
+.lp-wall.clean .lp-word.part .lp-mark {
+  background: linear-gradient(transparent 56%, var(--aqua) 56%, var(--aqua) 92%, transparent 92%);
+}
+
+.lp-wall.clean .lp-word.part small {
+  display: inline;
+}
+
+.lp-wall-caption {
+  font-size: 15px;
+  color: var(--muted);
+  margin: 0;
+}
+
+@media (max-width: 900px) {
   .lp-hero-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* בטור אחד הכתם יושב מאחורי הטקסט, ולכן הוא קטן וחיוור יותר */
-  .lp-hero::before {
-    width: 320px;
-    height: 320px;
-    opacity: 0.6;
-  }
-}
-
-@media (max-width: 520px) {
-  .lp-cta-row .lp-btn {
-    flex: 1 1 100%;
-  }
-}
-
-/* ───────────────────────────── ההדמיה שבגיבור: כרטיס מחשב */
-
-.lp-mock-stage {
-  position: relative;
-  width: 100%;
-  max-width: 460px;
-  margin-inline: auto;
-  padding-bottom: 26px;
-}
-
-.lp-mock {
-  position: relative;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 24px;
-  padding: clamp(18px, 2vw, 24px);
-  box-shadow:
-    0 1px 2px rgba(15, 41, 34, 0.04),
-    0 24px 60px -24px rgba(15, 41, 34, 0.22);
-}
-
-.lp-mock-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.lp-mock-head > div {
-  flex: 1;
-  min-width: 0;
-}
-
-.lp-mock-shield {
-  flex: none;
-  width: 40px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  border-radius: 12px;
-  color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.lp-mock-name {
-  font-weight: 700;
-  font-size: 16px;
-  line-height: 1.3;
-}
-
-.lp-mock-meta {
-  font-size: 13px;
-  line-height: 1.4;
-  color: var(--muted);
-}
-
-.lp-chip {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12.5px;
-  font-weight: 500;
-  line-height: 1;
-  border-radius: 999px;
-  padding: 6px 11px;
-  color: var(--ink-2);
-  background: var(--panel-2);
-}
-
-.lp-chip.ok {
-  color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.lp-mock-switch-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  margin-top: 18px;
-  padding: 16px 18px;
-  border-radius: 16px;
-  background: var(--sage);
-}
-
-.lp-mock-switch-title {
-  font-family: var(--serif);
-  font-weight: 700;
-  font-size: 20px;
-  line-height: 1.25;
-}
-
-.lp .lp-switch {
-  --hover-bg: var(--accent);
-
-  flex: none;
-  position: relative;
-  width: 56px;
-  height: 32px;
-  border-radius: 999px;
-  background: var(--accent);
-  transition: background 0.2s;
-}
-
-.lp-switch-thumb {
-  position: absolute;
-  top: 3px;
-  inset-inline-start: 3px;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 3px rgba(15, 41, 34, 0.3);
-}
-
-/* ניסיון לכבות: הכפתור זז לכיוון "כבוי" וחוזר. inset ולא transform,
-   כדי שהכיוון יתהפך לבד ב-RTL */
-.lp-switch.nudge .lp-switch-thumb {
-  animation: lp-nudge 0.5s var(--ease);
-}
-
-@keyframes lp-nudge {
-  0% { inset-inline-start: 3px; }
-  35% { inset-inline-start: 15px; }
-  100% { inset-inline-start: 3px; }
-}
-
-.lp-mock-note {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 13px;
-  line-height: 1.45;
-  color: var(--sand-ink);
-  margin: 0;
-  max-height: 0;
-  opacity: 0;
-  overflow: hidden;
-  transition: max-height 0.3s var(--ease), opacity 0.3s, margin 0.3s var(--ease), padding 0.3s var(--ease);
-}
-
-.lp-mock-note.show {
-  max-height: 80px;
-  opacity: 1;
-  margin-top: 10px;
-  padding: 9px 13px;
-  border-radius: 12px;
-  background: var(--sand);
-}
-
-.lp-mock-rows {
-  list-style: none;
-  margin: 14px 0 0;
-  padding: 0;
-}
-
-.lp-mock-rows li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 14.5px;
-  padding: 11px 2px;
-  border-bottom: 1px solid var(--line-soft);
-  color: var(--ink-2);
-}
-
-.lp-mock-rows .lp-icon {
-  color: var(--accent);
-}
-
-.lp-mock-rows b {
-  margin-inline-start: auto;
-  font-weight: 500;
-  color: var(--ink);
-}
-
-.lp-mock-net {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  margin-top: 14px;
-  padding: 12px 14px;
-  border: 1px dashed #d9c9a3;
-  border-radius: 14px;
-  background: #fbf7ee;
-  transition: background 0.3s, border-color 0.3s;
-}
-
-.lp-mock-net.done {
-  border-style: solid;
-  border-color: var(--sage-line);
-  background: #f4f9f6;
-}
-
-.lp-mock-net > div {
-  flex: 1;
-  min-width: 0;
-}
-
-.lp-mock-net > .lp-icon {
-  color: var(--sand-ink);
-}
-
-.lp-mock-net.done > .lp-icon {
-  color: var(--accent);
-}
-
-.lp-mock-net-title {
-  font-size: 14.5px;
-  font-weight: 500;
-  line-height: 1.35;
-}
-
-.lp .lp-mock-approve {
-  --hover-bg: var(--accent);
-
-  flex: none;
-  font-size: 13.5px;
-  font-weight: 500;
-  color: #f9f8f6;
-  background: var(--forest);
-  border-radius: 999px;
-  padding: 7px 16px;
-  transition: background 0.2s;
-}
-
-.lp-mock-float {
-  position: absolute;
-  bottom: 0;
-  inset-inline-start: -18px;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font-size: 13.5px;
-  color: var(--ink-2);
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 10px 14px;
-  box-shadow: 0 14px 34px -16px rgba(15, 41, 34, 0.28);
-}
-
-.lp-mock-float .lp-icon {
-  color: var(--accent);
-}
-
-.lp-mock-float b {
-  font-weight: 500;
-  color: var(--ink);
-}
-
-@media (max-width: 560px) {
-  .lp-mock-float {
-    inset-inline-start: 12px;
+  .lp .lp-btn.big {
+    width: 100%;
   }
 }
 
 /* ───────────────────────────────── שני הקהלים: משרד ובית */
 
-.lp-who {
-  padding-bottom: clamp(48px, 7vw, 96px);
-}
-
 .lp-who-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: clamp(14px, 2vw, 24px);
 }
 
-.lp-who-card {
-  background: var(--sage);
-  border-radius: var(--lp-radius);
-  padding: clamp(24px, 3.2vw, 40px);
+.lp-who-grid article {
+  border-top: 1px solid var(--line);
+  padding-block: clamp(28px, 4vw, 56px);
 }
 
-.lp-who-card.sand {
-  background: var(--sand);
+.lp-who-grid article:first-child {
+  padding-inline-end: clamp(20px, 4vw, 64px);
+  border-inline-end: 1px solid var(--line);
 }
 
-.lp-who-tag {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--accent);
-  margin-bottom: 12px;
+.lp-who-grid article:last-child {
+  padding-inline-start: clamp(20px, 4vw, 64px);
 }
 
-.lp-who-card.sand .lp-who-tag,
-.lp-who-card.sand .lp-who-title em {
-  color: var(--sand-ink);
-}
-
-.lp-who-title {
-  font-family: var(--serif);
-  font-size: clamp(24px, 2.7vw, 34px);
-  line-height: 1.2;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  margin: 0 0 14px;
-}
-
-.lp-who-card p {
-  font-size: 16px;
-  line-height: 1.75;
+.lp-who-grid p {
   color: var(--ink-2);
+  max-width: 56ch;
   margin: 0;
 }
 
-@media (max-width: 820px) {
+@media (max-width: 780px) {
   .lp-who-grid {
     grid-template-columns: 1fr;
+  }
+
+  .lp-who-grid article:first-child {
+    padding-inline-end: 0;
+    border-inline-end: 0;
+  }
+
+  .lp-who-grid article:last-child {
+    padding-inline-start: 0;
   }
 }
 
 /* ───────────────────────────────────────── מקטעים וכותרות */
 
-.lp-section {
-  padding-block: clamp(64px, 9vw, 120px);
+/* הקו שמעל כל מקטע יושב על גוש פנימי, כדי שיימתח לרוחב התוכן בלבד */
+.lp-section > .lp-wrap::before {
+  content: "";
+  display: block;
+  border-top: 1px solid var(--line);
+  margin-bottom: clamp(44px, 6vw, 88px);
 }
 
-.lp-section.tint {
-  background: var(--panel);
-  border-block: 1px solid var(--line-soft);
+.lp-section > .lp-wrap {
+  padding-bottom: clamp(44px, 6vw, 88px);
 }
 
-.lp-head {
-  max-width: 720px;
-  margin-bottom: clamp(28px, 4vw, 52px);
-}
-
-.lp-head.center {
-  margin-inline: auto;
-  text-align: center;
-}
-
-.lp-kicker {
-  font-size: 14.5px;
-  font-weight: 500;
-  color: var(--accent);
-  margin: 0 0 10px;
+.lp-section > .lp-split::before {
+  grid-column: 1 / -1;
 }
 
 .lp-h2 {
-  font-family: var(--serif);
-  font-size: clamp(30px, 3.8vw, 48px);
-  line-height: 1.15;
+  font-size: clamp(28px, 3.3vw, 46px);
+  line-height: 1.12;
   font-weight: 700;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
-  margin: 0;
+  letter-spacing: -0.025em;
+  margin: 0 0 clamp(22px, 3vw, 40px);
 }
 
 .lp-h3 {
-  font-family: var(--serif);
-  font-size: clamp(22px, 2.4vw, 30px);
-  line-height: 1.25;
+  font-size: clamp(22px, 2.3vw, 30px);
+  line-height: 1.22;
   font-weight: 700;
-  letter-spacing: -0.015em;
-  margin: 0 0 18px;
+  letter-spacing: -0.02em;
+  margin: 0 0 16px;
 }
 
-.lp-sub {
-  font-size: clamp(16px, 1.4vw, 18px);
-  line-height: 1.7;
-  color: var(--ink-2);
-  margin: 14px 0 0;
-}
-
-/* ─────────────────────────── מתג "לפני ואחרי" */
-
-.lp-seg {
-  display: inline-flex;
-  gap: 4px;
-  padding: 5px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--panel);
-  margin-bottom: 20px;
-}
-
-.lp .lp-seg button {
-  --hover-bg: var(--panel-2);
-
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--ink-2);
-  border-radius: 999px;
-  padding: 10px 20px;
-  transition: background 0.25s, color 0.25s;
-}
-
-.lp .lp-seg button.on {
-  --hover-bg: var(--forest);
-
-  color: #f9f8f6;
-  background: var(--forest);
-}
-
-.lp .lp-seg button.on.noisy {
-  --hover-bg: #7a4634;
-
-  background: #7a4634;
-}
-
-.lp-sim {
-  border: 1px solid var(--line);
-  border-radius: 22px;
-  background: var(--panel);
-  overflow: hidden;
-  box-shadow: 0 30px 70px -40px rgba(15, 41, 34, 0.3);
-  transition: border-color 0.4s, background 0.4s;
-}
-
-.lp-sim.clean {
-  border-color: var(--sage-line);
-}
-
-.lp-sim-bar {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--line-soft);
-  background: var(--panel-2);
-}
-
-.lp-sim-dots {
-  display: flex;
-  gap: 6px;
-}
-
-.lp-sim-dots i {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: #d8d5cd;
-}
-
-.lp-sim-url {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  max-width: 420px;
-  margin-inline: auto;
-  font-size: 13.5px;
-  color: #7a4634;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 5px 14px;
-  transition: color 0.4s, border-color 0.4s;
-}
-
-.lp-sim.clean .lp-sim-url {
-  color: var(--accent);
-  border-color: var(--sage-line);
-}
-
-/* בסרגל הכתובת שני הכיתובים מתחלפים; בחלונות הם מונחים זה על זה */
-.lp-sim-url .lp-sim-b,
-.lp-sim.clean .lp-sim-url .lp-sim-a {
-  display: none;
-}
-
-.lp-sim.clean .lp-sim-url .lp-sim-b {
-  display: inline;
-}
-
-.lp-sim-grid {
+/* כותרת בטור צר מימין, והתוכן בטור הרחב שלצידה */
+.lp-split {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: clamp(10px, 1.6vw, 18px);
-  padding: clamp(12px, 2vw, 22px);
+  grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+  column-gap: clamp(20px, 5vw, 88px);
+  align-items: start;
 }
 
-.lp-pane {
-  border: 1px solid var(--line-soft);
-  border-radius: 16px;
-  background: var(--ground);
-  overflow: hidden;
-}
-
-.lp-pane-head {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--muted);
-  padding: 9px 14px;
-  border-bottom: 1px solid var(--line-soft);
-}
-
-.lp-pane-body {
-  display: grid;
-  min-height: 190px;
-}
-
-.lp-pane-body > * {
-  grid-area: 1 / 1;
-  position: relative;
-  padding: 14px;
-  transition: opacity 0.45s, transform 0.45s var(--ease);
-}
-
-.lp-pane-body > .lp-sim-b,
-.lp-sim.clean .lp-pane-body > .lp-sim-a {
-  opacity: 0;
-  transform: scale(0.97);
-  pointer-events: none;
-}
-
-.lp-sim.clean .lp-pane-body > .lp-sim-b {
-  opacity: 1;
-  transform: none;
-}
-
-/* פסי שלד: שורות טקסט בלי טקסט */
-.lp-sim .bar {
-  display: block;
-  height: 8px;
-  border-radius: 4px;
-  background: #dedbd3;
-}
-
-.lp-sim .bar.w50 { width: 50%; }
-.lp-sim .bar.w60 { width: 60%; }
-.lp-sim .bar.w70 { width: 70%; }
-
-/* אתר סרטונים, רועש: תמונות ממוזערות צבעוניות */
-.lp-thumbs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  align-content: start;
-}
-
-.lp-thumbs i {
-  aspect-ratio: 16 / 10;
-  display: grid;
-  place-items: center;
-  border-radius: 9px;
-  color: #fff;
-}
-
-.lp-thumbs .t1 { background: linear-gradient(135deg, var(--clay), #e09a6a); }
-.lp-thumbs .t2 { background: linear-gradient(135deg, var(--plum), #b98aa6); }
-.lp-thumbs .t3 { background: linear-gradient(135deg, var(--mustard), #e7c373); }
-.lp-thumbs .t4 { background: linear-gradient(135deg, #5d7f9c, #93b1c8); }
-
-.lp-noise-tag,
-.lp-calm-tag {
-  font-size: 12px;
-  font-weight: 500;
-  border-radius: 999px;
-  padding: 3px 10px;
-  justify-self: start;
-}
-
-.lp-noise-tag {
-  grid-column: 1 / -1;
-  color: #7a4634;
-  background: #f6e3d9;
-}
-
-/* אתר סרטונים, נקי: שמע בלבד */
-.lp-tracks {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-}
-
-.lp-tracks > div {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--accent);
-  background: var(--panel);
-  border: 1px solid var(--line-soft);
-  border-radius: 11px;
-  padding: 10px 12px;
-}
-
-.lp-tracks .bar {
-  flex: none;
-  background: var(--sage-line);
-}
-
-.lp-calm-tag {
-  align-self: flex-start;
-  color: var(--accent);
-  background: var(--accent-soft);
-}
-
-/* כלי AI */
-.lp-chat {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-}
-
-.lp-chat .bubble {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  width: 86%;
-  background: var(--panel);
-  border: 1px solid var(--line-soft);
-  border-radius: 13px;
-  padding: 10px;
-}
-
-.lp-chat .bubble.me {
-  align-self: flex-end;
-  width: 62%;
-  background: var(--panel-2);
-}
-
-.lp-chat .pic {
-  height: 62px;
-  border-radius: 9px;
-  background:
-    radial-gradient(circle at 76% 30%, #f3d27a 0 9px, transparent 10px),
-    linear-gradient(160deg, transparent 55%, var(--plum) 56%),
-    linear-gradient(200deg, transparent 50%, var(--clay) 51%),
-    linear-gradient(#bcd3e2, #dfe9ef);
-}
-
-.lp-chat .pic.hidden {
-  display: grid;
-  place-items: center;
-  font-style: normal;
-  font-size: 12.5px;
-  color: var(--muted);
-  background: var(--panel-2);
-  border: 1px dashed #cfccc3;
-}
-
-.lp-sim .bar.blur {
-  filter: blur(3px);
-  background: #b9b5aa;
-}
-
-/* אתר לא מוכר */
-.lp-popups {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-}
-
-.lp-popups .pop {
-  position: absolute;
-  font-size: 13px;
-  font-weight: 700;
-  color: #fff;
-  border-radius: 10px;
-  padding: 9px 14px;
-  box-shadow: 0 10px 24px -10px rgba(15, 41, 34, 0.5);
-}
-
-.lp-popups .p1 {
-  top: 46px;
-  inset-inline-start: 18px;
-  background: var(--clay);
-  transform: rotate(-4deg);
-}
-
-.lp-popups .p2 {
-  bottom: 22px;
-  inset-inline-end: 16px;
-  background: var(--plum);
-  transform: rotate(3deg);
-}
-
-.lp-held {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  text-align: center;
-  font-size: 14px;
-  line-height: 1.45;
-  color: var(--ink-2);
-}
-
-.lp-held-mark {
-  width: 46px;
-  height: 46px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.lp-sim-caption {
-  font-size: 16px;
-  color: var(--ink-2);
-  margin: 18px 0 0;
-}
-
-@media (max-width: 760px) {
-  .lp-sim-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .lp-pane-body {
-    min-height: 168px;
-  }
-
-  .lp-seg {
-    display: flex;
-  }
-
-  .lp .lp-seg button {
-    flex: 1;
-    padding-inline: 10px;
-    font-size: 14px;
+@media (max-width: 900px) {
+  .lp-split {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
 /* ─────────────────────────── הבעיה והפתרון: לשונית לכל קהל */
 
-.lp-gap-block {
-  margin-top: clamp(48px, 7vw, 88px);
-}
-
 .lp-gap-tabs {
-  display: inline-flex;
-  gap: 4px;
-  padding: 5px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--panel);
+  display: flex;
+  gap: 24px;
+  border-bottom: 1px solid var(--line);
 }
 
 .lp .lp-gap-tab {
-  --hover-bg: var(--panel-2);
-
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 500;
-  color: var(--ink-2);
-  border-radius: 999px;
-  padding: 9px 20px;
-  transition: background 0.25s, color 0.25s;
+  color: var(--muted);
+  padding: 10px 0;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+}
+
+.lp .lp-gap-tab:hover {
+  color: var(--ink);
 }
 
 .lp .lp-gap-tab.on {
-  --hover-bg: var(--accent-soft);
-
-  color: var(--accent);
-  background: var(--accent-soft);
+  color: var(--ink);
+  border-bottom-color: var(--aqua);
 }
 
 .lp-gap-pane {
-  padding-top: clamp(18px, 2.4vw, 28px);
+  padding-top: clamp(20px, 2.6vw, 32px);
 }
 
 .lp-gap-title {
-  font-size: clamp(18px, 1.8vw, 22px);
+  font-size: clamp(19px, 1.8vw, 23px);
   line-height: 1.35;
-  font-weight: 500;
+  font-weight: 400;
   color: var(--ink-2);
-  margin: 0 0 clamp(14px, 2vw, 22px);
-}
-
-.lp-gap-rows {
-  border: 1px solid var(--line);
-  border-radius: var(--lp-radius);
-  background: var(--panel);
-  overflow: hidden;
+  margin: 0 0 clamp(14px, 2vw, 24px);
 }
 
 /* בעיה מימין והפתרון שלה משמאל, באותה שורה */
 .lp-gap-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  gap: clamp(16px, 3vw, 48px);
+  padding-block: 15px;
   border-bottom: 1px solid var(--line-soft);
-  font-size: 15.5px;
-  line-height: 1.55;
+  line-height: 1.5;
 }
 
 .lp-gap-row:last-child {
   border-bottom: 0;
 }
 
-.lp-gap-row > span {
-  padding: 15px clamp(14px, 2vw, 24px);
-}
-
 .lp-gap-row.head {
-  font-size: 13.5px;
-  font-weight: 500;
+  font-size: 14.5px;
   color: var(--muted);
-  background: var(--panel-2);
-}
-
-.lp-gap-row.head > span {
-  padding-block: 10px;
+  padding-block: 0 9px;
+  border-bottom-color: var(--navy);
 }
 
 .lp-gap-problem {
@@ -1194,345 +505,192 @@ html:has(.lp) {
 }
 
 .lp-gap-answer {
-  color: var(--ink);
-  font-weight: 500;
-  background: color-mix(in srgb, var(--sage) 45%, transparent);
-}
-
-.lp-gap-row.head > span:last-child {
-  color: var(--accent);
-  background: var(--sage);
+  font-weight: 700;
 }
 
 /* בטלפון הפתרון יורד אל מתחת לבעיה, והכותרות של הטורים מיותרות */
 @media (max-width: 700px) {
   .lp-gap-row {
     grid-template-columns: 1fr;
+    gap: 3px;
   }
 
   .lp-gap-row.head {
     display: none;
   }
-
-  .lp-gap-row > span {
-    padding-block: 11px;
-  }
-
-  .lp-gap-tabs {
-    display: flex;
-  }
-
-  .lp .lp-gap-tab {
-    flex: 1;
-    padding-inline: 8px;
-  }
 }
 
-/* ───────────────────────────────────── יכולות: רשת Bento */
+/* ───────────────────────────────────── יכולות, כרשימה */
 
-.lp-bento {
+.lp-features {
+  margin: 0;
+}
+
+.lp-features > div {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: clamp(12px, 1.4vw, 18px);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 5fr);
+  gap: clamp(12px, 2.4vw, 36px);
+  padding-block: 20px;
+  border-top: 1px solid var(--line-soft);
 }
 
-.lp-tile {
-  display: flex;
-  flex-direction: column;
-  background: var(--ground);
-  border: 1px solid var(--line);
-  border-radius: var(--lp-radius);
-  padding: clamp(20px, 2.2vw, 28px);
-  transition: border-color 0.25s, transform 0.35s var(--ease), box-shadow 0.35s var(--ease);
+.lp-features > div:first-child {
+  border-top: 2px solid var(--navy);
 }
 
-.lp-tile:hover {
-  border-color: var(--sage-line);
-  transform: translateY(-2px);
-  box-shadow: 0 18px 40px -28px rgba(15, 41, 34, 0.35);
-}
-
-.lp-tile.wide {
-  grid-column: span 2;
-}
-
-.lp-tile.big {
-  grid-column: span 2;
-  grid-row: span 2;
-  background: var(--sage);
-  border-color: var(--sage-line);
-}
-
-.lp-tile.dark {
-  color: #f3f1ea;
-  background: var(--forest);
-  border-color: var(--forest);
-}
-
-.lp-tile-icon {
-  width: 42px;
-  height: 42px;
-  display: grid;
-  place-items: center;
-  border-radius: 13px;
-  color: var(--accent);
-  background: var(--accent-soft);
-  margin-bottom: 16px;
-}
-
-.lp-tile.big .lp-tile-icon {
-  background: var(--panel);
-}
-
-.lp-tile.dark .lp-tile-icon {
-  color: #d5e6dd;
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.lp-tile h3 {
-  font-family: var(--serif);
-  font-size: clamp(21px, 2vw, 26px);
-  line-height: 1.2;
+.lp-features dt {
+  font-size: 19px;
   font-weight: 700;
-  letter-spacing: -0.01em;
-  margin: 0 0 8px;
+  line-height: 1.35;
 }
 
-.lp-tile.big h3 {
-  font-size: clamp(26px, 2.8vw, 36px);
-}
-
-.lp-tile p {
-  font-size: 15.5px;
-  line-height: 1.7;
+.lp-features dd {
   color: var(--ink-2);
   margin: 0;
 }
 
-.lp-tile.dark p {
-  color: #c5d3cc;
-}
-
-/* האיור שבאריח הגדול: רשימת אתרים, שלושה מאושרים ואחד ממתין */
-.lp-art-list {
-  margin-top: auto;
-  padding-top: 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.lp-art-list > div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  font-family: var(--mono);
-  font-size: 13.5px;
-  background: var(--panel);
-  border: 1px solid var(--sage-line);
-  border-radius: 12px;
-  padding: 10px 14px;
-}
-
-.lp-art-list i {
-  font-family: "Heebo", sans-serif;
-  font-style: normal;
-  font-size: 12.5px;
-  color: var(--muted);
-}
-
-.lp-art-list i.ok {
-  width: 22px;
-  height: 22px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  color: #fff;
-  background: var(--safe);
-}
-
-.lp-art-list .wait {
-  border-style: dashed;
-  background: transparent;
-  color: var(--muted);
-}
-
-@media (max-width: 980px) {
-  .lp-bento {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  .lp-tile.big {
-    grid-row: auto;
-  }
-}
-
-@media (max-width: 620px) {
-  .lp-bento {
+@media (max-width: 560px) {
+  .lp-features > div {
     grid-template-columns: 1fr;
-  }
-
-  .lp-tile.wide,
-  .lp-tile.big {
-    grid-column: auto;
+    gap: 4px;
   }
 }
 
-/* ───────────────────────────── איך זה עובד: העיקרון והשלבים */
+/* ───────────────────────────── העיקרון: משטח כחול מלא */
 
-/* העיקרון הוא עוגן האמון של הדף, ולכן הוא הגוש הכהה היחיד בו */
 .lp-principle {
-  color: #f3f1ea;
-  background: var(--forest);
-  border-radius: clamp(22px, 3vw, 32px);
-  padding: clamp(28px, 5vw, 64px);
+  color: #fff;
+  background: var(--navy);
+  padding-block: clamp(48px, 7vw, 104px);
 }
 
-.lp-principle .lp-kicker {
-  color: #a9cdbd;
+.lp-principle-label {
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--aqua);
+  margin: 0 0 clamp(18px, 2.4vw, 30px);
 }
 
 .lp-rule {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: clamp(14px, 2vw, 24px);
-  margin-top: clamp(24px, 3.4vw, 44px);
+  gap: clamp(28px, 5vw, 88px);
 }
 
-.lp-rule-side {
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 18px;
-  padding: clamp(18px, 2.2vw, 28px);
-  background: rgba(255, 255, 255, 0.04);
-}
-
-.lp-rule-label {
-  display: inline-block;
-  font-size: 14px;
+.lp-rule-big {
+  font-size: clamp(38px, 5.6vw, 84px);
+  line-height: 1.05;
   font-weight: 700;
-  color: var(--forest);
-  background: #cfe3d8;
-  border-radius: 999px;
-  padding: 4px 13px;
-  margin-bottom: 14px;
+  letter-spacing: -0.03em;
+  margin: 0 0 clamp(16px, 2vw, 26px);
+  padding-bottom: clamp(16px, 2vw, 26px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.28);
 }
 
-.lp-rule-label.sand {
-  background: #ecdcb9;
-}
-
-.lp-rule-side p {
-  font-size: 16.5px;
-  line-height: 1.75;
-  color: #d3dfd9;
+.lp-rule p:not(.lp-rule-big) {
+  font-size: 18px;
+  line-height: 1.7;
+  color: #cfdaea;
+  max-width: 44ch;
   margin: 0;
 }
 
-.lp-steps-head {
-  margin: clamp(48px, 7vw, 88px) 0 clamp(20px, 3vw, 32px);
+@media (max-width: 780px) {
+  .lp-rule {
+    grid-template-columns: 1fr;
+  }
 }
 
+/* ─────────────────────────────────────────────── שלבים */
+
+/* אחרי המשטח הכחול אין צורך בקו מפריד */
+.lp-principle + .lp-section > .lp-wrap::before {
+  border-top: 0;
+}
+
+/* רצף אמיתי, ולכן ממוספר. המספר נוצר ב-CSS מתוך סדר הרשימה */
 .lp-steps {
   list-style: none;
+  counter-reset: step;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: clamp(20px, 3vw, 44px);
+  gap: clamp(20px, 3.4vw, 56px);
   margin: 0;
   padding: 0;
 }
 
 .lp-steps li {
-  border-top: 1px solid var(--ink);
-  padding-top: 18px;
+  counter-increment: step;
+  border-top: 2px solid var(--navy);
+  padding-top: 14px;
 }
 
-.lp-step-num {
-  font-family: var(--serif);
-  font-size: clamp(44px, 5vw, 64px);
-  line-height: 1;
-  font-weight: 500;
-  color: var(--accent);
-  margin-bottom: 14px;
+.lp-steps li::before {
+  content: counter(step);
+  display: block;
+  font-size: clamp(40px, 4.4vw, 60px);
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  margin-bottom: 10px;
 }
 
-.lp-steps h4 {
-  font-size: 19px;
+.lp-steps h3 {
+  font-size: 20px;
   font-weight: 700;
   line-height: 1.3;
-  margin: 0 0 8px;
+  margin: 0 0 6px;
 }
 
 .lp-steps p {
-  font-size: 15.5px;
-  line-height: 1.7;
   color: var(--ink-2);
   margin: 0;
 }
 
-@media (max-width: 760px) {
-  .lp-rule,
+@media (max-width: 780px) {
   .lp-steps {
     grid-template-columns: 1fr;
   }
 }
 
-/* ─────────────────────────────────────────── מחירון */
+/* ─────────────────────────── מחירון: משטח טורקיז מלא */
 
-.lp-price-card {
-  width: min(420px, 100%);
-  margin-inline: auto;
-  text-align: center;
-  background: var(--ground);
-  border: 1px solid var(--line);
-  border-radius: clamp(22px, 3vw, 28px);
-  padding: clamp(28px, 4vw, 48px);
+.lp-pricing {
+  background: var(--aqua);
+  padding-block: clamp(48px, 7vw, 104px);
 }
 
-/*
- * המחיר שאחרי חודש הניסיון יושב לצד מנוי הניסיון במסך רחב, ויורד
- * אל מתחתיו במסך צר.
- */
-.lp-price-card.with-plans {
-  width: min(820px, 100%);
+.lp-pricing + .lp-section > .lp-wrap::before {
+  border-top: 0;
+}
+
+.lp-price {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: center;
-  gap: clamp(24px, 4vw, 56px);
-}
-
-.lp-price-name {
-  font-size: 14.5px;
-  font-weight: 500;
-  color: var(--accent);
+  grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+  gap: clamp(28px, 5vw, 88px);
+  align-items: end;
 }
 
 .lp-price-amount {
-  font-family: var(--serif);
-  font-size: clamp(36px, 4.6vw, 54px);
-  line-height: 1.15;
+  font-size: clamp(52px, 9vw, 136px);
+  line-height: 0.98;
   font-weight: 700;
-  letter-spacing: -0.02em;
-  margin: 6px 0 12px;
+  letter-spacing: -0.04em;
+  margin: 0 0 clamp(14px, 2vw, 24px);
 }
 
 .lp-price-trial p {
+  font-size: 19px;
+  max-width: 40ch;
+  margin: 0 0 28px;
+}
+
+.lp-price-after h3 {
   font-size: 16px;
-  color: var(--ink-2);
-  margin: 0 0 24px;
-}
-
-.lp-price-after {
-  border-inline-start: 1px solid var(--line);
-  padding-inline-start: clamp(24px, 4vw, 56px);
-  text-align: start;
-}
-
-.lp-price-after-head {
-  font-size: 14px;
   font-weight: 500;
-  color: var(--muted);
-  margin-bottom: 8px;
+  margin: 0;
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--navy);
 }
 
 .lp-price-after ul {
@@ -1545,65 +703,28 @@ html:has(.lp) {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  font-size: 16px;
-  color: var(--ink-2);
-  padding: 11px 0;
-  border-bottom: 1px solid var(--line-soft);
-}
-
-.lp-price-after li:last-child {
-  border-bottom: 0;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(6, 35, 69, 0.28);
 }
 
 .lp-price-after li b {
-  color: var(--ink);
   font-weight: 700;
   white-space: nowrap;
 }
 
-@media (max-width: 700px) {
-  .lp-price-card.with-plans {
+@media (max-width: 780px) {
+  .lp-price {
     grid-template-columns: 1fr;
-  }
-
-  .lp-price-after {
-    border-inline-start: 0;
-    padding-inline-start: 0;
-    border-top: 1px solid var(--line);
-    padding-top: 18px;
   }
 }
 
 /* ─────────────────────────────── שאלות ותשובות */
 
-/* בדף הבית: הכותרת בטור צר מימין, והשאלות בטור רחב לצידה */
-.lp-faq-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-  gap: clamp(24px, 5vw, 80px);
-  align-items: start;
-}
-
-.lp-faq-grid .lp-head {
-  position: sticky;
-  top: 100px;
-  margin-bottom: 0;
-}
-
-@media (max-width: 860px) {
-  .lp-faq-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .lp-faq-grid .lp-head {
-    position: static;
-  }
-}
-
 /*
- * רשימת השאלות עצמה משותפת לדף הבית ולאזור האישי (FaqList), ולכן
- * הכללים שלה אינם תלויים ב-.lp וכל הצבעים בה באים מהטוקנים: בהירים
- * כאן, כהים שם.
+ * רשימת השאלות משותפת לדף הבית ולאזור האישי (FaqList). הכללים
+ * הראשונים אינם תלויים ב-.lp וכל הצבעים בהם באים מהטוקנים, כך שהם
+ * משרתים את האזור האישי הכהה. מתחתם, בתוך .lp, הרשימה מאבדת את
+ * המסגרות והופכת לשורות שביניהן קו.
  */
 .lp-faq-list {
   display: flex;
@@ -1614,9 +735,8 @@ html:has(.lp) {
 .lp-q {
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 12px;
   overflow: hidden;
-  transition: border-color 0.2s;
 }
 
 .lp-q:hover,
@@ -1633,7 +753,7 @@ html:has(.lp) {
 .lp-q h3 button,
 .lp-q h4 button {
   font: inherit;
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 500;
   line-height: 1.5;
   color: var(--ink);
@@ -1642,7 +762,7 @@ html:has(.lp) {
   background: transparent;
   border: 0;
   border-radius: 0;
-  padding: 16px 20px;
+  padding: 14px 16px;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -1659,7 +779,7 @@ html:has(.lp) {
 .lp-q-mark {
   flex: none;
   color: var(--muted);
-  transition: transform 0.25s;
+  transition: transform 0.2s;
 }
 
 .lp-q.open .lp-q-mark {
@@ -1668,13 +788,13 @@ html:has(.lp) {
 }
 
 .lp-a {
-  padding: 0 20px 16px;
+  padding: 0 16px 14px;
   cursor: pointer;
 }
 
 .lp-a p {
-  font-size: 15px;
-  line-height: 1.75;
+  font-size: 14.5px;
+  line-height: 1.7;
   color: var(--ink-2);
   margin: 0 0 8px;
 }
@@ -1683,32 +803,77 @@ html:has(.lp) {
   margin-bottom: 0;
 }
 
+/* בדף הבית: שורות ולא תיבות */
+.lp .lp-faq-list {
+  gap: 0;
+  border-top: 2px solid var(--navy);
+}
+
+.lp .lp-q {
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+
+.lp .lp-q h4 button {
+  font-size: 19px;
+  padding: 18px 0;
+}
+
+.lp .lp-a {
+  padding: 0 0 20px;
+  max-width: 68ch;
+}
+
+.lp .lp-a p {
+  font-size: 17px;
+}
+
 /* ──────────────────────────────────────── יצירת קשר */
 
-.lp-contact {
-  display: grid;
-  grid-template-columns: 1.5fr 1fr;
-  gap: clamp(24px, 4vw, 64px);
-  align-items: start;
+.lp-contact-lead {
+  color: var(--ink-2);
+  margin: -14px 0 28px;
+}
+
+.lp-contact-info {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 32px;
+}
+
+.lp-contact-label {
+  font-size: 14.5px;
+  color: var(--muted);
+}
+
+.lp-contact-info a,
+.lp-contact-info span {
+  font-size: 19px;
+  font-weight: 500;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.lp-contact-info a:hover {
+  text-decoration: underline;
+  text-underline-offset: 5px;
 }
 
 .lp-form {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
-  gap: 16px 14px;
-  background: var(--ground);
-  border: 1px solid var(--line);
-  border-radius: var(--lp-radius);
-  padding: clamp(20px, 2.6vw, 32px);
+  gap: 18px 14px;
 }
 
 .lp-form label {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
-  color: var(--ink-2);
 }
 
 .lp-form-wide,
@@ -1719,23 +884,22 @@ html:has(.lp) {
 .lp-form input,
 .lp-form textarea {
   font: inherit;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 400;
   color: var(--ink);
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 11px 14px;
+  background: #fff;
+  border: 1px solid #9aa7b8;
+  border-radius: 6px;
+  padding: 11px 13px;
   width: 100%;
   resize: vertical;
-  transition: border-color 0.2s, box-shadow 0.2s;
 }
 
 .lp-form input:focus-visible,
 .lp-form textarea:focus-visible {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  outline: 2px solid var(--navy);
+  outline-offset: 0;
+  border-color: var(--navy);
 }
 
 /* מלכודת לבוטים: מחוץ למסך, ולא display:none שבוטים מזהים */
@@ -1748,7 +912,6 @@ html:has(.lp) {
 }
 
 .lp-form-error {
-  font-size: 15px;
   color: var(--bad-text);
   margin: 0;
 }
@@ -1759,11 +922,14 @@ html:has(.lp) {
 
 .lp-form-done {
   display: block;
+  border-top: 2px solid var(--navy);
+  padding-top: 18px;
 }
 
 .lp-form-done h4 {
-  font-family: var(--serif);
-  font-size: 24px;
+  font-size: 26px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
   margin: 0 0 6px;
 }
 
@@ -1772,34 +938,7 @@ html:has(.lp) {
   color: var(--ink-2);
 }
 
-.lp-contact-info {
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
-  font-size: 18px;
-}
-
-.lp-contact-label {
-  font-size: 14px;
-  color: var(--muted);
-  margin-bottom: 2px;
-}
-
-.lp-contact-info a,
-.lp-contact-info span {
-  color: var(--ink);
-  font-weight: 500;
-  text-decoration: none;
-}
-
-.lp-contact-info a:hover {
-  color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
-@media (max-width: 760px) {
-  .lp-contact,
+@media (max-width: 620px) {
   .lp-form {
     grid-template-columns: 1fr;
   }
@@ -1808,10 +947,10 @@ html:has(.lp) {
 /* ─────────────────────────────────────────── תחתית */
 
 .lp-footer {
-  padding-block: 28px;
+  border-top: 1px solid var(--line);
+  padding-block: 26px;
 }
 
-/* במסך שאינו רחב, ריפוד בצד ההתחלה: שם יושב כפתור הנגישות הצף */
 .lp-footer-row {
   display: flex;
   flex-wrap: wrap;
@@ -1820,7 +959,8 @@ html:has(.lp) {
   gap: 14px 24px;
 }
 
-@media (max-width: 1300px) {
+/* במסך שאינו רחב, ריפוד בצד ההתחלה: שם יושב כפתור הנגישות הצף */
+@media (max-width: 1400px) {
   .lp-footer-row {
     padding-inline-start: calc(var(--lp-pad) + 48px);
   }
@@ -1828,88 +968,46 @@ html:has(.lp) {
 
 .lp-legal {
   display: flex;
-  gap: 22px;
-  font-size: 14.5px;
+  gap: 24px;
+  font-size: 15px;
 }
 
 .lp-legal a {
   color: var(--ink-2);
   text-decoration: underline;
   text-underline-offset: 4px;
-  text-decoration-color: #c9c6bd;
 }
 
 .lp-legal a:hover {
   color: var(--ink);
-  text-decoration-color: currentColor;
-}
-
-/* ─────────────────────────────────────── גילוי בגלילה */
-
-/*
- * המחלקה lp-pre מתווספת ב-JavaScript רק למה שמתחת לקצה המסך, ומוסרת
- * כשמגיעים אליו. בלי JavaScript שום דבר אינו מוסתר.
- */
-.lp [data-reveal] {
-  transition: opacity 0.7s var(--ease), translate 0.7s var(--ease),
-    border-color 0.25s, transform 0.35s var(--ease), box-shadow 0.35s var(--ease);
-}
-
-.lp [data-reveal].lp-pre {
-  opacity: 0;
-  translate: 0 18px;
 }
 
 /* ══════════════════════════════════════════ נגישות */
 
 /*
  * ניגודיות גבוהה. styles.css מחליף את הטוקנים ברמת המסמך, אבל הדף
- * מגדיר אותם מחדש ב-.lp, ולכן הוא צריך גרסה משלו: שחור על לבן,
- * קווים כהים, ובלי כתמי הצבע שברקע.
+ * מגדיר אותם מחדש ב-.lp, ולכן הוא צריך גרסה משלו: שחור על לבן.
  */
 html.a11y-contrast .lp {
-  --ground: #fff;
-  --panel: #fff;
-  --panel-2: #f2f2f2;
+  --navy: #000;
   --line: #000;
   --line-soft: #555;
   --ink: #000;
   --ink-2: #000;
   --muted: #1c1c1c;
-  --accent: #063b2d;
-  --accent-soft: #e2efe9;
-  --brand: #063b2d;
-  --sage: #fff;
-  --sage-line: #000;
-  --sand: #fff;
-  --sand-ink: #3d2d08;
-  --forest: #000;
+  --faint: #595959;
+  --accent: #000;
+  --brand: #000;
 }
 
-html.a11y-contrast .lp-hero::before,
-html.a11y-contrast .lp-hero::after {
-  display: none;
-}
-
-html.a11y-contrast .lp-who-card {
-  border: 1px solid #000;
-}
-
-html.a11y-contrast .lp-rule-side p,
-html.a11y-contrast .lp-tile.dark p {
+html.a11y-contrast .lp-rule p:not(.lp-rule-big) {
   color: #fff;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lp [data-reveal],
-  .lp-tile,
-  .lp-pane-body > *,
-  .lp-q,
-  .lp-q-mark {
+  .lp-word,
+  .lp-q-mark,
+  .lp .lp-btn {
     transition: none;
-  }
-
-  .lp-tile:hover {
-    transform: none;
   }
 }

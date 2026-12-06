@@ -4,17 +4,17 @@
  * דפי HTML רגילים ולא מסכים של האפליקציה: הם צריכים להיקרא גם בלי
  * JavaScript, גם בקורא מסך, וגם בידי הסורק של Google שבודק את
  * הקישורים במסך ההסכמה. הצבעים והגופנים זהים לאלה של דף הבית:
- * רקע בהיר, ירוק יער, וכותרות ב-Frank Ruhl Libre.
+ * לבן, כחול כהה, ו-IBM Plex Sans Hebrew.
  */
 
 :root {
-  --ground: #f9f8f6;
+  --ground: #ffffff;
   --panel: #ffffff;
-  --line: #e5e3dd;
-  --ink: #0f2922;
-  --ink-2: #3e534c;
-  --muted: #5c6e68;
-  --brand: #1f5c4a;
+  --line: #d3dae3;
+  --ink: #062345;
+  --ink-2: #3a4d68;
+  --muted: #5f6f85;
+  --brand: #062345;
 }
 
 * {
@@ -29,7 +29,7 @@ body {
   margin: 0;
   background: var(--ground);
   color: var(--ink);
-  font-family: "Heebo", "Segoe UI", Arial, sans-serif;
+  font-family: "IBM Plex Sans Hebrew", "Heebo", "Segoe UI", Arial, sans-serif;
   font-size: 17px;
   line-height: 1.75;
 }
@@ -41,7 +41,7 @@ a {
 }
 
 a:hover {
-  color: #0f2922;
+  color: #0d3a6e;
 }
 
 a:focus-visible {
@@ -117,9 +117,8 @@ main {
 }
 
 h1 {
-  font-family: "Frank Ruhl Libre", "Heebo", serif;
-  letter-spacing: -0.02em;
-  font-size: 38px;
+  letter-spacing: -0.025em;
+  font-size: 40px;
   line-height: 1.25;
   margin: 0 0 6px;
 }

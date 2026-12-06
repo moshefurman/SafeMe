@@ -3522,8 +3522,8 @@ button.tk-quote span { overflow: hidden; text-overflow: ellipsis; white-space: n
 
 /*
  * כניסה, הרשמה, איפוס סיסמה, השלמת כניסה מ-Google ודף הנאמן נראים
- * כמו דף הבית: רקע בהיר, ירוק יער, כותרות ב-Frank Ruhl Libre. מי
- * שלוחץ "פתיחת חשבון" בדף הבית נשאר באותו עולם עד שנכנס.
+ * כמו דף הבית: לבן, הכחול הכהה והטורקיז של הלוגו, ו-IBM Plex Sans
+ * Hebrew. מי שלוחץ "פתיחת חשבון" בדף הבית נשאר באותו עולם עד שנכנס.
  *
  * כמו בדף הבית, הטוקנים מוגדרים מחדש בתוך המכל, כך שכל מה שבפנים
  * מקבל אותם בלי כללים נפרדים. מה שמופיע כאן מעבר לטוקנים הוא רק
@@ -3533,93 +3533,99 @@ button.tk-quote span { overflow: hidden; text-overflow: ellipsis; white-space: n
  * מובילים אל מרכז הניהול הכהה, והבהוב בהיר לפניו היה מפריע.
  */
 .auth-light {
-  --ground: #f9f8f6;
+  --ground: #f1f4f7;
   --panel: #ffffff;
-  --panel-2: #f3f1ec;
-  --line: #dcd9d1;
-  --line-soft: #eeece6;
+  --panel-2: #f1f4f7;
+  --line: #c3ccd8;
+  --line-soft: #e4e9ef;
 
-  --ink: #0f2922;
-  --ink-2: #3e534c;
-  --muted: #5c6e68;
+  --ink: #062345;
+  --ink-2: #3a4d68;
+  --muted: #5f6f85;
 
-  --accent: #1f5c4a;
-  --accent-soft: #e6efea;
+  --accent: #062345;
+  --accent-soft: #e2f5f6;
 
-  --safe-text: #24684b;
-  --bad-text: #a8402f;
+  --safe-text: #17694a;
+  --bad-text: #a3312a;
 
   background: var(--ground);
   color: var(--ink);
+  font-family: "IBM Plex Sans Hebrew", "Heebo", "Segoe UI", Arial, sans-serif;
 }
 
 html:has(.auth-light) body {
-  background: #f9f8f6;
+  background: #f1f4f7;
 }
 
 .auth-light .auth-card {
   max-width: 400px;
-  border-radius: 22px;
-  padding: 34px 30px;
-  box-shadow:
-    0 1px 2px rgba(15, 41, 34, 0.04),
-    0 24px 60px -30px rgba(15, 41, 34, 0.22);
+  border: 0;
+  border-top: 4px solid #72d3da;
+  border-radius: 0;
+  padding: 32px 30px;
 }
 
 .auth-light .auth-card h1 {
-  font-family: "Frank Ruhl Libre", "Heebo", serif;
-  font-size: 28px;
-  line-height: 1.2;
-  letter-spacing: -0.015em;
+  font-size: 30px;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
 }
 
 .auth-light button {
-  border-radius: 999px;
+  border-radius: 6px;
 }
 
 .auth-light button:hover:not(:disabled) {
   background: var(--panel-2);
-  border-color: #bdb9ae;
+  border-color: #8f9cae;
 }
 
 .auth-light button.primary {
-  background: #0f2922;
-  border-color: #0f2922;
-  color: #f9f8f6;
+  background: #062345;
+  border-color: #062345;
+  color: #fff;
 }
 
 .auth-light button.primary:hover:not(:disabled) {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: #0d3a6e;
+  border-color: #0d3a6e;
 }
 
 .auth-light input,
 .auth-light select {
   background: var(--panel);
-  border-radius: 12px;
-  font-size: 15px;
+  border-color: #9aa7b8;
+  border-radius: 6px;
+  font-size: 16px;
 }
 
 .auth-light .field label {
-  font-size: 13.5px;
-  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
 }
 
 .auth-light .error {
-  background: #fbeeea;
-  border-color: #e6bcb1;
-  color: #8f3323;
-  border-radius: 12px;
+  background: #fbecea;
+  border-color: #e3b3ae;
+  color: #8c2a23;
+  border-radius: 6px;
 }
 
 .auth-light .notice {
-  border-color: #c9dcd2;
-  color: #1f5c4a;
-  border-radius: 12px;
+  border-color: #9fd9de;
+  color: #062345;
+  border-radius: 6px;
 }
 
 .auth-light .field-note.bad {
   color: var(--bad-text);
+}
+
+.auth-light .auth-back {
+  background: #fff;
+  border-color: #062345;
 }
 
 .auth-light .auth-back:hover:not(:disabled),
@@ -3627,8 +3633,10 @@ html:has(.auth-light) body {
   background: var(--accent-soft);
 }
 
-.auth-light .google-btn {
-  border-radius: 999px;
+/* קישור בצורת כפתור נשאר בלי רקע גם במעבר עכבר */
+.auth-light .link:hover:not(:disabled) {
+  background: none;
+  border-color: transparent;
 }
 
 html.a11y-contrast .auth-light {
@@ -3640,12 +3648,10 @@ html.a11y-contrast .auth-light {
   --ink: #000;
   --ink-2: #000;
   --muted: #1c1c1c;
-  --accent: #063b2d;
-  --accent-soft: #e2efe9;
+  --accent: #000;
+  --accent-soft: #e2f5f6;
 }
 
-/* קישור בצורת כפתור נשאר בלי רקע גם במעבר עכבר */
-.auth-light .link:hover:not(:disabled) {
-  background: none;
-  border-color: transparent;
+html.a11y-contrast .auth-light .auth-card {
+  border: 1px solid #000;
 }
