@@ -3,13 +3,10 @@
  *
  * ── הצורה ──────────────────────────────────────────────────
  *
- * שלושה צבעים, כולם מהלוגו: לבן, הכחול הכהה של האריח והטורקיז של
- * המגן. גופן אחד, IBM Plex Sans Hebrew, בשלושה משקלים. אין כרטיסים,
- * אין צללים, אין מעברי צבע ואין אייקונים: המבנה נבנה מגודל האותיות,
- * מקווים דקים ומשני משטחי צבע מלאים (העיקרון והמחירון).
- *
- * הדבר היחיד שמושך את העין הוא "קיר המילים" שבראש הדף. כל השאר
- * שקט בכוונה.
+ * דף שגרתי ושקט, בצבעי הלוגו: לבן, הכחול הכהה והטורקיז. גופן אחד,
+ * IBM Plex Sans Hebrew. כל המקטעים באותה פריסה ובאותו רוחב: כותרת
+ * ממורכזת ומתחתיה התוכן, ורקע שמתחלף בין לבן לאפור בהיר. בראש הדף
+ * צילום מסך של מרכז הניהול, והוא התמונה היחידה בדף.
  *
  * ── טוקנים ─────────────────────────────────────────────────
  *
@@ -30,21 +27,20 @@
 
   --ground: #ffffff;
   --panel: #ffffff;
-  --panel-2: #f1f4f7;
+  --panel-2: #f4f6f9;
   --line: #d3dae3;
   --line-soft: #e4e9ef;
 
   --ink: #062345;
   --ink-2: #3a4d68;
   --muted: #5f6f85;
-  --faint: #b4bdc9;
 
   --accent: #062345;
   --accent-soft: #e2f5f6;
   --brand: #062345;
   --bad-text: #a3312a;
 
-  --lp-max: 1240px;
+  --lp-max: 1120px;
   --lp-pad: clamp(20px, 4vw, 48px);
 
   min-height: 100vh;
@@ -223,132 +219,98 @@ html:has(.lp) {
   }
 }
 
-/* ─────────────────────────────────────────────── גיבור */
+/* ─────────────────────────────────────────────── ראש הדף */
 
 .lp-hero {
-  padding-block: clamp(36px, 6vw, 88px) clamp(48px, 7vw, 104px);
+  text-align: center;
+  padding-block: clamp(40px, 6vw, 80px) clamp(48px, 6vw, 88px);
 }
 
 .lp-h1 {
-  font-size: clamp(36px, 6.3vw, 92px);
-  line-height: 1.04;
+  font-size: clamp(30px, 4vw, 48px);
+  line-height: 1.2;
   font-weight: 700;
-  letter-spacing: -0.03em;
-  margin: 0 0 clamp(32px, 5vw, 72px);
-}
-
-/* הטקסט והכפתור בטור צר מימין, וקיר המילים בטור הרחב שלצידו */
-.lp-hero-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
-  gap: clamp(28px, 5vw, 88px);
-  align-items: start;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  max-width: 30ch;
+  margin: 0 auto 20px;
 }
 
 .lp-lead {
-  font-size: clamp(17px, 1.45vw, 20px);
+  font-size: clamp(17px, 1.5vw, 19px);
   line-height: 1.7;
   color: var(--ink-2);
-  margin: 0 0 28px;
+  text-wrap: pretty;
+  max-width: 62ch;
+  margin: 0 auto 28px;
 }
 
 .lp-fine {
   font-size: 14.5px;
   color: var(--muted);
-  margin: 16px 0 0;
+  margin: 14px 0 0;
 }
 
-/* ───────────────────────────────────────── קיר המילים */
-
-.lp-wall-block {
-  border-top: 2px solid var(--navy);
+/* צילום המסך: מסגרת דקה, וחיתוך מלמטה כדי שייראה ראש המסך בלבד */
+.lp-shot {
+  margin: clamp(36px, 5vw, 64px) 0 0;
 }
 
-.lp-switch {
-  display: flex;
-  gap: 24px;
-  border-bottom: 1px solid var(--line);
+.lp-shot-frame {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #0f1722;
+  box-shadow: 0 24px 48px -28px rgba(6, 35, 69, 0.45);
 }
 
-.lp .lp-switch button {
-  font-size: 15.5px;
-  font-weight: 500;
-  color: var(--muted);
-  padding: 13px 0 11px;
-  border-bottom: 3px solid transparent;
-  margin-bottom: -1px;
-}
-
-.lp .lp-switch button:hover {
-  color: var(--ink);
-}
-
-.lp .lp-switch button.on {
-  color: var(--ink);
-  border-bottom-color: var(--aqua);
-}
-
-.lp-wall {
-  font-size: clamp(25px, 3.3vw, 47px);
-  line-height: 1.38;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  margin: clamp(16px, 2vw, 26px) 0;
-}
-
-.lp-word {
-  white-space: nowrap;
-  transition: color 0.3s;
-}
-
-.lp-word small {
-  display: none;
-  font-size: max(12px, 0.34em);
-  font-weight: 500;
-  letter-spacing: 0;
-  vertical-align: 0.55em;
-  color: var(--ink-2);
-  margin-inline-start: 0.3em;
-}
-
-.lp-word .lp-sr {
-  display: none;
-}
-
-/* מסונן: מה שאינו ברשימה מחוק ודהוי */
-.lp-wall.clean .lp-word.shut {
-  color: var(--faint);
-  text-decoration: line-through;
-  text-decoration-thickness: 0.06em;
-}
-
-.lp-wall.clean .lp-word.shut .lp-sr {
+.lp-shot img {
   display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2480 / 1400;
+  object-fit: cover;
+  object-position: top;
 }
 
-/* נפתח בהגבלה: סימון טורקיז, כמו מדגיש, וההגבלה כתובה לצידו */
-.lp-wall.clean .lp-word.part .lp-mark {
-  background: linear-gradient(transparent 56%, var(--aqua) 56%, var(--aqua) 92%, transparent 92%);
-}
-
-.lp-wall.clean .lp-word.part small {
-  display: inline;
-}
-
-.lp-wall-caption {
-  font-size: 15px;
+.lp-shot figcaption {
+  font-size: 14.5px;
   color: var(--muted);
-  margin: 0;
+  margin-top: 14px;
 }
 
-@media (max-width: 900px) {
-  .lp-hero-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
+@media (max-width: 560px) {
   .lp .lp-btn.big {
     width: 100%;
   }
+}
+
+/* ───────────────────────────────────────── מקטעים וכותרות */
+
+.lp-section {
+  padding-block: clamp(48px, 6vw, 88px);
+}
+
+.lp-section.tint {
+  background: var(--panel-2);
+}
+
+.lp-h2 {
+  font-size: clamp(26px, 2.8vw, 34px);
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-align: center;
+  margin: 0 0 clamp(28px, 3.4vw, 44px);
+}
+
+.lp-h3 {
+  font-size: clamp(20px, 1.9vw, 24px);
+  line-height: 1.35;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  margin: 0 0 12px;
 }
 
 /* ───────────────────────────────── שני הקהלים: משרד ובית */
@@ -356,88 +318,17 @@ html:has(.lp) {
 .lp-who-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-}
-
-.lp-who-grid article {
-  border-top: 1px solid var(--line);
-  padding-block: clamp(28px, 4vw, 56px);
-}
-
-.lp-who-grid article:first-child {
-  padding-inline-end: clamp(20px, 4vw, 64px);
-  border-inline-end: 1px solid var(--line);
-}
-
-.lp-who-grid article:last-child {
-  padding-inline-start: clamp(20px, 4vw, 64px);
+  gap: clamp(28px, 5vw, 72px);
 }
 
 .lp-who-grid p {
   color: var(--ink-2);
-  max-width: 56ch;
   margin: 0;
 }
 
 @media (max-width: 780px) {
   .lp-who-grid {
     grid-template-columns: 1fr;
-  }
-
-  .lp-who-grid article:first-child {
-    padding-inline-end: 0;
-    border-inline-end: 0;
-  }
-
-  .lp-who-grid article:last-child {
-    padding-inline-start: 0;
-  }
-}
-
-/* ───────────────────────────────────────── מקטעים וכותרות */
-
-/* הקו שמעל כל מקטע יושב על גוש פנימי, כדי שיימתח לרוחב התוכן בלבד */
-.lp-section > .lp-wrap::before {
-  content: "";
-  display: block;
-  border-top: 1px solid var(--line);
-  margin-bottom: clamp(44px, 6vw, 88px);
-}
-
-.lp-section > .lp-wrap {
-  padding-bottom: clamp(44px, 6vw, 88px);
-}
-
-.lp-section > .lp-split::before {
-  grid-column: 1 / -1;
-}
-
-.lp-h2 {
-  font-size: clamp(28px, 3.3vw, 46px);
-  line-height: 1.12;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  margin: 0 0 clamp(22px, 3vw, 40px);
-}
-
-.lp-h3 {
-  font-size: clamp(22px, 2.3vw, 30px);
-  line-height: 1.22;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  margin: 0 0 16px;
-}
-
-/* כותרת בטור צר מימין, והתוכן בטור הרחב שלצידה */
-.lp-split {
-  display: grid;
-  grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
-  column-gap: clamp(20px, 5vw, 88px);
-  align-items: start;
-}
-
-@media (max-width: 900px) {
-  .lp-split {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -520,28 +411,20 @@ html:has(.lp) {
   }
 }
 
-/* ───────────────────────────────────── יכולות, כרשימה */
+/* ───────────────────────────────────── יכולות */
 
 .lp-features {
-  margin: 0;
-}
-
-.lp-features > div {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 5fr);
-  gap: clamp(12px, 2.4vw, 36px);
-  padding-block: 20px;
-  border-top: 1px solid var(--line-soft);
-}
-
-.lp-features > div:first-child {
-  border-top: 2px solid var(--navy);
+  grid-template-columns: repeat(3, 1fr);
+  gap: clamp(24px, 3vw, 40px) clamp(24px, 4vw, 56px);
+  margin: 0;
 }
 
 .lp-features dt {
   font-size: 19px;
   font-weight: 700;
   line-height: 1.35;
+  margin-bottom: 6px;
 }
 
 .lp-features dd {
@@ -549,64 +432,19 @@ html:has(.lp) {
   margin: 0;
 }
 
-@media (max-width: 560px) {
-  .lp-features > div {
-    grid-template-columns: 1fr;
-    gap: 4px;
+@media (max-width: 900px) {
+  .lp-features {
+    grid-template-columns: 1fr 1fr;
   }
 }
 
-/* ───────────────────────────── העיקרון: משטח כחול מלא */
-
-.lp-principle {
-  color: #fff;
-  background: var(--navy);
-  padding-block: clamp(48px, 7vw, 104px);
-}
-
-.lp-principle-label {
-  font-size: 17px;
-  font-weight: 500;
-  color: var(--aqua);
-  margin: 0 0 clamp(18px, 2.4vw, 30px);
-}
-
-.lp-rule {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: clamp(28px, 5vw, 88px);
-}
-
-.lp-rule-big {
-  font-size: clamp(38px, 5.6vw, 84px);
-  line-height: 1.05;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  margin: 0 0 clamp(16px, 2vw, 26px);
-  padding-bottom: clamp(16px, 2vw, 26px);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.28);
-}
-
-.lp-rule p:not(.lp-rule-big) {
-  font-size: 18px;
-  line-height: 1.7;
-  color: #cfdaea;
-  max-width: 44ch;
-  margin: 0;
-}
-
-@media (max-width: 780px) {
-  .lp-rule {
+@media (max-width: 560px) {
+  .lp-features {
     grid-template-columns: 1fr;
   }
 }
 
 /* ─────────────────────────────────────────────── שלבים */
-
-/* אחרי המשטח הכחול אין צורך בקו מפריד */
-.lp-principle + .lp-section > .lp-wrap::before {
-  border-top: 0;
-}
 
 /* רצף אמיתי, ולכן ממוספר. המספר נוצר ב-CSS מתוך סדר הרשימה */
 .lp-steps {
@@ -614,83 +452,98 @@ html:has(.lp) {
   counter-reset: step;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: clamp(20px, 3.4vw, 56px);
+  gap: clamp(24px, 4vw, 56px);
   margin: 0;
   padding: 0;
 }
 
 .lp-steps li {
   counter-increment: step;
-  border-top: 2px solid var(--navy);
-  padding-top: 14px;
 }
 
 .lp-steps li::before {
   content: counter(step);
-  display: block;
-  font-size: clamp(40px, 4.4vw, 60px);
-  line-height: 1.1;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-size: 17px;
   font-weight: 700;
-  letter-spacing: -0.03em;
-  margin-bottom: 10px;
+  color: #fff;
+  background: var(--navy);
+  margin-bottom: 14px;
 }
 
-.lp-steps h3 {
-  font-size: 20px;
+.lp-steps h3,
+.lp-rule h3 {
+  font-size: 19px;
   font-weight: 700;
-  line-height: 1.3;
+  line-height: 1.35;
   margin: 0 0 6px;
 }
 
-.lp-steps p {
+.lp-steps p,
+.lp-rule p {
   color: var(--ink-2);
   margin: 0;
 }
 
+/* העיקרון: שני טורים בתיבה אחת, מתחת לשלבים */
+.lp-rule {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(24px, 4vw, 56px);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: clamp(22px, 3vw, 36px);
+  margin-top: clamp(36px, 4vw, 56px);
+}
+
 @media (max-width: 780px) {
-  .lp-steps {
+  .lp-steps,
+  .lp-rule {
     grid-template-columns: 1fr;
   }
 }
 
-/* ─────────────────────────── מחירון: משטח טורקיז מלא */
-
-.lp-pricing {
-  background: var(--aqua);
-  padding-block: clamp(48px, 7vw, 104px);
-}
-
-.lp-pricing + .lp-section > .lp-wrap::before {
-  border-top: 0;
-}
+/* ─────────────────────────────────────────── מחירון */
 
 .lp-price {
-  display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
-  gap: clamp(28px, 5vw, 88px);
-  align-items: end;
+  text-align: center;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  max-width: 640px;
+  margin-inline: auto;
+  padding: clamp(26px, 4vw, 44px);
 }
 
-.lp-price-amount {
-  font-size: clamp(52px, 9vw, 136px);
-  line-height: 0.98;
+.lp-price h3 {
+  font-size: clamp(28px, 3vw, 36px);
+  line-height: 1.2;
   font-weight: 700;
-  letter-spacing: -0.04em;
-  margin: 0 0 clamp(14px, 2vw, 24px);
+  letter-spacing: -0.02em;
+  margin: 0 0 8px;
 }
 
-.lp-price-trial p {
-  font-size: 19px;
-  max-width: 40ch;
-  margin: 0 0 28px;
+.lp-price > p {
+  color: var(--ink-2);
+  margin: 0 0 24px;
 }
 
-.lp-price-after h3 {
-  font-size: 16px;
+.lp-price-after {
+  text-align: start;
+  border-top: 1px solid var(--line);
+  margin-top: 32px;
+  padding-top: 22px;
+}
+
+.lp-price-after h4 {
+  font-size: 15px;
   font-weight: 500;
-  margin: 0;
-  padding-bottom: 10px;
-  border-bottom: 2px solid var(--navy);
+  color: var(--muted);
+  margin: 0 0 6px;
 }
 
 .lp-price-after ul {
@@ -703,19 +556,17 @@ html:has(.lp) {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 0;
-  border-bottom: 1px solid rgba(6, 35, 69, 0.28);
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.lp-price-after li:last-child {
+  border-bottom: 0;
 }
 
 .lp-price-after li b {
   font-weight: 700;
   white-space: nowrap;
-}
-
-@media (max-width: 780px) {
-  .lp-price {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* ─────────────────────────────── שאלות ותשובות */
@@ -803,10 +654,16 @@ html:has(.lp) {
   margin-bottom: 0;
 }
 
-/* בדף הבית: שורות ולא תיבות */
+
+/* בדף הבית: שורות ולא תיבות, בטור אחד ממורכז */
+.lp-faq-home {
+  max-width: 800px;
+  margin-inline: auto;
+}
+
 .lp .lp-faq-list {
   gap: 0;
-  border-top: 2px solid var(--navy);
+  border-top: 1px solid var(--line);
 }
 
 .lp .lp-q {
@@ -817,13 +674,12 @@ html:has(.lp) {
 }
 
 .lp .lp-q h4 button {
-  font-size: 19px;
-  padding: 18px 0;
+  font-size: 18px;
+  padding: 17px 0;
 }
 
 .lp .lp-a {
   padding: 0 0 20px;
-  max-width: 68ch;
 }
 
 .lp .lp-a p {
@@ -832,16 +688,28 @@ html:has(.lp) {
 
 /* ──────────────────────────────────────── יצירת קשר */
 
+.lp-contact-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: clamp(28px, 5vw, 72px);
+  align-items: start;
+}
+
 .lp-contact-lead {
   color: var(--ink-2);
-  margin: -14px 0 28px;
+  margin: 0;
 }
 
 .lp-contact-info {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  margin-bottom: 32px;
+}
+
+@media (max-width: 780px) {
+  .lp-contact-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .lp-contact-label {
@@ -922,8 +790,6 @@ html:has(.lp) {
 
 .lp-form-done {
   display: block;
-  border-top: 2px solid var(--navy);
-  padding-top: 18px;
 }
 
 .lp-form-done h4 {
@@ -982,6 +848,7 @@ html:has(.lp) {
   color: var(--ink);
 }
 
+
 /* ══════════════════════════════════════════ נגישות */
 
 /*
@@ -990,22 +857,17 @@ html:has(.lp) {
  */
 html.a11y-contrast .lp {
   --navy: #000;
+  --panel-2: #fff;
   --line: #000;
   --line-soft: #555;
   --ink: #000;
   --ink-2: #000;
   --muted: #1c1c1c;
-  --faint: #595959;
   --accent: #000;
   --brand: #000;
 }
 
-html.a11y-contrast .lp-rule p:not(.lp-rule-big) {
-  color: #fff;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .lp-word,
   .lp-q-mark,
   .lp .lp-btn {
     transition: none;

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import type { MouseEvent } from "react";
 import { api, ApiError } from "../api";
 import { FaqList } from "../components/FaqList";
@@ -11,9 +11,9 @@ import "../landing.css";
  * דף הבית.
  *
  * דף אחד שנגלל כלפי מטה, בצבעי הלוגו: לבן, כחול כהה וטורקיז. בראשו
- * כותרת ו"קיר מילים" שמראה מה נפתח במחשב מסונן ומה לא; אחריו שני
- * הקהלים (משרד ובית), הבעיה והפתרון, היכולות, העיקרון והשלבים,
- * מחירון, שאלות ויצירת קשר.
+ * כותרת, כפתור וצילום מסך של מרכז הניהול; אחריו שני הקהלים (משרד
+ * ובית), הבעיה והפתרון, היכולות, איך זה עובד, מחירון, שאלות ויצירת
+ * קשר. כל המקטעים באותה פריסה: כותרת ממורכזת ומתחתיה התוכן.
  *
  * כל משפט כאן הוא הבטחה, ולכן הוא מנוסח לפי מה שהמוצר עושה בפועל.
  */
@@ -75,30 +75,6 @@ const GAPS = [
 /** צבע סרגל הדפדפן בנייד: לבן בדף הבית, כהה בשאר האתר. */
 const THEME_LIGHT = "#ffffff";
 
-/**
- * "קיר המילים" שבראש הדף: מה שיש באינטרנט, ומה מתוכו נפתח במחשב
- * שמותקן בו Filter+.
- *
- * open נפתח כרגיל, כי הוא ברשימה שאושרה. part נפתח בצורה מוגבלת,
- * וההערה אומרת איך: אלה שתי היכולות של יוטיוב ושל כלי ה-AI. כל
- * השאר אינו ברשימה, ולכן אינו נפתח.
- */
-const WALL: { text: string; kind: "open" | "part" | "shut"; note?: string }[] = [
-  { text: "הבנק", kind: "open" },
-  { text: "סרטונים מומלצים", kind: "shut" },
-  { text: "תיבת הדוא\"ל", kind: "open" },
-  { text: "רשתות חברתיות", kind: "shut" },
-  { text: "יוטיוב", kind: "part", note: "לשמיעה בלבד" },
-  { text: "הימורים", kind: "shut" },
-  { text: "הנהלת החשבונות", kind: "open" },
-  { text: "חלונות קופצים", kind: "shut" },
-  { text: "ChatGPT", kind: "part", note: "בלי תמונות" },
-  { text: "הורדות", kind: "shut" },
-  { text: "אתרי הרשויות", kind: "open" },
-  { text: "צ'אט עם זרים", kind: "shut" },
-  { text: "ספק התוכנה", kind: "open" },
-  { text: "משחקים", kind: "shut" },
-];
 
 /** היכולות, כרשימה: שם ותיאור. כל שורה קיימת בסוכן או בתוסף היום. */
 const FEATURES: [string, string][] = [
@@ -235,64 +211,62 @@ export function Landing({
       </header>
 
       <main id="main" tabIndex={-1}>
-        {/* ─────────────────────────────────────────── גיבור */}
+        {/* ─────────────────────────────────────────── ראש הדף */}
 
         <section className="lp-hero" id="lp-hero">
           <div className="lp-wrap">
+            <h1 className="lp-h1">סינון אינטרנט שיושב על המחשב עצמו, והולך איתו לכל רשת</h1>
+
+            <p className="lp-lead">
+              Filter+‎ מסנן את המחשב עצמו: בלי תעודת אבטחה, בלי לפענח תעבורה
+              מוצפנת ובלי להעביר את הגלישה דרך שרת חיצוני. הגלישה נשארת ישירה
+              ומהירה.
+            </p>
+
+            <button className="lp-btn big" onClick={onStart}>
+              להתחיל 30 יום בחינם
+            </button>
+
+            <p className="lp-fine">
+              בלי כרטיס אשראי ובלי התחייבות. למחשבי Windows 10 ו-11.
+            </p>
+
             {/*
-              שתי שורות נפרדות ולא <br> בתוך כותרת אחת: שבירה ידנית
-              בעברית מייצרת שורה יתומה ברוחבי מסך מסוימים.
+              צילום מסך של מרכז הניהול עצמו, עם נתוני דוגמה. הוא נחתך
+              מלמטה ב-CSS, כך שרואים את לוח הבקרה ואת ראש רשימת המחשבים.
             */}
-            <h1 className="lp-h1">
-              <span className="lp-line">סינון שיושב על המחשב עצמו,</span>
-              <span className="lp-line">והולך איתו לכל רשת</span>
-            </h1>
-
-            <div className="lp-hero-grid">
-              <div className="lp-hero-copy">
-                <p className="lp-lead">
-                  Filter+‎ מסנן את המחשב עצמו: בלי תעודת אבטחה, בלי לפענח תעבורה
-                  מוצפנת ובלי להעביר את הגלישה דרך שרת חיצוני. הגלישה נשארת ישירה
-                  ומהירה.
-                </p>
-
-                <button className="lp-btn big" onClick={onStart}>
-                  להתחיל 30 יום בחינם
-                </button>
-
-                <p className="lp-fine">
-                  בלי כרטיס אשראי ובלי התחייבות. למחשבי Windows 10 ו-11.
-                </p>
+            <figure className="lp-shot">
+              <div className="lp-shot-frame">
+                <img
+                  src="/shots/dashboard.png"
+                  width={2480}
+                  height={1600}
+                  alt="מרכז הניהול של Filter+‎: לוח בקרה עם מספר המחשבים, ההתראות ומצב המנוי, ומתחתיו רשימת המחשבים והמצב של כל אחד"
+                />
               </div>
 
-              <Wall />
-            </div>
+              <figcaption>מרכז הניהול: כל המחשבים, המצב של כל אחד וההתראות, במסך אחד</figcaption>
+            </figure>
           </div>
         </section>
 
         {/* ───────────────────────────────── שני הקהלים: משרד ובית */}
 
-        <section className="lp-who" aria-label="למי זה מתאים">
+        <section className="lp-section tint" aria-label="למי זה מתאים">
           <div className="lp-wrap lp-who-grid">
             <article>
-              <h2 className="lp-h3">
-                <span className="lp-line">סינון אינטרנט למשרד,</span>
-                <span className="lp-line">מבלי לפגוע באבטחת המידע</span>
-              </h2>
+              <h2 className="lp-h3">סינון אינטרנט למשרד, מבלי לפגוע באבטחת המידע</h2>
 
               <p>
                 Filter+‎ מסנן מחשבים שאי אפשר להתקין בהם סינון רגיל. הוא פועל על
                 המחשב עצמו: בלי תעודת אבטחה, בלי לפענח תעבורה מוצפנת ובלי
-                להעביר את הגלישה דרך שרת חיצוני — בדיוק הדברים שבגללם ארגונים
-                דוחים סינון רגיל.
+                להעביר את הגלישה דרך שרת חיצוני. אלה בדיוק הדברים שבגללם
+                ארגונים דוחים סינון רגיל.
               </p>
             </article>
 
             <article>
-              <h2 className="lp-h3">
-                <span className="lp-line">סינון אינטרנט לבית,</span>
-                <span className="lp-line">בלי להשאיר פתח לעקיפה</span>
-              </h2>
+              <h2 className="lp-h3">סינון אינטרנט לבית, בלי להשאיר פתח לעקיפה</h2>
 
               <p>
                 Filter+‎ שומר שהסינון במחשב יישאר פעיל בכל רשת: בבית, בנקודה
@@ -317,8 +291,8 @@ export function Landing({
 
         {/* ───────────────────────────────────── יכולות */}
 
-        <section className="lp-section" id="lp-features">
-          <div className="lp-wrap lp-split">
+        <section className="lp-section tint" id="lp-features">
+          <div className="lp-wrap">
             <h2 className="lp-h2">מה Filter+‎ עושה</h2>
 
             {/*
@@ -337,38 +311,11 @@ export function Landing({
           </div>
         </section>
 
-        {/* ───────────────────────────── איך זה עובד: העיקרון והשלבים */}
+        {/* ───────────────────────────── איך זה עובד: השלבים והעיקרון */}
 
-        <section className="lp-principle" id="lp-how">
+        <section className="lp-section" id="lp-how">
           <div className="lp-wrap">
-            <h2 className="lp-principle-label">העיקרון</h2>
-
-            <div className="lp-rule">
-              <div>
-                <p className="lp-rule-big">להחמיר — כן</p>
-
-                <p>
-                  אפשר מיד: להוסיף חסימות, לצמצם את הרשימה, לנעול מחשב מרחוק,
-                  לחסום גלישה בחיבור לא מסונן.
-                </p>
-              </div>
-
-              <div>
-                <p className="lp-rule-big">להקל — לא לבד</p>
-
-                <p>
-                  דורש אישור או ידיעה של הנאמן: להקל את ההגדרות, לאשר רשת, לבטל
-                  חסימה ולהסיר את התוכנה. בחשבון בלי נאמן, בעל החשבון מאשר
-                  בסיסמה שלו.
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section className="lp-section">
-          <div className="lp-wrap">
-            <h2 className="lp-h2">3 שלבים, וזה פשוט רץ</h2>
+            <h2 className="lp-h2">איך זה עובד</h2>
 
             <ol className="lp-steps">
               <li>
@@ -395,47 +342,70 @@ export function Landing({
                 </p>
               </li>
             </ol>
+
+            <div className="lp-rule">
+              <div>
+                <h3>להחמיר אפשר מיד</h3>
+
+                <p>
+                  להוסיף חסימות, לצמצם את הרשימה, לנעול מחשב מרחוק, לחסום גלישה
+                  בחיבור לא מסונן.
+                </p>
+              </div>
+
+              <div>
+                <h3>להקל אי אפשר לבד</h3>
+
+                <p>
+                  דורש אישור או ידיעה של הנאמן: להקל את ההגדרות, לאשר רשת, לבטל
+                  חסימה ולהסיר את התוכנה. בחשבון בלי נאמן, בעל החשבון מאשר
+                  בסיסמה שלו.
+                </p>
+              </div>
+            </div>
           </div>
         </section>
 
         {/* ─────────────────────────────────────────── מחירון */}
 
-        <section className="lp-pricing" id="lp-pricing">
-          <div className="lp-wrap lp-price">
-            <div className="lp-price-trial">
-              <h2 className="lp-price-amount">30 יום חינם</h2>
+        <section className="lp-section tint" id="lp-pricing">
+          <div className="lp-wrap">
+            <h2 className="lp-h2">מחירון</h2>
+
+            <div className="lp-price">
+              <h3>30 יום חינם</h3>
 
               <p>
                 מנוי ניסיון: כל האפשרויות פתוחות, בלי כרטיס אשראי ובלי התחייבות
               </p>
 
-              <button className="lp-btn big dark" onClick={onStart}>
+              <button className="lp-btn big" onClick={onStart}>
                 פתיחת חשבון
               </button>
+
+              {/* המחיר שאחרי חודש הניסיון, מהמחירון שבשרת */}
+              {plans.length > 0 && (
+                <div className="lp-price-after">
+                  <h4>אחרי 30 הימים, לפי מספר המחשבים</h4>
+
+                  <ul>
+                    {plans.map((plan) => (
+                      <li key={plan.deviceLimit}>
+                        <span>{plan.deviceLimit === 1 ? "מחשב אחד" : `עד ${plan.deviceLimit} מחשבים`}</span>
+                        <b>{shekel(plan.monthly)} לחודש</b>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
-
-            {/* המחיר שאחרי חודש הניסיון, מהמחירון שבשרת */}
-            {plans.length > 0 && (
-              <div className="lp-price-after">
-                <h3>אחרי 30 הימים, לפי מספר המחשבים</h3>
-
-                <ul>
-                  {plans.map((plan) => (
-                    <li key={plan.deviceLimit}>
-                      <span>{plan.deviceLimit === 1 ? "מחשב אחד" : `עד ${plan.deviceLimit} מחשבים`}</span>
-                      <b>{shekel(plan.monthly)} לחודש</b>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
           </div>
         </section>
 
         {/* ──────────────────────────────────────────── שאלות */}
 
         <section className="lp-section" id="lp-faq">
-          <div className="lp-wrap lp-split">
+          <div className="lp-wrap">
             <h2 className="lp-h2">שאלות ותשובות</h2>
 
             {/* רק השאלות החשובות, בטור אחד. הרשימה המלאה באזור האישי */}
@@ -447,14 +417,14 @@ export function Landing({
 
         {/* ──────────────────────────────────────── יצירת קשר */}
 
-        <section className="lp-section" id="lp-contact">
-          <div className="lp-wrap lp-split">
-            <div>
-              <h2 className="lp-h2">יצירת קשר</h2>
+        <section className="lp-section tint" id="lp-contact">
+          <div className="lp-wrap">
+            <h2 className="lp-h2">יצירת קשר</h2>
 
-              <p className="lp-contact-lead">יש לכם שאלות או רעיונות לשיפור? כתבו לנו</p>
-
+            <div className="lp-contact-grid">
               <div className="lp-contact-info">
+                <p className="lp-contact-lead">יש לכם שאלות או רעיונות לשיפור? כתבו לנו</p>
+
                 <div>
                   <div className="lp-contact-label">דוא"ל</div>
                   <a href="mailto:support@filterplus.co.il">support@filterplus.co.il</a>
@@ -470,9 +440,9 @@ export function Landing({
                   <span>שטנר 3, ירושלים</span>
                 </div>
               </div>
-            </div>
 
-            <ContactForm />
+              <ContactForm />
+            </div>
           </div>
         </section>
       </main>
@@ -493,55 +463,6 @@ export function Landing({
           </nav>
         </div>
       </footer>
-    </div>
-  );
-}
-
-/**
- * קיר המילים, והמתג שמעליו.
- *
- * במצב "סביבה נקייה ובטוחה" מה שאינו ברשימה מחוק ודהוי, מה שאושר
- * נשאר, ויוטיוב וכלי ה-AI מסומנים עם ההגבלה שלהם. במצב "אינטרנט
- * רועש ומסוכן" הכול נראה אותו דבר: כך נראה מחשב בלי סינון.
- *
- * המתג מחליף תצוגה ולא מכבה סינון: זו השוואה. המילים עצמן תמיד
- * ב-DOM, כך שהן ב-HTML שנבנה מראש, ולקורא מסך כל מילה נושאת את
- * המצב שלה בטקסט מוסתר.
- */
-function Wall() {
-  const [clean, setClean] = useState(true);
-
-  return (
-    <div className="lp-wall-block">
-      <div className="lp-switch" role="group" aria-label="מה נפתח במחשב">
-        <button className={clean ? "on" : ""} aria-pressed={clean} onClick={() => setClean(true)}>
-          סביבה נקייה ובטוחה
-        </button>
-
-        <button className={clean ? "" : "on"} aria-pressed={!clean} onClick={() => setClean(false)}>
-          אינטרנט רועש ומסוכן
-        </button>
-      </div>
-
-      <p className={clean ? "lp-wall clean" : "lp-wall"}>
-        {WALL.map((word) => (
-          // הרווח מחוץ למילה: כך קו המחיקה והסימון נעצרים בסוף המילה,
-          // והשורה נשברת רק בין מילים שלמות
-          <Fragment key={word.text}>
-            <span className={`lp-word ${word.kind}`}>
-              <span className="lp-mark">{word.text}</span>
-              {word.note !== undefined && <small> {word.note}</small>}
-              {word.kind === "shut" && <span className="lp-sr"> (לא נפתח)</span>}
-            </span>{" "}
-          </Fragment>
-        ))}
-      </p>
-
-      <p className="lp-wall-caption" aria-live="polite">
-        {clean
-          ? "עם Filter+‎: נפתח רק מה שאישרתם. יוטיוב מושמע בלי וידאו, וכלי AI מוצגים בלי תמונות"
-          : "בלי סינון: הכול נפתח, באותה קלות"}
-      </p>
     </div>
   );
 }
