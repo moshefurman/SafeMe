@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import { api, ApiError } from "../api";
 import { FaqList } from "../components/FaqList";
@@ -72,6 +72,9 @@ const GAPS = [
   },
 ] as const;
 
+/** כמה זמן אחרי לחיצה בסרגל הסימון אינו זז: משך הגלילה הרכה. */
+const CLICK_HOLD_MS = 900;
+
 /** צבע סרגל הדפדפן בנייד: לבן בדף הבית, כהה בשאר האתר. */
 const THEME_LIGHT = "#ffffff";
 
@@ -112,6 +115,7 @@ export function Landing({
   onLogin: () => void;
 }) {
   const [active, setActive] = useState<string | null>(null);
+  const clickedAt = useRef(0);
 
   // המחירון נטען מהשרת. עד שהגיע, או אם לא הגיע, המחירים פשוט אינם מוצגים
   const [plans, setPlans] = useState<PublicPlan[]>([]);
@@ -145,28 +149,63 @@ export function Landing({
     if (!target) return;
 
     event.preventDefault();
+
+    // הקישור שנלחץ מסומן מיד, ולא רק כשהגלילה מגיעה אליו
+    setActive(id === "lp-hero" ? null : id);
+    clickedAt.current = Date.now();
+
     target.scrollIntoView({ behavior: motionReduced() ? "auto" : "smooth", block: "start" });
   }
 
-  /* הקישור הפעיל בסרגל: המקטע שחוצה את הקו שבשליש העליון של המסך */
+  /*
+   * הקישור הפעיל בסרגל: המקטע האחרון שראשו כבר עבר את תחתית הסרגל.
+   *
+   * המדידה היא מול הסרגל עצמו ולא מול גובה החלון, כדי שהסימון יהיה
+   * נכון גם כשהדף מוצג בתוך מסגרת שגבוהה מהמסך. אחרי לחיצה הסימון
+   * נשאר על מה שנלחץ עד שהגלילה נרגעת: המקטע האחרון קצר, ואינו מגיע
+   * עד ראש המסך.
+   */
   useEffect(() => {
-    if (typeof IntersectionObserver === "undefined") return;
+    const nav = document.querySelector(".lp-nav");
+    if (!nav) return;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) setActive(entry.target.id);
-        }
-      },
-      { rootMargin: "-30% 0px -60% 0px" },
-    );
+    let frame = 0;
 
-    for (const section of SECTIONS) {
-      const el = document.getElementById(section.id);
-      if (el) observer.observe(el);
-    }
+    const measure = () => {
+      frame = 0;
+      if (Date.now() < clickedAt.current + CLICK_HOLD_MS) return;
 
-    return () => observer.disconnect();
+      const line = nav.getBoundingClientRect().bottom + 120;
+      let current: string | null = null;
+
+      for (const section of SECTIONS) {
+        const el = document.getElementById(section.id);
+        if (el && el.getBoundingClientRect().top <= line) current = section.id;
+      }
+
+      // בתחתית הדף המקטע האחרון קצר מכדי להגיע לקו, והוא המסומן
+      const root = document.documentElement;
+      if (current !== null && window.innerHeight + window.scrollY >= root.scrollHeight - 4) {
+        current = "lp-contact";
+      }
+
+      setActive(current);
+    };
+
+    const onScroll = () => {
+      if (frame === 0) frame = requestAnimationFrame(measure);
+    };
+
+    // capture: גם כשמה שנגלל הוא גוש פנימי ולא החלון
+    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    window.addEventListener("resize", onScroll);
+    measure();
+
+    return () => {
+      document.removeEventListener("scroll", onScroll, { capture: true });
+      window.removeEventListener("resize", onScroll);
+      if (frame !== 0) cancelAnimationFrame(frame);
+    };
   }, []);
 
   return (
