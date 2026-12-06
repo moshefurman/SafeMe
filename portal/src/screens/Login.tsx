@@ -133,7 +133,7 @@ export function Login({
   }
 
   return (
-    <div className={staff ? "auth-wrap staff-login" : "auth-wrap"} id="main" role="main" tabIndex={-1}>
+    <div className={staff ? "auth-wrap staff-login" : "auth-wrap auth-light"} id="main" role="main" tabIndex={-1}>
       {/*
         כניסת הצוות נראית אחרת מכניסת הלקוחות, ובכוונה.
 

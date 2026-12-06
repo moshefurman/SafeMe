@@ -3517,3 +3517,135 @@ button.tk-quote span { overflow: hidden; text-overflow: ellipsis; white-space: n
 .faq-screen { max-width: 860px; }
 .faq-screen .panel-body { display: block; }
 .faq-screen .panel-body p { max-width: none; margin: 0 0 7px; }
+
+/* ══════════════════════════════ מסכי הכניסה וההרשמה: גרסה בהירה */
+
+/*
+ * כניסה, הרשמה, איפוס סיסמה, השלמת כניסה מ-Google ודף הנאמן נראים
+ * כמו דף הבית: רקע בהיר, ירוק יער, כותרות ב-Frank Ruhl Libre. מי
+ * שלוחץ "פתיחת חשבון" בדף הבית נשאר באותו עולם עד שנכנס.
+ *
+ * כמו בדף הבית, הטוקנים מוגדרים מחדש בתוך המכל, כך שכל מה שבפנים
+ * מקבל אותם בלי כללים נפרדים. מה שמופיע כאן מעבר לטוקנים הוא רק
+ * מה שנקוב ב-styles.css בצבע כהה קבוע.
+ *
+ * כניסת הצוות (staff-login) ומסך הטעינה נשארים כהים בכוונה: הם
+ * מובילים אל מרכז הניהול הכהה, והבהוב בהיר לפניו היה מפריע.
+ */
+.auth-light {
+  --ground: #f9f8f6;
+  --panel: #ffffff;
+  --panel-2: #f3f1ec;
+  --line: #dcd9d1;
+  --line-soft: #eeece6;
+
+  --ink: #0f2922;
+  --ink-2: #3e534c;
+  --muted: #5c6e68;
+
+  --accent: #1f5c4a;
+  --accent-soft: #e6efea;
+
+  --safe-text: #24684b;
+  --bad-text: #a8402f;
+
+  background: var(--ground);
+  color: var(--ink);
+}
+
+html:has(.auth-light) body {
+  background: #f9f8f6;
+}
+
+.auth-light .auth-card {
+  max-width: 400px;
+  border-radius: 22px;
+  padding: 34px 30px;
+  box-shadow:
+    0 1px 2px rgba(15, 41, 34, 0.04),
+    0 24px 60px -30px rgba(15, 41, 34, 0.22);
+}
+
+.auth-light .auth-card h1 {
+  font-family: "Frank Ruhl Libre", "Heebo", serif;
+  font-size: 28px;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+
+.auth-light button {
+  border-radius: 999px;
+}
+
+.auth-light button:hover:not(:disabled) {
+  background: var(--panel-2);
+  border-color: #bdb9ae;
+}
+
+.auth-light button.primary {
+  background: #0f2922;
+  border-color: #0f2922;
+  color: #f9f8f6;
+}
+
+.auth-light button.primary:hover:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.auth-light input,
+.auth-light select {
+  background: var(--panel);
+  border-radius: 12px;
+  font-size: 15px;
+}
+
+.auth-light .field label {
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+
+.auth-light .error {
+  background: #fbeeea;
+  border-color: #e6bcb1;
+  color: #8f3323;
+  border-radius: 12px;
+}
+
+.auth-light .notice {
+  border-color: #c9dcd2;
+  color: #1f5c4a;
+  border-radius: 12px;
+}
+
+.auth-light .field-note.bad {
+  color: var(--bad-text);
+}
+
+.auth-light .auth-back:hover:not(:disabled),
+.auth-light .google-btn:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+
+.auth-light .google-btn {
+  border-radius: 999px;
+}
+
+html.a11y-contrast .auth-light {
+  --ground: #fff;
+  --panel: #fff;
+  --panel-2: #f2f2f2;
+  --line: #000;
+  --line-soft: #555;
+  --ink: #000;
+  --ink-2: #000;
+  --muted: #1c1c1c;
+  --accent: #063b2d;
+  --accent-soft: #e2efe9;
+}
+
+/* קישור בצורת כפתור נשאר בלי רקע גם במעבר עכבר */
+.auth-light .link:hover:not(:disabled) {
+  background: none;
+  border-color: transparent;
+}

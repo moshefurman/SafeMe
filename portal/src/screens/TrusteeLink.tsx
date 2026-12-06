@@ -61,7 +61,7 @@ export function TrusteeLink({
   }
 
   return (
-    <div className="auth-wrap" id="main" role="main" tabIndex={-1}>
+    <div className="auth-wrap auth-light" id="main" role="main" tabIndex={-1}>
       <div className="auth-card trustee-card">
         <Logo size={40} />
 

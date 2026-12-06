@@ -77,7 +77,7 @@ export function Signup({
 
   if (stage === "done" && result) {
     return (
-      <div className="auth-wrap" id="main" role="main" tabIndex={-1}>
+      <div className="auth-wrap auth-light" id="main" role="main" tabIndex={-1}>
         <div className="auth-card" style={{ maxWidth: 440 }}>
           <Shield status="safe" size={40} />
 
@@ -104,7 +104,7 @@ export function Signup({
   }
 
   return (
-    <div className="auth-wrap" id="main" role="main" tabIndex={-1}>
+    <div className="auth-wrap auth-light" id="main" role="main" tabIndex={-1}>
       <div className="auth-card" style={{ maxWidth: 440 }}>
         {/*
           יציאה בראש הכרטיס, ולא רק בתחתיתו.

@@ -1,41 +1,35 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { api, ApiError } from "../api";
 import { FaqList } from "../components/FaqList";
-import { HeroPulse } from "../components/HeroPulse";
 import { HOME_FAQ } from "../data/faq";
 import { motionReduced } from "../components/A11yMenu";
 import { Logo } from "../components/Logo";
 import "../landing.css";
 
 /**
- * דף הנחיתה.
+ * דף הבית.
  *
- * הלוח הפותח מציג כותרת אחת לשני השימושים, ומתחתיה שני ריבועים:
- * משרד ובית. מי שנכנס צריך לראות מיד שהמוצר מיועד גם לו.
+ * דף אחד שנגלל כלפי מטה, על רקע בהיר: גיבור עם הדמיה של מרכז הניהול,
+ * שני הקהלים (משרד ובית), מתג "לפני ואחרי", רשת של יכולות, העיקרון
+ * והשלבים, מחירון, שאלות ויצירת קשר.
  *
- * הדף אינו נגלל למטה אלא הצידה: כל מקטע הוא לוח בגובה המסך המלא,
- * והמעבר ביניהם הוא גלילה אופקית שנעצרת על כל לוח. שורת התוויות
- * שמעל היא גם הניווט וגם מד המיקום.
+ * כל משפט כאן הוא הבטחה, ולכן הוא מנוסח לפי מה שהמוצר עושה בפועל.
+ * ההדמיות (בגיבור ובמתג) ממחישות יכולות קיימות בלבד: רשימה לבנה,
+ * יוטיוב לשמיעה, כלי AI בלי תמונות, אישור רשתות, והכלל שהקלה דורשת
+ * אישור.
  */
 
-/** הלוחות לפי הסדר, והתווית של כל אחד בסרגל. */
-const PANELS = [
-  // המסך הפותח: לוח בלי לשונית בסרגל, מגיעים אליו מהלוגו
-  { id: "lp-hero", label: "Filter+‎" },
-  { id: "lp-gap", label: "הבעיה והפתרון" },
-  { id: "lp-what", label: "איך זה עובד" },
-  { id: "lp-faq", label: "שאלות ותשובות" },
+/** המקטעים שבסרגל העליון, לפי הסדר שבדף. */
+const SECTIONS = [
+  { id: "lp-compare", label: "ההבדל" },
+  { id: "lp-features", label: "יכולות" },
+  { id: "lp-how", label: "איך זה עובד" },
   { id: "lp-pricing", label: "מחירון" },
+  { id: "lp-faq", label: "שאלות ותשובות" },
   { id: "lp-contact", label: "יצירת קשר" },
 ] as const;
 
-/**
- * לוח "הבעיה והפתרון": שני קהלים, ולכל אחד לשונית משלו. בכל לשונית
- * חמש שורות, ובכל שורה בעיה נפוצה ומה ש-Filter+ עושה במקומה.
- *
- * כמו בשאלות ותשובות, כל מענה כאן הוא הבטחה: הוא מנוסח לפי מה
- * שהמוצר עושה בפועל, ובאותן מילים שבלוח "איך זה עובד".
- */
 interface PublicPlan {
   deviceLimit: number;
   monthly: number;
@@ -51,6 +45,10 @@ const shekel = (n: number): string =>
     maximumFractionDigits: 2,
   });
 
+/*
+ * "הבעיה והפתרון": שני קהלים, ולכל אחד לשונית משלו. בכל לשונית חמש
+ * שורות, ובכל שורה בעיה נפוצה ומה ש-Filter+ עושה במקומה.
+ */
 const GAPS = [
   {
     tab: "לעבודה ולארגון",
@@ -76,38 +74,41 @@ const GAPS = [
   },
 ] as const;
 
-/** העדפת המערכת, או "עצירת תנועה" בתפריט הנגישות. */
-/** משך המעבר בין לוחות, באלפיות שנייה */
-const SCROLL_MS = 320;
-
-function prefersReducedMotion() {
-  return motionReduced();
-}
+/** צבע סרגל הדפדפן בנייד: בהיר בדף הבית, כהה בשאר האתר. */
+const THEME_LIGHT = "#F9F8F6";
 
 /**
- * חץ הניווט.
- *
- * מסלול SVG ולא התו ‹ או ›.
- *
- * לתווים האלה יש תכונת Bidi_Mirrored, כלומר הדפדפן הופך אותם
- * בהקשר ימין-לשמאל. החץ שנכתב "אחורה" הוצג בפועל כשהוא מצביע
- * קדימה, ושני הכפתורים נראו זהים ומצביעים לאותו כיוון. ל-SVG
- * אין את ההתנהגות הזו.
+ * אייקונים. מסלולי SVG בתוך הדף ולא קבצים חיצוניים: אין מה שיישבר
+ * בטעינה, והם מקבלים את צבע הטקסט שסביבם.
  */
-function Chevron({ back }: { back: boolean }) {
+const ICONS = {
+  check: "M5 12.5l4.5 4.5L19 7.5",
+  shield: "M12 3l7 3v5.5c0 4.4-2.9 8-7 9.5-4.1-1.5-7-5.1-7-9.5V6l7-3z",
+  lock: "M7 11V8a5 5 0 0110 0v3M6 11h12v9H6z",
+  clock: "M12 7v5l3 2M12 21a9 9 0 100-18 9 9 0 000 18z",
+  wifi: "M4 10a12 12 0 0116 0M7 13.5a7.5 7.5 0 0110 0M10 17a3 3 0 014 0",
+  list: "M9 7h10M9 12h10M9 17h10M5 7h.01M5 12h.01M5 17h.01",
+  spark: "M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8L12 4z",
+  audio: "M5 14v-2a7 7 0 0114 0v2M5 14h3v5H5zM16 14h3v5h-3z",
+  grid: "M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z",
+  play: "M9 7l8 5-8 5V7z",
+} as const;
+
+function Icon({ name, size = 18 }: { name: keyof typeof ICONS; size?: number }) {
   return (
     <svg
-      width="18"
-      height="18"
+      className="lp-icon"
+      width={size}
+      height={size}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth="1.8"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <path d={back ? "M5 15 L12 8 L19 15" : "M5 9 L12 16 L19 9"} />
+      <path d={ICONS[name]} />
     </svg>
   );
 }
@@ -119,7 +120,8 @@ export function Landing({
   onStart: () => void;
   onLogin: () => void;
 }) {
-  const [active, setActive] = useState(0);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState<string | null>(null);
 
   // המחירון נטען מהשרת. עד שהגיע, או אם לא הגיע, המחירים פשוט אינם מוצגים
   const [plans, setPlans] = useState<PublicPlan[]>([]);
@@ -130,496 +132,383 @@ export function Landing({
       .catch(() => undefined);
   }, []);
 
-  const deckRef = useRef<HTMLDivElement>(null);
-  const tabsRef = useRef<HTMLDivElement>(null);
-  const scrollAnim = useRef(0);
-  const jumping = useRef(false);
-
-  const goTo = useCallback((index: number) => {
-    const deck = deckRef.current;
-    if (!deck) return;
-
-    const target = Math.max(0, Math.min(PANELS.length - 1, index));
-    const panel = deck.children[target] as HTMLElement | undefined;
-    if (!panel) return;
-
-    setActive(target);
-
-    /*
-     * קפיצה למקטע: מלשונית, מחץ או ממקש. הנפשה משלנו ולא
-     * behavior: "smooth", כי משך הגלילה החלקה של הדפדפן אינו ניתן
-     * לקביעה, ועל מרחק של כמה מסכים הוא הרגיש איטי.
-     */
-    window.cancelAnimationFrame(scrollAnim.current);
-
-    const from = deck.scrollTop;
-    const to = Math.min(
-      deck.scrollHeight - deck.clientHeight,
-      from + panel.getBoundingClientRect().top - deck.getBoundingClientRect().top,
-    );
-
-    if (prefersReducedMotion() || Math.abs(to - from) < 2) {
-      jumping.current = false;
-      deck.scrollTop = to;
-      return;
-    }
-
-    jumping.current = true;
-
-    /*
-     * נקודת ההתחלה נלקחת מהפריים הראשון ולא מ-performance.now(). חותמת
-     * הזמן של פריים היא תחילת הפריים, והיא יכולה להיות מוקדמת מרגע
-     * הקריאה. הזמן יצא אז שלילי, והדף קפץ כמה פיקסלים אחורה לפני שזז.
-     */
-    let started = -1;
-
-    function step(now: number) {
-      if (started < 0) started = now;
-
-      const t = Math.min(1, (now - started) / SCROLL_MS);
-      const eased = 1 - Math.pow(1 - t, 3);
-
-      deck!.scrollTop = from + (to - from) * eased;
-
-      if (t < 1) {
-        scrollAnim.current = window.requestAnimationFrame(step);
-      } else {
-        jumping.current = false;
-      }
-    }
-
-    scrollAnim.current = window.requestAnimationFrame(step);
-  }, []);
-
-  useEffect(() => () => window.cancelAnimationFrame(scrollAnim.current), []);
-
-  /**
-   * סנכרון הלשונית הפעילה עם המקטע שנמצא מול העיניים.
-   *
-   * הגלגלת קופצת מקטע מקטע (ראה למטה), אבל מגע ופס הגלילה גוללים
-   * ברצף, ולכן הלשונית מתעדכנת גם תוך כדי תנועה: פעיל הוא המקטע
-   * שמכסה את הקו שבשליש העליון של המסך. בזמן קפיצה העדכון מושהה,
-   * אחרת הלשונית הייתה מהבהבת על כל מקטע שחולפים על פניו.
-   *
-   * מגע באמצע קפיצה מבטל אותה: המשתמש לקח את ההגה.
-   */
+  /* סרגל הדפדפן בנייד מקבל את צבע הדף, וחוזר לקדמותו כשיוצאים ממנו */
   useEffect(() => {
-    const deck = deckRef.current;
-    if (!deck) return;
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (!meta) return;
 
-    let frame = 0;
-
-    function sync() {
-      frame = 0;
-
-      const deck = deckRef.current;
-      if (!deck || jumping.current) return;
-
-      const box = deck.getBoundingClientRect();
-
-      const line = box.top + box.height / 3;
-      let current = 0;
-
-      for (let i = 0; i < deck.children.length; i += 1) {
-        if (deck.children[i]!.getBoundingClientRect().top <= line) current = i;
-      }
-
-      // בתחתית הדף המקטע האחרון פעיל גם אם הוא קצר מכדי להגיע לקו
-      if (deck.scrollHeight - deck.clientHeight - deck.scrollTop < 2) {
-        current = deck.children.length - 1;
-      }
-
-      setActive(current);
-    }
-
-    function onScroll() {
-      if (!frame) frame = window.requestAnimationFrame(sync);
-    }
-
-    function takeOver() {
-      if (!jumping.current) return;
-
-      window.cancelAnimationFrame(scrollAnim.current);
-      jumping.current = false;
-    }
-
-    deck.addEventListener("scroll", onScroll, { passive: true });
-    deck.addEventListener("touchstart", takeOver, { passive: true });
+    const before = meta.content;
+    meta.content = THEME_LIGHT;
 
     return () => {
-      deck.removeEventListener("scroll", onScroll);
-      deck.removeEventListener("touchstart", takeOver);
-      window.cancelAnimationFrame(frame);
+      meta.content = before;
     };
   }, []);
 
-  /*
-   * מקלדת. חץ למטה ו-PageDown עוברים למקטע הבא, חץ למעלה ו-PageUp
-   * לקודם. חץ שמאלה וימינה הולכים עם סרגל הלשוניות: ב-RTL הבאה משמאל.
+  /**
+   * קישור בסרגל גולל אל המקטע שלו. הקישורים הם קישורי עוגן אמיתיים,
+   * כך שהם פועלים גם בלי JavaScript; כאן רק מוחלפת הקפיצה בגלילה
+   * רכה, והכתובת נשארת נקייה.
    */
+  function jump(event: MouseEvent, id: string) {
+    const target = document.getElementById(id);
+    if (!target) return;
+
+    event.preventDefault();
+    target.scrollIntoView({ behavior: motionReduced() ? "auto" : "smooth", block: "start" });
+  }
+
+  /* הקישור הפעיל בסרגל: המקטע שחוצה את הקו שבשליש העליון של המסך */
   useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      const target = event.target as HTMLElement | null;
-      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+    if (typeof IntersectionObserver === "undefined") return;
 
-      const key = event.key;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) setActive(entry.target.id);
+        }
+      },
+      { rootMargin: "-30% 0px -60% 0px" },
+    );
 
-      if (key === "ArrowDown" || key === "PageDown" || key === "ArrowLeft") goTo(active + 1);
-      else if (key === "ArrowUp" || key === "PageUp" || key === "ArrowRight") goTo(active - 1);
-      else if (key === "Home") goTo(0);
-      else if (key === "End") goTo(PANELS.length - 1);
-      else return;
-
-      event.preventDefault();
+    for (const section of SECTIONS) {
+      const el = document.getElementById(section.id);
+      if (el) observer.observe(el);
     }
 
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [active, goTo]);
+    return () => observer.disconnect();
+  }, []);
 
   /**
-   * גלגלת העכבר קופצת מקטע מקטע: למטה לבא, למעלה לקודם.
+   * גילוי בגלילה.
    *
-   * מקטע שגבוה מהמסך (שאלות ותשובות) נגלל קודם בתוך עצמו, ורק כשהגיעו
-   * לקצה שלו בכיוון הגלילה הגלגלת מעבירה מקטע. הצעד האחרון לפני
-   * הקצה נעצר בדיוק עליו, כדי שהמקטע השכן לא יציץ.
-   *
-   * אחרי קפיצה יש נעילה קצרה באורך ההנפשה. משטח מגע ממשיך לשלוח
-   * אירועים קטנים של התנופה גם אחרי שהאצבע עזבה, ואלה מאריכים את
-   * הנעילה כדי שתנועה אחת לא תדלג שני מקטעים. צעדי גלגלת של עכבר
-   * גדולים ואינם מאריכים אותה: גלגול רצוף מדפדף מקטע אחרי מקטע בלי
-   * להיתקע. הנעילה והמקטע הפעיל יושבים ב-ref, כי אפקט שרץ מחדש בכל
-   * מעבר היה מאפס את הנעילה.
+   * רק מה שנמצא מתחת לקצה המסך ברגע הטעינה מוסתר, ומתגלה כשמגיעים
+   * אליו. מה שכבר נראה אינו זז, וה-HTML שנבנה מראש נשאר גלוי כולו:
+   * בלי JavaScript, או כשהתנועה כבויה, שום דבר אינו מוסתר.
    */
-  const activeRef = useRef(active);
-  activeRef.current = active;
-
-  const wheelLock = useRef(0);
-
   useEffect(() => {
-    const deck = deckRef.current;
-    if (!deck) return;
+    const root = rootRef.current;
+    if (!root || motionReduced() || typeof IntersectionObserver === "undefined") return;
 
-    function onWheel(event: WheelEvent) {
-      // זום בדפדפן, או החלקה אופקית במשטח מגע, שאינה מעבירה מקטע
-      if (event.ctrlKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
 
-      const deck = deckRef.current;
-      const panel = deck?.children[activeRef.current] as HTMLElement | undefined;
-      if (!deck || !panel) return;
-
-      const down = event.deltaY > 0;
-      const now = Date.now();
-
-      if (!jumping.current) {
-        const box = deck.getBoundingClientRect();
-        const rect = panel.getBoundingClientRect();
-        const room = down ? rect.bottom - box.bottom : box.top - rect.top;
-
-        if (room > 1) {
-          const delta = Math.abs(event.deltaY) * (event.deltaMode === 1 ? 40 : 1);
-
-          // יש עוד לאן לגלול בתוך המקטע: הדפדפן גולל כרגיל
-          if (room > delta) return;
-
-          event.preventDefault();
-          deck.scrollTop += down ? room : -room;
-          wheelLock.current = now + 250;
-          return;
+          entry.target.classList.remove("lp-pre");
+          observer.unobserve(entry.target);
         }
-      }
+      },
+      { rootMargin: "0px 0px -8% 0px" },
+    );
 
-      event.preventDefault();
+    const fold = window.innerHeight * 0.92;
 
-      if (now < wheelLock.current) {
-        if (Math.abs(event.deltaY) < 50) {
-          wheelLock.current = Math.max(wheelLock.current, now + 120);
-        }
+    root.querySelectorAll<HTMLElement>("[data-reveal]").forEach((el) => {
+      if (el.getBoundingClientRect().top < fold) return;
 
-        return;
-      }
-
-      if (Math.abs(event.deltaY) < 8) return;
-
-      wheelLock.current = now + SCROLL_MS + 60;
-      goTo(activeRef.current + (down ? 1 : -1));
-    }
-
-    deck.addEventListener("wheel", onWheel, { passive: false });
-    return () => deck.removeEventListener("wheel", onWheel);
-  }, [goTo]);
-
-  /* תווית שיצאה מגבולות הסרגל נגררת בחזרה אל תוך התצוגה */
-  useEffect(() => {
-    const tab = tabsRef.current?.querySelector<HTMLElement>(`[data-tab="${active}"]`);
-
-    tab?.scrollIntoView({
-      behavior: prefersReducedMotion() ? "auto" : "smooth",
-      inline: "center",
-      block: "nearest",
+      el.classList.add("lp-pre");
+      observer.observe(el);
     });
-  }, [active]);
+
+    return () => {
+      observer.disconnect();
+      root.querySelectorAll(".lp-pre").forEach((el) => el.classList.remove("lp-pre"));
+    };
+  }, []);
 
   return (
-    <div className="lp">
+    <div className="lp" ref={rootRef}>
       {/* ─────────────────────────────────────────── סרגל עליון */}
 
-      <nav className="lp-nav">
-        <button className="lp-brand" onClick={() => goTo(0)} aria-label="Filter+ — לראש הדף">
-          <Logo size={22} />
-          Filter+‎
-        </button>
+      <header className="lp-nav">
+        <div className="lp-wrap lp-nav-row">
+          <a className="lp-brand" href="#lp-hero" onClick={(e) => jump(e, "lp-hero")} aria-label="Filter+ — לראש הדף">
+            <Logo size={24} />
+            Filter+‎
+          </a>
 
-        <div className="lp-tabs" role="tablist" aria-label="מקטעי הדף" ref={tabsRef}>
+          <nav className="lp-links" aria-label="מקטעי הדף">
+            {SECTIONS.map((section) => (
+              <a
+                key={section.id}
+                href={`#${section.id}`}
+                className={active === section.id ? "lp-link on" : "lp-link"}
+                aria-current={active === section.id ? "true" : undefined}
+                onClick={(e) => jump(e, section.id)}
+              >
+                {section.label}
+              </a>
+            ))}
+          </nav>
+
           {/*
-            למסך הפותח אין לשונית: הלוגו שלצד הסרגל מחזיר אליו, כמו בכל
-            אתר. המספור נשאר לפי הלוחות, ולכן מדלגים ולא חותכים את המערך.
+            שני כפתורים ולא אחד. "כניסה" לבדה לא אמרה למי שעוד אין לו
+            חשבון לאן ללכת, ומי שיש לו חשבון חיפש אותה בין כפתורי הניסיון.
           */}
-          {PANELS.map((panel, index) => index === 0 ? null : (
-            <button
-              key={panel.id}
-              className="lp-tab"
-              role="tab"
-              data-tab={index}
-              aria-selected={index === active}
-              aria-controls={panel.id}
-              onClick={() => goTo(index)}
-            >
-              {panel.label}
+          <div className="lp-nav-actions">
+            <button className="lp-btn ghost small" onClick={onLogin}>
+              אזור אישי
             </button>
-          ))}
+
+            <button className="lp-btn primary small" onClick={onStart}>
+              פתיחת חשבון
+            </button>
+          </div>
         </div>
+      </header>
 
-        {/*
-          שני כפתורים ולא אחד. "כניסה" לבדה לא אמרה למי שעוד אין לו
-          חשבון לאן ללכת, ומי שיש לו חשבון חיפש אותה בין כפתורי הניסיון.
-        */}
-        <div className="lp-nav-actions">
-          <button className="lp-btn lp-nav-login" onClick={onLogin}>
-            אזור אישי
-          </button>
-
-          <button className="lp-btn primary lp-nav-login" onClick={onStart}>
-            פתיחת חשבון
-          </button>
-        </div>
-      </nav>
-
-      {/* ────────────────────────────────────── סיפון הלוחות */}
-
-      <div className="lp-deck" id="main" role="main" tabIndex={-1} ref={deckRef}>
+      <main id="main" tabIndex={-1}>
         {/* ─────────────────────────────────────────── גיבור */}
 
-        <section
-          className="lp-panel"
-          id="lp-hero"
-          role="tabpanel"
-          data-panel={0}
-          aria-label={PANELS[0].label}
-        >
-          {/* מידע שעובר בקווי הרשת שברקע, ו-Filter+ שמסנן אותו */}
-          <HeroPulse />
+        <section className="lp-hero" id="lp-hero">
+          <div className="lp-wrap lp-hero-grid">
+            <div className="lp-hero-copy">
+              <p className="lp-eyebrow">
+                <span className="lp-eyebrow-dot" aria-hidden="true" />
+                30 יום ניסיון, ללא כרטיס אשראי
+              </p>
 
-          <div className="lp-inner lp-open">
-            {/*
-              * שתי שורות נפרדות ולא <br> בתוך כותרת אחת: שבירה ידנית
-              * בעברית מייצרת שורה יתומה ברוחבי מסך מסוימים.
+              {/*
+                שתי שורות נפרדות ולא <br> בתוך כותרת אחת: שבירה ידנית
+                בעברית מייצרת שורה יתומה ברוחבי מסך מסוימים.
               */}
-            <h1 className="lp-h1">
-              <span className="lp-h1-line">הסטנדרט החדש של סינון האינטרנט</span>
-              <span className="lp-h1-line">
-                <em>הגנה מתקדמת בכל סביבת גלישה</em>
-              </span>
-            </h1>
+              <h1 className="lp-h1">
+                <span className="lp-line">ראש שקט בגלישה,</span>
+                <span className="lp-line"><em>במשרד, בבית ובכל רשת</em></span>
+              </h1>
 
-            <div className="lp-open-grid">
-              <article className="lp-open-card">
-                <h2 className="lp-open-title">
-                  <span className="lp-h1-line">סינון אינטרנט למשרד,</span>
-                  <span className="lp-h1-line"><em>מבלי לפגוע באבטחת המידע</em></span>
-                </h2>
+              <p className="lp-lead">
+                Filter+‎ מסנן את המחשב עצמו: בלי תעודת אבטחה, בלי לפענח תעבורה
+                מוצפנת ובלי להעביר את הגלישה דרך שרת חיצוני. הגלישה נשארת ישירה
+                ומהירה, והסינון הולך עם המחשב לכל מקום.
+              </p>
 
-                <p className="lp-lead">
-                  Filter+‎ מסנן מחשבים שאי אפשר להתקין בהם סינון רגיל. הוא פועל על
-                  המחשב עצמו: בלי תעודת אבטחה, בלי לפענח תעבורה מוצפנת ובלי
-                  להעביר את הגלישה דרך שרת חיצוני — בדיוק הדברים שבגללם ארגונים
-                  דוחים סינון רגיל.
-                </p>
-              </article>
+              <div className="lp-cta-row">
+                <button className="lp-btn primary" onClick={onStart}>
+                  להתחיל 30 יום בחינם
+                </button>
 
-              <article className="lp-open-card">
-                <h2 className="lp-open-title">
-                  <span className="lp-h1-line">סינון אינטרנט לבית,</span>
-                  <span className="lp-h1-line"><em>בלי להשאיר פתח לעקיפה</em></span>
-                </h2>
+                <a className="lp-btn ghost" href="#lp-compare" onClick={(e) => jump(e, "lp-compare")}>
+                  לראות את ההבדל
+                </a>
+              </div>
 
-                <p className="lp-lead">
-                  Filter+‎ שומר שהסינון במחשב יישאר פעיל בכל רשת: בבית, בנקודה
-                  חמה מהטלפון או ברשת ציבורית. הוא יושב על המחשב עצמו, בודק
-                  שהגלישה עוברת דרך ספק הסינון שלכם, ומתריע או חוסם כשמנסים
-                  לעקוף אותו.
-                </p>
-              </article>
+              <ul className="lp-trust">
+                <li><Icon name="check" size={16} /> בלי תעודת אבטחה</li>
+                <li><Icon name="check" size={16} /> בלי יירוט תעבורה</li>
+                <li><Icon name="check" size={16} /> Windows 10 ו-11</li>
+              </ul>
             </div>
 
-            <div className="lp-open-cta">
-              <p className="lp-open-trial">30 יום ניסיון ללא כרטיס אשראי</p>
+            <HeroMock />
+          </div>
+        </section>
 
-              <button className="lp-btn primary" onClick={onStart}>
-                להצטרפות עכשיו
-              </button>
+        {/* ───────────────────────────────── שני הקהלים: משרד ובית */}
+
+        <section className="lp-who" aria-label="למי זה מתאים">
+          <div className="lp-wrap lp-who-grid">
+            <article className="lp-who-card" data-reveal>
+              <div className="lp-who-tag">למשרד ולארגון</div>
+
+              <h2 className="lp-who-title">
+                <span className="lp-line">סינון אינטרנט למשרד,</span>
+                <span className="lp-line"><em>מבלי לפגוע באבטחת המידע</em></span>
+              </h2>
+
+              <p>
+                Filter+‎ מסנן מחשבים שאי אפשר להתקין בהם סינון רגיל. הוא פועל על
+                המחשב עצמו: בלי תעודת אבטחה, בלי לפענח תעבורה מוצפנת ובלי
+                להעביר את הגלישה דרך שרת חיצוני — בדיוק הדברים שבגללם ארגונים
+                דוחים סינון רגיל.
+              </p>
+            </article>
+
+            <article className="lp-who-card sand" data-reveal>
+              <div className="lp-who-tag">לבית ולמשפחה</div>
+
+              <h2 className="lp-who-title">
+                <span className="lp-line">סינון אינטרנט לבית,</span>
+                <span className="lp-line"><em>בלי להשאיר פתח לעקיפה</em></span>
+              </h2>
+
+              <p>
+                Filter+‎ שומר שהסינון במחשב יישאר פעיל בכל רשת: בבית, בנקודה
+                חמה מהטלפון או ברשת ציבורית. הוא יושב על המחשב עצמו, בודק
+                שהגלישה עוברת דרך ספק הסינון שלכם, ומתריע או חוסם כשמנסים
+                לעקוף אותו.
+              </p>
+            </article>
+          </div>
+        </section>
+
+        {/* ──────────────────────────────── ההבדל: לפני ואחרי */}
+
+        <section className="lp-section" id="lp-compare">
+          <div className="lp-wrap">
+            <SectionHead kicker="ההבדל" title="אותו אינטרנט, סביבה אחרת">
+              לחצו על המתג ותראו מה משתנה במחשב שמותקן בו Filter+‎
+            </SectionHead>
+
+            <Simulator />
+
+            {/* שתי לשוניות, בהמשך לחלוקה שבראש הדף: עבודה ובית */}
+            <div className="lp-gap-block" data-reveal>
+              <h3 className="lp-h3">הבעיה והפתרון</h3>
+              <GapTabs />
             </div>
           </div>
         </section>
 
-        {/* ────────────────────────────────── מה הבעיה בעצם */}
+        {/* ───────────────────────────────────── יכולות */}
 
-        <section
-          className="lp-panel"
-          id="lp-gap"
-          role="tabpanel"
-          data-panel={1}
-          aria-label={PANELS[1].label}
-        >
-          <div className="lp-inner">
-            <div className="lp-kicker">הבעיה והפתרון</div>
-
-            {/* שתי לשוניות, בהמשך לחלוקה של המסך הפותח: עבודה ובית */}
-            <GapTabs />
-          </div>
-        </section>
-
-        {/* ───────────────────────────────────── מה מקבלים */}
-
-        <section
-          className="lp-panel"
-          id="lp-what"
-          role="tabpanel"
-          data-panel={2}
-          aria-label={PANELS[2].label}
-        >
-          <div className="lp-inner">
-            <div className="lp-kicker">איך זה עובד</div>
-
-            <h2 className="lp-h2">העיקרון: להחמיר — כן. להקל — לא לבד</h2>
-
-            {/* שתי שורות טקסט ולא שני ריבועים: מה אפשר לבד, ומה דורש אישור */}
-            <div className="lp-rule">
-              <p>
-                <b>אפשר מיד:</b> להוסיף חסימות, לצמצם את הרשימה, לנעול
-                מחשב מרחוק, לחסום גלישה בחיבור לא מסונן.
-              </p>
-
-              <p>
-                <b>דורש אישור או ידיעה של הנאמן:</b> להקל את ההגדרות,
-                לאשר רשת, לבטל חסימה ולהסיר את התוכנה. בחשבון בלי נאמן, בעל החשבון
-                מאשר בסיסמה שלו.
-              </p>
-            </div>
+        <section className="lp-section tint" id="lp-features">
+          <div className="lp-wrap">
+            <SectionHead kicker="יכולות" title="כל מה שצריך כדי שהסינון יחזיק">
+              שש יכולות שפועלות היום, על המחשב עצמו
+            </SectionHead>
 
             {/*
-              כל שורה כאן היא יכולת שקיימת בסוכן או בתוסף היום. מה שעוד
+              כל אריח כאן הוא יכולת שקיימת בסוכן או בתוסף היום. מה שעוד
               לא נבנה — חסימת תמונות בכל האתרים, מסרונים, macOS — אינו
               מופיע, גם אם הוא בתוכנית.
             */}
-            <div className="lp-grid-3 lp-features">
-              <div className="lp-card">
-                <h4 className="lp-feature-title">
-                  רשימה לבנה
-                </h4>
+            <div className="lp-bento">
+              <article className="lp-tile big" data-reveal>
+                <div className="lp-tile-icon"><Icon name="list" /></div>
+                <h3>רשימה לבנה</h3>
                 <p>
                   המחשב פותח רק אתרים שאישרתם. מצב למידה אוסף את האתרים שהעבודה
                   צריכה, ואתם בוחרים מתוכם.
                 </p>
-              </div>
 
-              <div className="lp-card">
-                <h4 className="lp-feature-title">
-                  כלי בינה מלאכותית
-                </h4>
+                <div className="lp-art-list" aria-hidden="true">
+                  <div><span dir="ltr">bank.example</span><i className="ok"><Icon name="check" size={13} /></i></div>
+                  <div><span dir="ltr">mail.example</span><i className="ok"><Icon name="check" size={13} /></i></div>
+                  <div><span dir="ltr">docs.example</span><i className="ok"><Icon name="check" size={13} /></i></div>
+                  <div className="wait"><span dir="ltr">news.example</span><i>ממתין לבחירה</i></div>
+                </div>
+              </article>
+
+              <article className="lp-tile wide" data-reveal>
+                <div className="lp-tile-icon"><Icon name="spark" /></div>
+                <h3>כלי בינה מלאכותית</h3>
                 <p>
                   ב-ChatGPT, Copilot, Claude, Gemini ודומיהם: תמונות מוסתרות,
                   ותשובה שמכילה מילה שחסמתם מטושטשת.
                 </p>
-              </div>
+              </article>
 
-              <div className="lp-card">
-                <h4 className="lp-feature-title">
-                  יוטיוב לשמיעה בלבד
-                </h4>
+              <article className="lp-tile" data-reveal>
+                <div className="lp-tile-icon"><Icon name="audio" /></div>
+                <h3>יוטיוב לשמיעה בלבד</h3>
                 <p>
                   שמע בלי וידאו ובלי תמונות ממוזערות, ורשימת ערוצים שמוצגים
                   במלואם.
                 </p>
-              </div>
+              </article>
 
-              <div className="lp-card">
-                <h4 className="lp-feature-title">
-                  שעות ורשתות
-                </h4>
+              <article className="lp-tile" data-reveal>
+                <div className="lp-tile-icon"><Icon name="clock" /></div>
+                <h3>שעות ורשתות</h3>
                 <p>
                   שעות גלישה מוגדרות, ואישור לכל רשת חדשה. נקודה חמה ו-Wi-Fi
                   ציבורי ממתינים לאישור שלכם.
                 </p>
-              </div>
+              </article>
 
-              <div className="lp-card">
-                <h4 className="lp-feature-title">
-                  ניהול מרוכז
-                </h4>
+              <article className="lp-tile wide" data-reveal>
+                <div className="lp-tile-icon"><Icon name="grid" /></div>
+                <h3>ניהול מרוכז</h3>
                 <p>
                   כל המחשבים במסך אחד, קבוצות עם מדיניות משותפת, והתראה בדוא"ל
                   כשמשהו משתנה.
                 </p>
-              </div>
+              </article>
 
-              <div className="lp-card">
-                <h4 className="lp-feature-title">
-                  עמיד לעקיפה
-                </h4>
+              <article className="lp-tile wide dark" data-reveal>
+                <div className="lp-tile-icon"><Icon name="lock" /></div>
+                <h3>עמיד לעקיפה</h3>
                 <p>
                   אפשר לחסום VPN ותוכנות עקיפה, וכשסינון יוטיוב או AI פעיל גם
                   דפדפנים אחרים וחלון פרטי. הסרה רק עם קוד חד-פעמי.
                 </p>
-              </div>
+              </article>
             </div>
           </div>
         </section>
 
-        {/* ──────────────────────────────────────────── שאלות */}
+        {/* ───────────────────────────── איך זה עובד: העיקרון והשלבים */}
 
-        <section
-          className="lp-panel"
-          id="lp-faq"
-          role="tabpanel"
-          data-panel={3}
-          aria-label={PANELS[3].label}
-        >
-          <div className="lp-inner">
-            <h2 className="lp-kicker">שאלות ותשובות</h2>
+        <section className="lp-section lp-how" id="lp-how">
+          <div className="lp-wrap">
+            <div className="lp-principle" data-reveal>
+              <div className="lp-kicker">איך זה עובד</div>
 
-            {/* רק השאלות החשובות, בטור אחד. הרשימה המלאה באזור האישי */}
-            <div className="lp-faq-home">
-              <FaqList items={HOME_FAQ} idPrefix="faq-home" />
+              <h2 className="lp-h2">העיקרון: להחמיר — כן. להקל — לא לבד</h2>
+
+              <div className="lp-rule">
+                <div className="lp-rule-side">
+                  <div className="lp-rule-label">אפשר מיד</div>
+
+                  <p>
+                    להוסיף חסימות, לצמצם את הרשימה, לנעול מחשב מרחוק, לחסום
+                    גלישה בחיבור לא מסונן.
+                  </p>
+                </div>
+
+                <div className="lp-rule-side">
+                  <div className="lp-rule-label sand">דורש אישור או ידיעה של הנאמן</div>
+
+                  <p>
+                    להקל את ההגדרות, לאשר רשת, לבטל חסימה ולהסיר את התוכנה.
+                    בחשבון בלי נאמן, בעל החשבון מאשר בסיסמה שלו.
+                  </p>
+                </div>
+              </div>
             </div>
+
+            <h3 className="lp-h3 lp-steps-head">3 שלבים, וזה פשוט רץ</h3>
+
+            <ol className="lp-steps">
+              <li data-reveal>
+                <div className="lp-step-num" aria-hidden="true">1</div>
+                <h4>פותחים חשבון</h4>
+                <p>
+                  הרשמה קצרה, ומקבלים קובץ התקנה שמשויך לחשבון. אין צורך בכרטיס
+                  אשראי במשך כל תקופת הניסיון.
+                </p>
+              </li>
+
+              <li data-reveal>
+                <div className="lp-step-num" aria-hidden="true">2</div>
+                <h4>מתקינים על המחשב</h4>
+                <p>
+                  המתקין יודע לבד לאיזה חשבון להתחבר. תוך דקות המחשב מופיע במרכז
+                  הניהול.
+                </p>
+              </li>
+
+              <li data-reveal>
+                <div className="lp-step-num" aria-hidden="true">3</div>
+                <h4>בונים את הרשימה</h4>
+                <p>
+                  מפעילים מצב למידה ליום עבודה, מאשרים את האתרים שנאספו, ומפעילים
+                  את הסינון.
+                </p>
+              </li>
+            </ol>
           </div>
         </section>
 
         {/* ─────────────────────────────────────────── מחירון */}
 
-        <section
-          className="lp-panel"
-          id="lp-pricing"
-          role="tabpanel"
-          data-panel={4}
-          aria-label={PANELS[4].label}
-        >
-          <div className="lp-inner lp-pricing">
-            <div className="lp-kicker">מחירון</div>
+        <section className="lp-section tint" id="lp-pricing">
+          <div className="lp-wrap">
+            <SectionHead kicker="מחירון" title="מתחילים בחינם" center />
 
-            <h2 className="lp-h2">מתחילים בחינם</h2>
-
-            <div className={plans.length > 0 ? "lp-price-card with-plans" : "lp-price-card"}>
+            <div className={plans.length > 0 ? "lp-price-card with-plans" : "lp-price-card"} data-reveal>
               <div className="lp-price-trial">
                 <div className="lp-price-name">מנוי ניסיון</div>
                 <div className="lp-price-amount">30 יום חינם</div>
@@ -649,56 +538,29 @@ export function Landing({
                 </div>
               )}
             </div>
+          </div>
+        </section>
 
-            {/* השלבים היו לוח נפרד ("איך זה עובד"); הם יושבים כאן, מתחת למנוי */}
-            <h3 className="lp-h3 lp-steps-head">3 שלבים, וזה פשוט רץ</h3>
+        {/* ──────────────────────────────────────────── שאלות */}
 
-            <div className="lp-grid-3 lp-steps">
-              <div className="lp-card">
-                <div className="lp-step-num">01</div>
-                <h4>פותחים חשבון</h4>
-                <p>
-                  הרשמה קצרה, ומקבלים קובץ התקנה שמשויך לחשבון. אין צורך בכרטיס
-                  אשראי במשך כל תקופת הניסיון.
-                </p>
-              </div>
+        <section className="lp-section" id="lp-faq">
+          <div className="lp-wrap lp-faq-grid">
+            <SectionHead kicker="שאלות ותשובות" title="מה ששואלים אותנו לפני שמתחילים" />
 
-              <div className="lp-card">
-                <div className="lp-step-num">02</div>
-                <h4>מתקינים על המחשב</h4>
-                <p>
-                  המתקין יודע לבד לאיזה חשבון להתחבר. תוך דקות המחשב מופיע במרכז
-                  הניהול.
-                </p>
-              </div>
-
-              <div className="lp-card">
-                <div className="lp-step-num">03</div>
-                <h4>בונים את הרשימה</h4>
-                <p>
-                  מפעילים מצב למידה ליום עבודה, מאשרים את האתרים שנאספו, ומפעילים
-                  את הסינון.
-                </p>
-              </div>
+            {/* רק השאלות החשובות, בטור אחד. הרשימה המלאה באזור האישי */}
+            <div className="lp-faq-home">
+              <FaqList items={HOME_FAQ} idPrefix="faq-home" />
             </div>
           </div>
         </section>
 
         {/* ──────────────────────────────────────── יצירת קשר */}
 
-        <section
-          className="lp-panel"
-          id="lp-contact"
-          role="tabpanel"
-          data-panel={5}
-          aria-label={PANELS[5].label}
-        >
-          <div className="lp-inner">
-            <div className="lp-kicker">יצירת קשר</div>
-
-            <h2 className="lp-h2">נשמח לשמוע מכם</h2>
-
-            <p className="lp-contact-lead">יש לכם שאלות או רעיונות לשיפור? כתבו לנו</p>
+        <section className="lp-section tint" id="lp-contact">
+          <div className="lp-wrap">
+            <SectionHead kicker="יצירת קשר" title="נשמח לשמוע מכם">
+              יש לכם שאלות או רעיונות לשיפור? כתבו לנו
+            </SectionHead>
 
             <div className="lp-contact">
               <ContactForm />
@@ -722,44 +584,270 @@ export function Landing({
             </div>
           </div>
         </section>
-      </div>
+      </main>
 
-      {/* ──────────────────────────────────── פס תחתון וחיצים */}
+      {/* ─────────────────────────────────────────── תחתית */}
 
-      <div className="lp-rail">
-        <div className="lp-rail-dots" aria-hidden="true">
-          {PANELS.map((panel, index) => (
-            <i key={panel.id} className={index === active ? "on" : undefined} />
-          ))}
+      <footer className="lp-footer">
+        <div className="lp-wrap lp-footer-row">
+          <div className="lp-brand">
+            <Logo size={22} />
+            Filter+‎
+          </div>
+
+          <nav className="lp-legal" aria-label="מסמכים">
+            <a href="/accessibility.html">נגישות</a>
+            <a href="/privacy.html">פרטיות</a>
+            <a href="/terms.html">תנאים</a>
+          </nav>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+/** כותרת מקטע: שם המקטע, הכותרת, ושורת הסבר אם יש. */
+function SectionHead({
+  kicker,
+  title,
+  center = false,
+  children,
+}: {
+  kicker: string;
+  title: string;
+  center?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <div className={center ? "lp-head center" : "lp-head"} data-reveal>
+      <div className="lp-kicker">{kicker}</div>
+      <h2 className="lp-h2">{title}</h2>
+      {children !== undefined && <p className="lp-sub">{children}</p>}
+    </div>
+  );
+}
+
+/**
+ * ההדמיה שבגיבור: כרטיס מחשב כפי שהוא נראה במרכז הניהול.
+ *
+ * שני דברים בה חיים. המתג "מצב מוגן פעיל" אינו נכבה: ניסיון לכבות
+ * אותו מחזיר אותו למקומו ומסביר למה, וזה בדיוק העיקרון של המוצר
+ * (להחמיר אפשר מיד, להקל לא לבד). ורשת חדשה שממתינה אפשר לאשר.
+ *
+ * זו המחשה ולא נתונים: השמות והמספרים בדויים.
+ */
+function HeroMock() {
+  const [tries, setTries] = useState(0);
+  const [approved, setApproved] = useState(false);
+
+  return (
+    <div className="lp-mock-stage">
+      <div className="lp-mock" role="group" aria-label="הדמיה של מרכז הניהול">
+        <div className="lp-mock-head">
+          <span className="lp-mock-shield"><Icon name="shield" size={20} /></span>
+
+          <div>
+            <div className="lp-mock-name">המחשב בקבלה</div>
+            <div className="lp-mock-meta">מחובר · רשת המשרד</div>
+          </div>
+
+          <span className="lp-chip ok">מוגן</span>
         </div>
 
-        <div className="lp-rail-spacer" />
+        <div className="lp-mock-switch-row">
+          <div>
+            <div className="lp-mock-switch-title">מצב מוגן פעיל</div>
+            <div className="lp-mock-meta">הסינון פועל על המחשב עצמו</div>
+          </div>
 
-        <nav className="lp-legal" aria-label="מסמכים">
-          <a href="/accessibility.html">נגישות</a>
-          <a href="/privacy.html">פרטיות</a>
-          <a href="/terms.html">תנאים</a>
-        </nav>
+          <button
+            // המפתח משתנה בכל ניסיון, כדי שהנפשת הרתיעה תרוץ מחדש
+            key={tries}
+            className={tries > 0 ? "lp-switch nudge" : "lp-switch"}
+            role="switch"
+            aria-checked="true"
+            aria-label="מצב מוגן"
+            onClick={() => setTries((n) => n + 1)}
+          >
+            <span className="lp-switch-thumb" />
+          </button>
+        </div>
 
-        {/* הלוח הקודם נמצא למעלה והבא למטה, והחיצים מצביעים בהתאם */}
-        <button
-          className="lp-arrow"
-          onClick={() => goTo(active - 1)}
-          disabled={active === 0}
-          aria-label="הקודם"
-        >
-          <Chevron back />
+        <p className={tries > 0 ? "lp-mock-note show" : "lp-mock-note"} role="status">
+          {tries > 0 && (
+            <>
+              <Icon name="lock" size={14} /> כדי לכבות צריך אישור של הנאמן. להחמיר אפשר מיד
+            </>
+          )}
+        </p>
+
+        <ul className="lp-mock-rows">
+          <li>
+            <Icon name="list" size={16} />
+            <span>רשימה לבנה</span>
+            <b>רק אתרים שאושרו</b>
+          </li>
+
+          <li>
+            <Icon name="audio" size={16} />
+            <span>יוטיוב</span>
+            <b>שמיעה בלבד</b>
+          </li>
+
+          <li>
+            <Icon name="spark" size={16} />
+            <span>כלי AI</span>
+            <b>בלי תמונות</b>
+          </li>
+        </ul>
+
+        <div className={approved ? "lp-mock-net done" : "lp-mock-net"}>
+          <Icon name="wifi" size={16} />
+
+          <div>
+            <div className="lp-mock-net-title">רשת חדשה: <span dir="ltr">Lobby-WiFi</span></div>
+            <div className="lp-mock-meta" role="status">
+              {approved ? "המחשב רשאי לגלוש בה" : "ממתינה לאישור שלכם"}
+            </div>
+          </div>
+
+          {approved ? (
+            <span className="lp-chip ok"><Icon name="check" size={13} /> אושרה</span>
+          ) : (
+            <button className="lp-mock-approve" onClick={() => setApproved(true)}>
+              אישור
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="lp-mock-float" aria-hidden="true">
+        <Icon name="clock" size={16} />
+        <span>שעות גלישה</span>
+        <b dir="ltr">08:00–17:00</b>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * מתג "לפני ואחרי": אותו דפדפן, בלי Filter+ ואיתו.
+ *
+ * שלושה חלונות, ולכל אחד יכולת אמיתית: אתר סרטונים שהופך לשמע
+ * בלבד, כלי AI שהתמונה בו מוסתרת, ואתר שאינו ברשימה ואינו נפתח.
+ * שני המצבים נמצאים ב-DOM תמיד, אחד מעל השני, והמתג רק מחליף מי
+ * נראה. לקורא מסך ההדמיה היא תמונה אחת עם תיאור, והשורה שמתחתיה
+ * מודיעה על השינוי.
+ */
+function Simulator() {
+  const [clean, setClean] = useState(false);
+
+  return (
+    <div className="lp-sim-block" data-reveal>
+      <div className="lp-seg" role="group" aria-label="מצב ההדמיה">
+        <button className={clean ? "" : "on noisy"} aria-pressed={!clean} onClick={() => setClean(false)}>
+          אינטרנט רועש ומסוכן
         </button>
 
-        <button
-          className="lp-arrow"
-          onClick={() => goTo(active + 1)}
-          disabled={active === PANELS.length - 1}
-          aria-label="הבא"
-        >
-          <Chevron back={false} />
+        <button className={clean ? "on" : ""} aria-pressed={clean} onClick={() => setClean(true)}>
+          סביבה נקייה ובטוחה
         </button>
       </div>
+
+      <div
+        className={clean ? "lp-sim clean" : "lp-sim"}
+        role="img"
+        aria-label={
+          clean
+            ? "דפדפן עם Filter+: אתר הסרטונים מושמע בלי וידאו, התמונה בכלי ה-AI מוסתרת, ואתר שאינו ברשימה אינו נפתח"
+            : "דפדפן בלי סינון: סרטונים מומלצים, תמונות בכלי AI, ואתר לא מוכר עם חלונות קופצים"
+        }
+      >
+        <div className="lp-sim-bar" aria-hidden="true">
+          <span className="lp-sim-dots"><i /><i /><i /></span>
+
+          <span className="lp-sim-url">
+            <Icon name={clean ? "shield" : "wifi"} size={14} />
+            <span className="lp-sim-a">חיבור פתוח, בלי סינון</span>
+            <span className="lp-sim-b">מוגן על ידי Filter+‎</span>
+          </span>
+        </div>
+
+        <div className="lp-sim-grid" aria-hidden="true">
+          {/* אתר סרטונים */}
+          <div className="lp-pane">
+            <div className="lp-pane-head">אתר סרטונים</div>
+
+            <div className="lp-pane-body">
+              <div className="lp-sim-a lp-thumbs">
+                <i className="t1"><Icon name="play" size={16} /></i>
+                <i className="t2"><Icon name="play" size={16} /></i>
+                <i className="t3"><Icon name="play" size={16} /></i>
+                <i className="t4"><Icon name="play" size={16} /></i>
+                <span className="lp-noise-tag">מומלץ בשבילך</span>
+              </div>
+
+              <div className="lp-sim-b lp-tracks">
+                <div><Icon name="audio" size={15} /><span className="bar w70" /></div>
+                <div><Icon name="audio" size={15} /><span className="bar w50" /></div>
+                <div><Icon name="audio" size={15} /><span className="bar w60" /></div>
+                <span className="lp-calm-tag">שמע בלבד</span>
+              </div>
+            </div>
+          </div>
+
+          {/* כלי AI */}
+          <div className="lp-pane">
+            <div className="lp-pane-head">כלי AI</div>
+
+            <div className="lp-pane-body">
+              <div className="lp-sim-a lp-chat">
+                <span className="bubble me"><span className="bar w60" /></span>
+                <span className="bubble">
+                  <i className="pic" />
+                  <span className="bar w70" />
+                  <span className="bar w50" />
+                </span>
+              </div>
+
+              <div className="lp-sim-b lp-chat">
+                <span className="bubble me"><span className="bar w60" /></span>
+                <span className="bubble">
+                  <i className="pic hidden">התמונה הוסתרה</i>
+                  <span className="bar w70" />
+                  <span className="bar w50 blur" />
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* אתר שאינו ברשימה */}
+          <div className="lp-pane">
+            <div className="lp-pane-head">אתר לא מוכר</div>
+
+            <div className="lp-pane-body">
+              <div className="lp-sim-a lp-popups">
+                <span className="bar w70" />
+                <span className="bar w50" />
+                <span className="bar w60" />
+                <b className="pop p1">זכית בפרס!</b>
+                <b className="pop p2">הורדה חינם</b>
+              </div>
+
+              <div className="lp-sim-b lp-held">
+                <span className="lp-held-mark"><Icon name="shield" size={22} /></span>
+                <span>האתר אינו ברשימה שאישרתם</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <p className="lp-sim-caption" aria-live="polite">
+        {clean
+          ? "אותם כלים, בלי הרעש: יוטיוב לשמיעה בלבד, כלי AI בלי תמונות, ורק אתרים שאישרתם"
+          : "הכול פתוח: סרטונים מומלצים, תמונות בכלי AI, ואתרים לא מוכרים עם חלונות קופצים"}
+      </p>
     </div>
   );
 }

@@ -3,17 +3,18 @@
  *
  * דפי HTML רגילים ולא מסכים של האפליקציה: הם צריכים להיקרא גם בלי
  * JavaScript, גם בקורא מסך, וגם בידי הסורק של Google שבודק את
- * הקישורים במסך ההסכמה. הצבעים זהים לאלה של האתר.
+ * הקישורים במסך ההסכמה. הצבעים והגופנים זהים לאלה של דף הבית:
+ * רקע בהיר, ירוק יער, וכותרות ב-Frank Ruhl Libre.
  */
 
 :root {
-  --ground: #0e1218;
-  --panel: #161c24;
-  --line: #28313d;
-  --ink: #e6ecf3;
-  --ink-2: #c3cedb;
-  --muted: #93a1b2;
-  --brand: #72d3da;
+  --ground: #f9f8f6;
+  --panel: #ffffff;
+  --line: #e5e3dd;
+  --ink: #0f2922;
+  --ink-2: #3e534c;
+  --muted: #5c6e68;
+  --brand: #1f5c4a;
 }
 
 * {
@@ -40,7 +41,7 @@ a {
 }
 
 a:hover {
-  color: #a4e6ea;
+  color: #0f2922;
 }
 
 a:focus-visible {
@@ -54,7 +55,7 @@ a:focus-visible {
   inset-inline-start: 12px;
   top: -60px;
   background: var(--brand);
-  color: #062345;
+  color: #fff;
   padding: 10px 16px;
   border-radius: 8px;
   font-weight: 700;
@@ -116,7 +117,9 @@ main {
 }
 
 h1 {
-  font-size: 34px;
+  font-family: "Frank Ruhl Libre", "Heebo", serif;
+  letter-spacing: -0.02em;
+  font-size: 38px;
   line-height: 1.25;
   margin: 0 0 6px;
 }

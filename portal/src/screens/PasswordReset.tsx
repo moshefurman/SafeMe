@@ -70,7 +70,7 @@ export function PasswordReset({
   const weak = password.length > 0 ? passwordProblem(password) : null;
 
   return (
-    <div className="auth-wrap" id="main" role="main" tabIndex={-1}>
+    <div className="auth-wrap auth-light" id="main" role="main" tabIndex={-1}>
       <div className="auth-card">
         <button className="auth-back" onClick={onDone}>← חזרה להתחברות</button>
 

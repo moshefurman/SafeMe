@@ -73,7 +73,7 @@ export function GoogleComplete({
 
   if (expired) {
     return (
-      <div className="auth-wrap" id="main" role="main" tabIndex={-1}>
+      <div className="auth-wrap auth-light" id="main" role="main" tabIndex={-1}>
         <div className="auth-card" style={{ maxWidth: 440 }}>
           <Logo size={40} />
 
@@ -99,7 +99,7 @@ export function GoogleComplete({
   const ready = displayName.trim().length >= 2 && customerReady(customer);
 
   return (
-    <div className="auth-wrap" id="main" role="main" tabIndex={-1}>
+    <div className="auth-wrap auth-light" id="main" role="main" tabIndex={-1}>
       <div className="auth-card" style={{ maxWidth: 440 }}>
         <Logo size={40} />
 
