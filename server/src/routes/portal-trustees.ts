@@ -22,12 +22,18 @@ import type { Mailer, Message } from "../notify/mailer.ts";
  * הסף הרגילים. הנאמן אינו משתמש במערכת ואין לו סיסמה: הוא מזוהה
  * באסימון שבקישור שקיבל בדוא"ל, והמסלולים שלו פומביים במכוון.
  *
- * מה מיידי ומה לא. להוסיף נאמן ולעבור למצב "מאשר" הם החמרה, ולכן
- * מיידיים. להסיר נאמן ולרדת למצב "מיודע" הם הקלה: הראשון ממתין
- * לאישור הנאמן או שבעה ימים, והשני עובר דרך שער הנאמן כמו כל הקלה.
+ * מה מיידי ומה לא. למנות נאמן כשאין אחד ולעבור למצב "מאשר" הם
+ * החמרה, ולכן מיידיים. להסיר נאמן ולרדת למצב "מיודע" הם הקלה:
+ * הראשון ממתין לאישור הנאמן או שבעה ימים, והשני עובר דרך שער הנאמן
+ * כמו כל הקלה.
+ *
+ * נאמן אחד בלבד. כשאפשר היה למנות כמה, ודי היה שאחד יאשר, בעל
+ * החשבון יכול היה להוסיף כתובת נוספת של עצמו ולאשר בה לעצמו. לכן
+ * אין הוספה לצד נאמן קיים: מחליפים רק אחרי שהקודם הוסר, באישורו או
+ * בתום ההמתנה (או דרך המוקד).
  */
 
-const MAX_TRUSTEES = 3;
+const MAX_TRUSTEES = 1;
 const REMOVAL_DAYS = 7;
 
 const SYSTEM = { userId: "system", reason: "קישור נאמן" };
@@ -192,38 +198,80 @@ export async function registerTrusteeRoutes(app: FastifyInstance, deps: Deps): P
 
     const token = newToken();
 
-    const created = await withTenant(pool, tenantId, async (tx) => {
-      const count = await tx.query<{ n: string }>(
-        "SELECT count(*) AS n FROM trustees WHERE tenant_id = $1",
-        [tenantId],
-      );
+    type Created =
+      | { kind: "ok"; tenantName: string }
+      | { kind: "taken"; name: string }
+      | { kind: "invited"; email: string };
 
-      if (Number(count.rows[0]?.n ?? 0) >= MAX_TRUSTEES) return { kind: "full" as const };
+    let created: Created;
 
-      const r = await tx.query<{ id: string }>(
-        `INSERT INTO trustees (tenant_id, name, email, verify_hash, created_by)
-         VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT (tenant_id, email) DO UPDATE
-           SET name = EXCLUDED.name, verify_hash = EXCLUDED.verify_hash
-         WHERE trustees.verified_at IS NULL
-         RETURNING id`,
-        [tenantId, parsed.data.name, parsed.data.email, hashToken(token), session.user.userId],
-      );
+    try {
+      created = await withTenant(pool, tenantId, async (tx): Promise<Created> => {
+        // שתי הזמנות בו־זמנית היו עוברות שתיהן את הבדיקה שלמטה. המנעול
+        // מעמיד אותן בתור, והאינדקס הייחודי (0061) הוא הרשת שמתחתיו.
+        await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`trustee:${tenantId}`]);
 
-      if (!r.rows[0]) return { kind: "exists" as const };
+        // נאמן שהסרתו כבר נכנסה לתוקף אינו תופס את המקום
+        await tx.query(
+          `DELETE FROM trustees
+            WHERE tenant_id = $1
+              AND removal_effective_at IS NOT NULL
+              AND removal_effective_at <= now()`,
+          [tenantId],
+        );
 
-      const tenant = await tx.query<{ name: string }>(
-        "SELECT name FROM tenants WHERE id = $1", [tenantId]);
+        const existing = await tx.query<{ id: string; name: string; email: string; verified_at: Date | null }>(
+          `SELECT id, name, email, verified_at FROM trustees
+            WHERE tenant_id = $1
+            ORDER BY (verified_at IS NULL), created_at`,
+          [tenantId],
+        );
 
-      return { kind: "ok" as const, id: r.rows[0].id, tenantName: tenant.rows[0]?.name ?? "החשבון" };
-    });
+        const current = existing.rows[0];
 
-    if (created.kind === "full") {
-      return reply.code(409).send({ error: `אפשר למנות עד ${MAX_TRUSTEES} נאמנים.` });
+        if (current && current.verified_at !== null) return { kind: "taken", name: current.name };
+
+        // הזמנה פתוחה לאדם אחר: מבטלים אותה במפורש, לא דורסים אותה
+        if (current && (existing.rows.length > 1 || current.email !== parsed.data.email)) {
+          return { kind: "invited", email: current.email };
+        }
+
+        if (current) {
+          // אותה כתובת שוב: שליחה מחדש של ההזמנה, עם קישור חדש
+          await tx.query(
+            "UPDATE trustees SET name = $2, verify_hash = $3 WHERE id = $1",
+            [current.id, parsed.data.name, hashToken(token)],
+          );
+        } else {
+          await tx.query(
+            `INSERT INTO trustees (tenant_id, name, email, verify_hash, created_by)
+             VALUES ($1, $2, $3, $4, $5)`,
+            [tenantId, parsed.data.name, parsed.data.email, hashToken(token), session.user.userId],
+          );
+        }
+
+        const tenant = await tx.query<{ name: string }>(
+          "SELECT name FROM tenants WHERE id = $1", [tenantId]);
+
+        return { kind: "ok", tenantName: tenant.rows[0]?.name ?? "החשבון" };
+      });
+    } catch (error) {
+      if ((error as { code?: string }).code !== "23505") throw error;
+
+      return reply.code(409).send({ error: "לחשבון כבר יש נאמן. אפשר למנות נאמן אחד בלבד." });
     }
 
-    if (created.kind === "exists") {
-      return reply.code(409).send({ error: "האדם הזה כבר נאמן פעיל בחשבון." });
+    if (created.kind === "taken") {
+      return reply.code(409).send({
+        error: `לחשבון כבר יש נאמן (${created.name}), ואפשר למנות אחד בלבד. `
+          + `כדי להחליף אותו צריך קודם להסיר אותו: באישורו, או בתום ${REMOVAL_DAYS} ימי ההמתנה.`,
+      });
+    }
+
+    if (created.kind === "invited") {
+      return reply.code(409).send({
+        error: `כבר נשלחה הזמנה אל ${created.email}. כדי להזמין אדם אחר, בטל קודם את ההזמנה הזו.`,
+      });
     }
 
     const sent = await trySend({
@@ -253,7 +301,7 @@ export async function registerTrusteeRoutes(app: FastifyInstance, deps: Deps): P
       ok: true,
       note: sent
         ? `נשלחה הזמנה אל ${parsed.data.email}. הוא יהיה נאמן אחרי שיאשר בקישור.`
-        : "הנאמן נוסף, אך שליחת ההזמנה נכשלה. אפשר להוסיף אותו שוב כדי לשלוח מחדש.",
+        : "ההזמנה נשמרה, אך שליחתה נכשלה. אפשר להזמין אותו שוב, באותה כתובת, כדי לשלוח מחדש.",
     });
   });
 
