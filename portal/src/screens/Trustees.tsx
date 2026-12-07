@@ -7,10 +7,13 @@ import { ApiError, api } from "../api";
  *
  * הנאמן אינו נכנס למרכז הניהול ואין לו סיסמה. הוא מקבל דוא"ל עם
  * קישור, ומאשר או דוחה. המסך הזה הוא הצד של בעל החשבון: מי
- * הנאמנים, מה התפקיד שלהם, ומה מחכה להם.
+ * הנאמן, מה התפקיד שלו, ומה מחכה לו.
  *
- * מה שהמסך אומר במפורש, כי זה ההפך ממה שמצפים: להוסיף נאמן זה
+ * מה שהמסך אומר במפורש, כי זה ההפך ממה שמצפים: למנות נאמן זה
  * מיידי, ולהסיר אותו לא. נאמן שאפשר להסיר בלחיצה אינו שומר על דבר.
+ *
+ * נאמן אחד בלבד. נאמן שני שמתווסף בלחיצה הוא דרך לעקוף את הראשון,
+ * ולכן טופס המינוי מופיע רק כשאין נאמן ואין הזמנה פתוחה.
  */
 
 type Mode = "inform" | "approve";
@@ -119,7 +122,8 @@ export function Trustees(): JSX.Element {
   const active = view.trustees.filter((t) => t.verified);
   const open = view.requests.filter((r) => r.status === "pending" || r.status === "approved");
   const past = view.requests.filter((r) => r.status !== "pending" && r.status !== "approved");
-  const full = view.trustees.length >= (view.max ?? 3);
+  // נאמן אחד בלבד: כל עוד יש נאמן או הזמנה פתוחה, אין מינוי נוסף
+  const current = view.trustees[0] ?? null;
 
   return (
     <>
@@ -145,7 +149,8 @@ export function Trustees(): JSX.Element {
               ? "כרגע אין נאמן, ולכן מי שמחזיק בכניסה לחשבון הזה הוא גם מי שמאשר לעצמו. "
                 + "במשפחה ובארגון זה בדרך כלל נכון: ההורה או מנהל המשרד הם הנאמן. "
                 + "בחשבון אישי, שבו בעל החשבון הוא גם המשתמש, כדאי למנות נאמן."
-              : `לחשבון ${active.length === 1 ? "נאמן אחד" : `${active.length} נאמנים`}. די שאחד מהם יאשר.`}
+              : "לחשבון יש נאמן אחד, ואי אפשר להוסיף עוד אחד לצידו. "
+                + "כדי להחליף אותו מסירים אותו קודם, באישורו או אחרי 7 ימי המתנה, ורק אז ממנים אחר."}
           </p>
         </div>
       </div>
@@ -207,7 +212,7 @@ export function Trustees(): JSX.Element {
 
       <div className="panel" style={{ marginBottom: 16 }}>
         <div className="panel-head">
-          <h2>הנאמנים של החשבון</h2>
+          <h2>הנאמן של החשבון</h2>
         </div>
 
         {view.trustees.length === 0 ? (
@@ -260,8 +265,15 @@ export function Trustees(): JSX.Element {
         )}
 
         <div className="panel-body">
-          {full ? (
-            <p className="muted small">אפשר למנות עד {view.max ?? 3} נאמנים.</p>
+          {current !== null ? (
+            <p className="muted small">
+              {!current.verified
+                ? "לחשבון נאמן אחד בלבד. כדי להזמין אדם אחר, בטל קודם את ההזמנה הזו."
+                : current.removalEffectiveAt !== null
+                  ? "אפשר יהיה למנות נאמן אחר אחרי שההסרה תיכנס לתוקף, או אחרי שהנאמן יאשר אותה."
+                  : "לחשבון נאמן אחד בלבד, ואי אפשר להוסיף עוד אחד. כדי להחליף אותו, הסר אותו "
+                    + "קודם: הוא מאשר את ההסרה, או שהיא נכנסת לתוקף אחרי 7 ימים. רק אז אפשר למנות אחר."}
+            </p>
           ) : (
             <>
               <b>מינוי נאמן</b>
