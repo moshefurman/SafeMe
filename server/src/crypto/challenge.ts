@@ -206,6 +206,18 @@ export function challengeSignedPayload(challenge: UninstallChallenge): Buffer {
 /** הפרדת תחום. חייב להיות זהה בדיוק לצד ה-C#. */
 export const UNINSTALL_CONTEXT = Buffer.from("FilterPlus/uninstall/v1", "utf8");
 
+/**
+ * הפרדת התחום של סוכנים מלפני שינוי השם.
+ *
+ * שינוי השם ל-FilterPlus החליף גם את המחרוזת הזו, בשני הצדדים יחד.
+ * סוכן שהותקן לפני כן ממשיך לאמת מול המחרוזת הישנה, וקוד שנחתם
+ * בחדשה נדחה אצלו כ"קוד שגוי" בלי שום רמז לסיבה. נצפה בשטח: מחשב
+ * עם SafeMe שאי אפשר היה להסיר בשום מסלול.
+ *
+ * המחרוזת נשארת כאן כל עוד יש מחשב אחד עם סוכן ישן.
+ */
+export const LEGACY_UNINSTALL_CONTEXT = Buffer.from("SafeMe/uninstall/v1", "utf8");
+
 /** 15 בתים = 120 ביט = 24 תווי Base32 בדיוק, בלי ריפוד. */
 export const HMAC_RESPONSE_BYTES = 15;
 
@@ -214,12 +226,21 @@ const PSS_OPTIONS = {
   saltLength: constants.RSA_PSS_SALTLEN_DIGEST,
 } as const;
 
-export function buildSigningInput(challenge: UninstallChallenge): Buffer {
-  return Buffer.concat([UNINSTALL_CONTEXT, challengeSignedPayload(challenge)]);
+export function buildSigningInput(
+  challenge: UninstallChallenge,
+  context: Buffer = UNINSTALL_CONTEXT,
+): Buffer {
+  return Buffer.concat([context, challengeSignedPayload(challenge)]);
 }
 
-export function generateHmacResponse(challenge: UninstallChallenge, secret: Uint8Array): string {
-  const mac = createHmac("sha256", Buffer.from(secret)).update(buildSigningInput(challenge)).digest();
+export function generateHmacResponse(
+  challenge: UninstallChallenge,
+  secret: Uint8Array,
+  context: Buffer = UNINSTALL_CONTEXT,
+): string {
+  const mac = createHmac("sha256", Buffer.from(secret))
+    .update(buildSigningInput(challenge, context))
+    .digest();
 
   return base32Group(base32Encode(mac.subarray(0, HMAC_RESPONSE_BYTES)));
 }
