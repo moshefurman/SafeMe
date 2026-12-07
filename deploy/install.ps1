@@ -366,6 +366,35 @@ if ($existing) {
 Get-Process -Name 'FilterPlus.TrayApp' -ErrorAction SilentlyContinue | Stop-Process -Force
 
 <#
+    פרטי הרישום שכבר שמורים במחשב, לפני שההעתקה דורסת אותם.
+
+    עדכון אינו מקבל קוד התקנה, וההעתקה מחליפה את appsettings.json
+    בקובץ של המטען, שבו הקוד ריק. הסוכן המשיך לעבוד עם אסימון המחשב
+    שבידו, עד שזה פג — ואז ביקש להירשם מחדש בלי קוד, והשרת דחה אותו.
+
+    נצפה בשטח: מחשב שעודכן איבד קשר שבוע אחרי הרישום ונשאר מנותק.
+
+    נשמרים שלושת השדות שנכתבים רק בהתקנה ראשונה. ערך שנמסר במפורש
+    בהרצה הזו גובר על השמור.
+#>
+$existingEnroll = @{}
+
+$existingConfigForEnroll = Join-Path $InstallPath 'appsettings.json'
+
+if (Test-Path $existingConfigForEnroll) {
+    try {
+        $prevServer = (Get-Content $existingConfigForEnroll -Raw | ConvertFrom-Json).Server
+
+        foreach ($field in 'EnrollToken', 'NetworkFloor', 'UninstallPolicy') {
+            if ($prevServer.$field) { $existingEnroll[$field] = $prevServer.$field }
+        }
+    }
+    catch {
+        Write-Host "  ! לא ניתן לקרוא את פרטי הרישום הקיימים: $($_.Exception.Message)" -ForegroundColor Yellow
+    }
+}
+
+<#
     הכתובת שהמחשב כבר מכוון אליה, לפני שההעתקה דורסת אותה.
 
     appsettings.json נוסע במטען עם ברירת מחדל שאינה קיימת בפועל,
@@ -521,6 +550,16 @@ if ($Unmanaged) {
 המפתח מוטבע בשלב האריזה. יש לארוז מחדש עם build/pack.ps1.
 "@
     }
+}
+
+# פרטי הרישום שנשמרו מההתקנה הקודמת. לא בהתקנה ללא חשבון, שאין בה רישום.
+if (-not $Unmanaged) {
+    if (-not $EnrollToken -and $existingEnroll.EnrollToken) {
+        $config.Server.EnrollToken = $existingEnroll.EnrollToken
+    }
+
+    if (-not $NetworkFloor)    { $NetworkFloor    = $existingEnroll.NetworkFloor }
+    if (-not $UninstallPolicy) { $UninstallPolicy = $existingEnroll.UninstallPolicy }
 }
 
 if ($EnrollToken) { $config.Server.EnrollToken = $EnrollToken }
