@@ -36,6 +36,26 @@ import { inlineGcpCredentials } from "./signing.ts";
 const CONTEXT = "filterplus:uninstall:v1|";
 
 /**
+ * ההפרדה שהייתה בתוקף לפני שינוי השם.
+ *
+ * הסוד נגזר פעם אחת, ברישום, ונשמר במחשב. מחשב שנרשם לפני שינוי
+ * השם מחזיק סוד שנגזר מהמחרוזת הזו, והשרת שגוזר היום מהחדשה מקבל
+ * סוד אחר לגמרי — כלומר קוד הסרה תקין למראה שאינו מתאים לאף מחשב
+ * ותיק.
+ *
+ * השרת אינו רושם באיזו מחרוזת נגזר הסוד של כל מחשב, ולכן ההנפקה
+ * מפיקה את שתי האפשרויות. ראה issueCode.
+ */
+const LEGACY_CONTEXT = "safeme:uninstall:v1|";
+
+/** באיזו תקופה נגזר הסוד: לפני שינוי השם או אחריו. */
+export type SecretEra = "current" | "legacy";
+
+function contextOf(era: SecretEra): string {
+  return era === "legacy" ? LEGACY_CONTEXT : CONTEXT;
+}
+
+/**
  * מקור המפתח הראשי.
  *
  * שתי מימושים: אחד מקומי לפיתוח, ואחד שמעביר את החישוב ל-KMS.
@@ -43,7 +63,7 @@ const CONTEXT = "filterplus:uninstall:v1|";
  * בין השניים לא ידרוש שינוי בקריאה.
  */
 export interface DeviceSecretDeriver {
-  derive(hwid: string): Promise<Buffer>;
+  derive(hwid: string, era?: SecretEra): Promise<Buffer>;
 }
 
 /**
@@ -63,9 +83,9 @@ export class LocalDeviceSecretDeriver implements DeviceSecretDeriver {
     this.#master = Buffer.from(masterKey, "utf8");
   }
 
-  derive(hwid: string): Promise<Buffer> {
+  derive(hwid: string, era: SecretEra = "current"): Promise<Buffer> {
     return Promise.resolve(
-      createHmac("sha256", this.#master).update(CONTEXT + hwid, "utf8").digest(),
+      createHmac("sha256", this.#master).update(contextOf(era) + hwid, "utf8").digest(),
     );
   }
 }
@@ -92,10 +112,10 @@ export class KmsDeviceSecretDeriver implements DeviceSecretDeriver {
     this.#client = client;
   }
 
-  async derive(hwid: string): Promise<Buffer> {
+  async derive(hwid: string, era: SecretEra = "current"): Promise<Buffer> {
     const [result] = await this.#client.macSign({
       name: this.#keyName,
-      data: Buffer.from(CONTEXT + hwid, "utf8"),
+      data: Buffer.from(contextOf(era) + hwid, "utf8"),
     });
 
     if (!result.mac) throw new Error("KMS לא החזיר MAC עבור גזירת סוד המחשב.");

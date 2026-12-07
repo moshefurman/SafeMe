@@ -33,6 +33,7 @@ export function UninstallDesk(): JSX.Element {
   const [challenge, setChallenge] = useState("");
   const [lookup, setLookup] = useState<Lookup | null>(null);
   const [code, setCode] = useState<string | null>(null);
+  const [alternative, setAlternative] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -42,6 +43,7 @@ export function UninstallDesk(): JSX.Element {
   const reset = useCallback(() => {
     setLookup(null);
     setCode(null);
+    setAlternative(null);
     setNote(null);
     setVerified(false);
     setReason("");
@@ -68,12 +70,13 @@ export function UninstallDesk(): JSX.Element {
     setError(null);
 
     try {
-      const r = await api.post<{ code: string; note: string }>(
+      const r = await api.post<{ code: string; alternativeCode?: string | null; note: string }>(
         "/api/portal/v1/uninstall/issue",
         { challenge: challenge.trim(), identityVerified: true, reason: reason.trim() },
       );
 
       setCode(r.code);
+      setAlternative(r.alternativeCode ?? null);
       setNote(r.note);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "הנפקת הקוד נכשלה");
@@ -211,9 +214,37 @@ export function UninstallDesk(): JSX.Element {
               העתק
             </button>
 
-            <p className="muted small">
-              הקוד ארוך מדי להקראה בטלפון. שלחו אותו לכתובת שרשומה בחשבון.
-            </p>
+            {code.length > 40 && (
+              <p className="muted small">
+                הקוד ארוך מדי להקראה בטלפון. שלחו אותו לכתובת שרשומה בחשבון.
+              </p>
+            )}
+
+            {/*
+              קוד חלופי, למחשב שנרשם לפני שינוי השם או אחריו.
+
+              השרת אינו יודע באיזו תקופה נגזר הסוד שהמחשב מחזיק, ולכן
+              הוא מנפיק את שתי האפשרויות. המסך במחשב נותן שלושה
+              ניסיונות, ושני קודים נכנסים בהם.
+            */}
+            {alternative !== null && (
+              <>
+                <p className="muted small">
+                  קוד חלופי. מוסרים אותו רק אם המחשב דחה את הקוד הראשון:
+                </p>
+
+                <textarea className="mono" readOnly rows={2} value={alternative}
+                          style={{ width: "100%" }} />
+
+                <button
+                  onClick={() => {
+                    void navigator.clipboard.writeText(alternative).catch(() => undefined);
+                  }}
+                >
+                  העתק את הקוד החלופי
+                </button>
+              </>
+            )}
           </div>
         </section>
       )}

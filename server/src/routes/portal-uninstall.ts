@@ -15,8 +15,28 @@ import {
   generateHmacResponse,
   hwidHashHex,
   parseChallenge,
+  LEGACY_UNINSTALL_CONTEXT,
+  UNINSTALL_CONTEXT,
   type UninstallChallenge,
 } from "../crypto/challenge.ts";
+import { compareVersions, parseVersion } from "../updates/decide.ts";
+
+/**
+ * הגרסה הראשונה של הסוכן שנבנתה אחרי שינוי השם ל-FilterPlus.
+ *
+ * כל סוכן שלפניה מאמת קוד הסרה מול מחרוזת ההפרדה הישנה. הגבול
+ * נקבע לפי התגים: v1.1.60 היא הראשונה שמכילה את שינוי השם.
+ */
+const FIRST_RENAMED_AGENT = { major: 1, minor: 1, patch: 60 };
+
+/** קוד הסרה, ולצידו קוד חלופי כשיש יותר מתשובה אפשרית אחת. */
+interface IssuedCode {
+  code: string;
+  alternativeCode: string | null;
+}
+
+const ALTERNATIVE_NOTE =
+  " אם המחשב דוחה את הקוד, יש להקליד את הקוד החלופי. הוא מיועד למחשב שנרשם בתקופה אחרת.";
 
 /**
  * הנפקת קודי הסרה למוקד.
@@ -199,12 +219,13 @@ export async function registerUninstallRoutes(
         name: string;
         tenant_id: string;
         uninstall_key_mode: string;
+        agent_version: string | null;
         tenant_name: string;
         owner_email: string | null;
         status: string;
         last_seen_at: Date | null;
       }>(
-        `SELECT d.id, d.hwid, d.status, d.tenant_id, d.uninstall_key_mode,
+        `SELECT d.id, d.hwid, d.status, d.tenant_id, d.uninstall_key_mode, d.agent_version,
                 COALESCE(d.display_name, d.machine_name, 'מחשב ללא שם') AS name,
                 t.name AS tenant_name,
                 (SELECT email FROM users
@@ -238,12 +259,34 @@ export async function registerUninstallRoutes(
    *
    * מחזיר null כשנדרש קוד קצר ואין גזירת סודות — המצב היחיד שאין
    * בו תשובה נכונה להנפיק.
+   *
+   * ---
+   *
+   * מחשבים מלפני שינוי השם.
+   *
+   * שינוי השם ל-FilterPlus החליף שתי מחרוזות שהקוד תלוי בהן: זו
+   * שהסוכן מאמת מולה, וזו שממנה השרת גוזר את סוד המחשב. מחשב ותיק
+   * נשאר עם הישנות, והקוד שהונפק לו נדחה כ"קוד שגוי".
+   *
+   * המחרוזת שהסוכן מאמת מולה ידועה: היא נקבעת בגרסה שלו, והגרסה
+   * מדווחת בכל פעימה.
+   *
+   * המחרוזת שממנה נגזר הסוד אינה ידועה. הסוד נמסר ברישום או בשדרוג
+   * מ-RSA, והשרת אינו רושם מתי. מחשב ותיק שהתעדכן לסוכן חדש מחזיק
+   * סוד ישן, ומחשב שנרשם מחדש אחרי שינוי השם מחזיק סוד חדש. לכן
+   * בקוד קצר מוחזרות שתי האפשרויות: הסבירה יותר ראשונה, והשנייה
+   * כקוד חלופי. המסך במחשב נותן שלושה ניסיונות, ושניים מספיקים.
    */
   async function issueCode(
     challenge: UninstallChallenge,
-    device: { id: string; hwid: string; uninstall_key_mode: string } | null,
+    device: {
+      id: string;
+      hwid: string;
+      uninstall_key_mode: string;
+      agent_version: string | null;
+    } | null,
     log: { warn: (o: unknown, m: string) => void },
-  ): Promise<string | null> {
+  ): Promise<IssuedCode | null> {
     const wantsHmac = challenge.mode === "Hmac";
 
     if (device !== null && wantsHmac !== (device.uninstall_key_mode === "hmac")) {
@@ -253,13 +296,30 @@ export async function registerUninstallRoutes(
       );
     }
 
+    // גרסה שאינה נפרשת נחשבת חדשה: כך נהג המסלול עד היום.
+    const agent = parseVersion(device?.agent_version ?? "");
+    const legacyAgent = agent !== null && compareVersions(agent, FIRST_RENAMED_AGENT) < 0;
+    const context = legacyAgent ? LEGACY_UNINSTALL_CONTEXT : UNINSTALL_CONTEXT;
+
     if (wantsHmac) {
       if (!deriver || device === null) return null;
 
-      return generateHmacResponse(challenge, await deriver.derive(device.hwid));
+      const likely = legacyAgent ? "legacy" : "current";
+      const other = legacyAgent ? "current" : "legacy";
+
+      return {
+        code: generateHmacResponse(
+          challenge, await deriver.derive(device.hwid, likely), context),
+        alternativeCode: generateHmacResponse(
+          challenge, await deriver.derive(device.hwid, other), context),
+      };
     }
 
-    return (await uninstallSigner.sign(buildSigningInput(challenge))).toString("base64");
+    return {
+      code: (await uninstallSigner.sign(buildSigningInput(challenge, context)))
+        .toString("base64"),
+      alternativeCode: null,
+    };
   }
 
   app.post("/api/portal/v1/uninstall/lookup", { preHandler: base }, async (request, reply) => {
@@ -363,8 +423,6 @@ export async function registerUninstallRoutes(
       });
     }
 
-    const code = issued;
-
     await withPlatform(pool, SYSTEM, async (tx) => {
       await tx.query(
         `INSERT INTO audit_log
@@ -406,10 +464,12 @@ export async function registerUninstallRoutes(
     );
 
     return reply.send({
-      code,
-      note: device === null
+      code: issued.code,
+      alternativeCode: issued.alternativeCode,
+      note: (device === null
         ? "הקוד הונפק, אך המחשב אינו מוכר במערכת. ההנפקה תועדה."
-        : `הקוד הונפק עבור ${device.name} (${device.tenant_name}). ההנפקה תועדה.`,
+        : `הקוד הונפק עבור ${device.name} (${device.tenant_name}). ההנפקה תועדה.`)
+        + (issued.alternativeCode === null ? "" : ALTERNATIVE_NOTE),
     });
   });
 
@@ -515,8 +575,10 @@ export async function registerUninstallRoutes(
     );
 
     return reply.send({
-      code: issuedSelf,
-      note: `הקוד הונפק עבור ${device.name}. ההנפקה תועדה.`,
+      code: issuedSelf.code,
+      alternativeCode: issuedSelf.alternativeCode,
+      note: `הקוד הונפק עבור ${device.name}. ההנפקה תועדה.`
+        + (issuedSelf.alternativeCode === null ? "" : ALTERNATIVE_NOTE),
     });
   });
 

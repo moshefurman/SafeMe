@@ -25,6 +25,7 @@ export function DeviceUninstall() {
   const [state, setState] = useState<PolicyState | null>(null);
   const [challenge, setChallenge] = useState("");
   const [code, setCode] = useState<string | null>(null);
+  const [alternative, setAlternative] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -51,12 +52,14 @@ export function DeviceUninstall() {
     setBusy(true);
     setError(null);
     setCode(null);
+    setAlternative(null);
 
     try {
-      const r = await api.post<{ code: string }>(
+      const r = await api.post<{ code: string; alternativeCode?: string | null }>(
         "/api/portal/v1/uninstall/self", { challenge: challenge.trim() });
 
       setCode(r.code);
+      setAlternative(r.alternativeCode ?? null);
 
       /*
        * העתקה מיד עם ההנפקה.
@@ -181,6 +184,16 @@ export function DeviceUninstall() {
                 >
                   {copied ? "הועתק ✓" : "העתק שוב"}
                 </button>
+
+                {alternative && (
+                  <>
+                    <p className="muted small">
+                      אם המחשב דוחה את הקוד, הקלד במקומו את הקוד החלופי:
+                    </p>
+
+                    <code dir="ltr">{alternative}</code>
+                  </>
+                )}
 
                 <p className="muted small">ההנפקה תועדה.</p>
               </div>
