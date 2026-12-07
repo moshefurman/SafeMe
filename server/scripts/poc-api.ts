@@ -173,6 +173,37 @@ async function main(): Promise<void> {
 
   ok("רישום הצליח", `מחשב ${enrolled.deviceId.slice(0, 8)} · מצב ${enrolled.enforcementMode}`);
 
+  /*
+   * רישום חוזר בלי קוד התקנה.
+   *
+   * עדכון של הסוכן מוחק את קוד ההתקנה מקובץ התצורה. כשאסימון המחשב
+   * פג, הסוכן מבקש להירשם מחדש בלי השדה בכלל. בקשה כזו נדחתה ב-400
+   * והמחשב נשאר מנותק; מחשב רשום ופעיל חייב לקבל אסימון חדש.
+   */
+  const reenroll = await app.fastify.inject({
+    method: "POST",
+    url: "/api/v1/enroll",
+    payload: { hwid, machineName: "PC-YOSSI", agentVersion: "1.0.0" },
+  });
+
+  check(
+    reenroll.statusCode === 200,
+    "מחשב רשום נרשם מחדש בלי קוד התקנה",
+    `סטטוס ${reenroll.statusCode}`,
+  );
+
+  const strangerEnroll = await app.fastify.inject({
+    method: "POST",
+    url: "/api/v1/enroll",
+    payload: { hwid: "HWID0000000000000000000099" },
+  });
+
+  check(
+    strangerEnroll.statusCode === 403,
+    "מחשב שאינו רשום נדחה בלי קוד התקנה",
+    `סטטוס ${strangerEnroll.statusCode}`,
+  );
+
   // ─────────────────────────────────────────────── רצפת מדיניות חתומה
   section("3 · רצפת המדיניות חתומה ומאומתת");
 
