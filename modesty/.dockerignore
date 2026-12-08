@@ -1,0 +1,8 @@
+*
+!engine.py
+!config.yaml
+!probe.joblib
+!yolov8n-pose.pt
+!requirements-service.txt
+!service
+!service/**

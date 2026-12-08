@@ -3517,3 +3517,113 @@ button.tk-quote span { overflow: hidden; text-overflow: ellipsis; white-space: n
 .faq-screen { max-width: 860px; }
 .faq-screen .panel-body { display: block; }
 .faq-screen .panel-body p { max-width: none; margin: 0 0 7px; }
+
+/* ── בדיקת תמונות ─────────────────────────────────────────── */
+
+.imgcheck-drop {
+  margin-top: 16px;
+  padding: 22px 18px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.imgcheck-drop.over {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.imgcheck-count { margin: 14px 2px 0; }
+
+.imgcheck-item {
+  margin-top: 12px;
+  display: flex;
+  gap: 18px;
+  padding: 14px;
+  align-items: flex-start;
+}
+
+.imgcheck-thumb {
+  width: 200px;
+  height: 200px;
+  flex: none;
+  object-fit: contain;
+  background: var(--ground);
+  border-radius: 6px;
+}
+
+.imgcheck-main { flex: 1; min-width: 0; }
+.imgcheck-main p { margin: 0 0 10px; }
+
+.imgcheck-verdict {
+  margin: 0 0 4px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.imgcheck-reasons {
+  list-style: none;
+  margin: 10px 0 12px;
+  padding: 0;
+  max-width: 460px;
+}
+
+.imgcheck-reasons li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px 40px;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 0;
+  font-size: 13.5px;
+}
+
+.imgcheck-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.imgcheck-bar span { display: block; height: 100%; }
+
+.imgcheck-pct {
+  color: var(--muted);
+  font-size: 12.5px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.imgcheck-feedback {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+button.imgcheck-pick.on {
+  border-color: var(--safe);
+  color: var(--safe-text);
+}
+
+button.imgcheck-pick.on.wrong {
+  border-color: var(--bad);
+  color: var(--bad-text);
+}
+
+.imgcheck-note {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  max-width: 460px;
+}
+
+.imgcheck-note input { flex: 1; min-width: 0; }
+
+@media (max-width: 640px) {
+  .imgcheck-item { flex-direction: column; }
+  .imgcheck-thumb { width: 100%; height: 240px; }
+  .imgcheck-reasons li { grid-template-columns: minmax(0, 1fr) 70px 40px; }
+}

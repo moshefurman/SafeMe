@@ -25,6 +25,7 @@ import { registerUninstallRoutes } from "./routes/portal-uninstall.ts";
 import { registerScheduleRoutes } from "./routes/portal-schedules.ts";
 import { registerWhitelistRoutes } from "./routes/portal-whitelist.ts";
 import { registerVpnRoutes } from "./routes/portal-vpn.ts";
+import { registerModestyRoutes } from "./routes/portal-modesty.ts";
 import { registerGroupRoutes } from "./routes/portal-groups.ts";
 import { registerTrusteeRoutes } from "./routes/portal-trustees.ts";
 import { registerPlatformSupportRoutes } from "./routes/platform-support.ts";
@@ -339,6 +340,7 @@ export async function buildApp(options: BuildOptions = {}): Promise<App> {
   await registerUninstallRoutes(fastify, { pool, config, uninstallSigner, deriver, mailer });
   await registerScheduleRoutes(fastify, { pool, config, signer });
   await registerVpnRoutes(fastify, { pool, config, signer });
+  await registerModestyRoutes(fastify, { pool, config });
   await registerWhitelistRoutes(fastify, { pool, config, signer, fetch: options.whitelistFetch });
   await registerGroupRoutes(fastify, { pool, config, signer, fetch: options.whitelistFetch });
   await registerSetupRoutes(fastify, { pool, config, mailer });

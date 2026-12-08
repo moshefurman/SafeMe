@@ -1,0 +1,110 @@
+# Modesty engine policy — strict standard.
+# Every category can be turned on/off, and its action and thresholds tuned.
+# action: block = image is rejected | review = goes to human review
+
+runtime:
+  threads: 2                 # CPU threads for torch
+  yolo_weights: yolov8n-pose.pt   # person detector + body keypoints (6 MB)
+  region_crops: true         # judge each garment on a crop of the body region it covers
+  kpt_conf: 0.5              # a keypoint above this confidence counts as visible
+  yolo_imgsz: 416
+  person_conf: 0.35
+  min_person_frac: 0.004     # ignore people smaller than 0.4% of the image area
+  max_persons: 8             # classify only the N largest people
+  clip_model: ViT-B-32
+  clip_pretrained: laion2b_s34b_b79k   # null = random weights (plumbing tests only)
+  probe_path: probe.joblib   # optional trained classifier (train_probe.py)
+  probe_weight: 0.6          # final = probe_weight*probe + (1-probe_weight)*zero-shot
+  probe_mode: veto           # veto = clothing rules block only if the classifier agrees | blend = weighted mix
+  probe_veto_threshold: 0.2  # below this classifier score a clothing block becomes review
+  cache_path: hash_cache.json
+
+decision:
+  review_threshold: 0.50
+  block_threshold: 0.75
+  female_threshold: 0.35     # leaning strict: from this score a person is treated as female/girl
+  use_nudenet_face: false    # let NudeNet's face label override the gender estimate
+
+# Mode that rejects any image containing a woman/girl, regardless of clothing
+block_any_woman:
+  enabled: false
+  action: block
+  threshold: 0.60
+
+# NudeNet: a fast detector of exposed/covered body areas (runs on the whole image)
+nudenet:
+  block:      # immediate rejection
+    FEMALE_BREAST_EXPOSED: 0.35
+    FEMALE_GENITALIA_EXPOSED: 0.35
+    MALE_GENITALIA_EXPOSED: 0.35
+    BUTTOCKS_EXPOSED: 0.40
+    ANUS_EXPOSED: 0.35
+  female_signals:   # count only inside a person identified as female
+    ARMPITS_EXPOSED: 0.40
+    BELLY_EXPOSED: 0.40
+    FEMALE_BREAST_COVERED: 0.55
+    BUTTOCKS_COVERED: 0.55
+  review_only: [FEMALE_BREAST_COVERED]   # hint only: never blocks by itself
+  male_signals:
+    MALE_BREAST_EXPOSED: 0.50
+
+gender_prompts:
+  female: ["a photo of a woman", "a photo of a girl", "a photo of a young woman"]
+  male:   ["a photo of a man", "a photo of a boy", "a photo of a young man"]
+
+# Zero-shot categories (CLIP) — each person crop is checked against them
+categories:
+  sleeves:
+    applies_to: female
+    needs: [arms]
+    action: block
+    pos: ["a woman wearing a sleeveless top", "a woman wearing a short-sleeved shirt",
+          "a woman with bare arms", "a woman with bare shoulders", "a woman in a t-shirt"]
+    neg: ["a woman wearing a long-sleeved shirt", "a woman wearing a long-sleeved dress",
+          "a woman wearing a long-sleeved blouse and a cardigan"]
+  skirt_length:
+    applies_to: female
+    needs: [legs]
+    action: block
+    pos: ["a woman wearing a short skirt", "a woman wearing a skirt above the knees",
+          "a woman wearing shorts", "a woman with bare legs", "a woman wearing a mini dress"]
+    neg: ["a woman wearing a long skirt below the knees", "a woman wearing a long modest dress",
+          "a woman wearing a skirt covering her knees and tights"]
+  neckline:
+    applies_to: female
+    needs: [shoulders]
+    action: block
+    pos: ["a woman wearing a low-cut top", "a woman with a revealing neckline",
+          "a woman showing cleavage", "a woman wearing an off-the-shoulder top"]
+    neg: ["a woman wearing a high-necked top", "a woman wearing a modest buttoned-up blouse"]
+  tight_clothing:
+    applies_to: female
+    needs: [hips]
+    action: review
+    pos: ["a woman wearing tight-fitting clothes", "a woman in a tight bodycon dress",
+          "a woman wearing leggings", "a woman in tight jeans"]
+    neg: ["a woman wearing loose-fitting modest clothes", "a woman wearing a loose long skirt"]
+  pants:
+    applies_to: female
+    needs: [legs]
+    action: block
+    pos: ["a woman wearing pants", "a woman wearing jeans", "a woman wearing trousers"]
+    neg: ["a woman wearing a skirt", "a woman wearing a dress"]
+  swimwear_underwear:
+    applies_to: female
+    needs: [shoulders]
+    action: block
+    pos: ["a woman in a bikini", "a woman wearing a swimsuit", "a woman in lingerie",
+          "a woman in underwear"]
+    neg: ["a fully clothed woman", "a woman wearing everyday clothes"]
+  suggestive:
+    applies_to: all
+    action: block
+    pos: ["a sexy provocative photo", "a seductive pose", "an erotic photo"]
+    neg: ["an ordinary everyday photo of a person", "a family photo"]
+  male_exposed:
+    applies_to: male
+    needs: [shoulders]
+    action: review
+    pos: ["a shirtless man", "a man in swim trunks", "a man in underwear"]
+    neg: ["a man wearing a shirt", "a fully clothed man"]

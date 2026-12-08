@@ -20,6 +20,7 @@ import { History } from "./screens/History";
 import { Settings, type SettingsTopic } from "./screens/Settings";
 import { Contact } from "./screens/Contact";
 import { Faq } from "./screens/Faq";
+import { ImageCheck } from "./screens/ImageCheck";
 import { TrusteeLink } from "./screens/TrusteeLink";
 import { AdminPortal } from "./screens/AdminPortal";
 import { GoogleComplete } from "./screens/GoogleComplete";
@@ -308,7 +309,7 @@ export function App() {
   return <Portal me={me} onSignOut={() => void signOut()} />;
 }
 
-type View = "computers" | "browsing" | "history" | "billing" | "settings" | "faq" | "contact";
+type View = "computers" | "browsing" | "history" | "billing" | "settings" | "images" | "faq" | "contact";
 
 /**
  * מרכז הניהול, אחרי כניסה.
@@ -338,6 +339,15 @@ function Portal({
 
   const fleet = useFleet();
   const { reload } = fleet;
+
+  // בדיקת התמונות מוצגת רק כשהשרת מחובר למנוע. שרת בלי המסלול עונה 404, והלשונית נשארת מוסתרת.
+  const [imageCheck, setImageCheck] = useState(false);
+
+  useEffect(() => {
+    void api.get<{ available: boolean }>("/api/portal/v1/modesty/status")
+      .then((status) => setImageCheck(status.available))
+      .catch(() => undefined);
+  }, []);
 
   /*
    * אשף הגדרת החשבון.
@@ -374,6 +384,7 @@ function Portal({
     { key: "history", label: "היסטוריה והתראות", show: true },
     { key: "billing", label: "מנוי ותשלומים", show: me.tenantId !== null },
     { key: "settings", label: "הגדרות", show: true },
+    { key: "images", label: "בדיקת תמונות", show: imageCheck },
     { key: "faq", label: "שאלות ותשובות", show: true },
     { key: "contact", label: "יצירת קשר", show: me.tenantId !== null },
   ];
@@ -540,6 +551,8 @@ function Portal({
               onDevice={(id) => setScope({ kind: "device", id })}
             />
           )}
+
+          {view === "images" && <ImageCheck />}
 
           {view === "faq" && <Faq />}
 

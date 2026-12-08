@@ -50,6 +50,37 @@ services:
       - key: SIGNER_KMS_KEY_ID
         sync: false
 
+      # מנוע בדיקת התמונות. כשאחד מהשניים חסר, המסך אינו מוצג בפורטל.
+      # הכתובת היא זו שהשירות safeme-modesty קיבל בפועל.
+      - key: MODESTY_ENGINE_URL
+        sync: false
+      - key: MODESTY_ENGINE_KEY
+        fromService:
+          type: web
+          name: safeme-modesty
+          envVarKey: ENGINE_KEY
+
+  # ── מנוע בדיקת התמונות ─────────────────────────────────────
+  #
+  # שירות Python נפרד: המודלים צורכים כ-1.6GB זיכרון (נמדד), ולכן
+  # הוא אינו רץ בתוך ה-API וצריך תוכנית עם 2GB לפחות. רק ה-API פונה
+  # אליו, עם המפתח המשותף; בלי המפתח הוא עונה 401. מופע אחד: הוא
+  # בודק תמונה אחת בכל פעם, וזה ניסוי.
+  - type: web
+    name: safeme-modesty
+    runtime: docker
+    rootDir: modesty
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    region: frankfurt
+    plan: standard
+    numInstances: 1
+    healthCheckPath: /health
+
+    envVars:
+      - key: ENGINE_KEY
+        generateValue: true
+
   # ── הפורטל ─────────────────────────────────────────────────
   #
   # אתר סטטי ולא שירות: אין לו צד שרת משלו. נבנה מ-portal/ ומוגש

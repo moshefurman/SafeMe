@@ -1,0 +1,16 @@
+# local environment and data: none of it belongs in the repository
+.venv/
+data/
+__pycache__/
+hash_cache.json
+
+# measurements and features; several hold paths to private photos
+*.npz
+*.npy
+*.csv
+*.log
+private_*
+
+# unused detector weights, and a measurement script that names private folders
+yolov8n.pt
+cv_gender.py

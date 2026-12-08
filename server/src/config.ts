@@ -107,6 +107,15 @@ const schema = z.object({
    * שאיש אינו קורא ממנו, ומסך הניהול מראה רק אם הוא קיים.
    */
   RESEND_API_KEY: z.string().min(1).optional(),
+
+  /*
+   * מנוע בדיקת התמונות: שירות Python נפרד, ורק השרת הזה פונה אליו.
+   *
+   * כשאחד מהם חסר הבדיקה אינה זמינה, והמסך שלה אינו מוצג בפורטל.
+   * המפתח הוא סוד משותף עם השירות (ENGINE_KEY אצלו).
+   */
+  MODESTY_ENGINE_URL: z.string().url().optional(),
+  MODESTY_ENGINE_KEY: z.string().min(24).optional(),
   /*
    * כתובת הפורטל, לא של ה-API.
    *

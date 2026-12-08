@@ -1,0 +1,14 @@
+# Pinned to the versions the classifier (probe.joblib) was trained and measured with.
+# torch and torchvision are installed first, from the CPU index (see Dockerfile).
+open_clip_torch==4.2.2
+ultralytics==8.4.230
+nudenet==3.4.2
+onnxruntime==1.32.0
+ImageHash==4.3.2
+PyYAML==6.0.4
+scikit-learn==1.9.1
+joblib==1.6.0
+numpy==2.5.4
+pillow==13.0.0
+fastapi
+uvicorn
