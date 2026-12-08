@@ -46,6 +46,7 @@ export const ADMIN_AREAS = [
   { key: "admin.providers", label: "ספקי סינון", detail: "כללי הזיהוי של ספקי הסינון" },
   { key: "admin.mail", label: "דואר יוצא", detail: "הגדרות שליחה ובדיקת שליחה" },
   { key: "admin.audit", label: "יומן פעולות", detail: "מי עשה מה ומתי, בכל הלקוחות" },
+  { key: "admin.modesty", label: "בדיקות תמונות", detail: "כל התמונות שהועלו לבדיקה, התוצאות והסימונים של הבודקים" },
 ] as const;
 
 export type GrantableAdminPermission = (typeof ADMIN_AREAS)[number]["key"];

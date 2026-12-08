@@ -10,9 +10,9 @@ import { ApiError, api } from "../api";
  * את המנוע.
  */
 
-type Verdict = "pass" | "review" | "block";
+export type Verdict = "pass" | "review" | "block";
 
-interface Reason {
+export interface Reason {
   category: string;
   score: number;
   action: string;
@@ -40,7 +40,7 @@ interface Item {
   noteSaved: boolean;
 }
 
-const VERDICT: Record<Verdict, { title: string; detail: string; tone: string }> = {
+export const VERDICT: Record<Verdict, { title: string; detail: string; tone: string }> = {
   pass: { title: "התמונה תוצג", detail: "המנוע לא מצא בה סיבה לחסימה.", tone: "var(--safe-text)" },
   block: { title: "התמונה תיחסם", detail: "", tone: "var(--bad-text)" },
   review: {
@@ -75,7 +75,7 @@ function categoryLabel(category: string): string {
 }
 
 /** סיבה אחת לכל סוג: בתמונה עם כמה אנשים אותו סוג חוזר לכל אחד מהם. */
-function topReasons(reasons: Reason[]): Array<{ label: string; score: number; blocks: boolean }> {
+export function topReasons(reasons: Reason[]): Array<{ label: string; score: number; blocks: boolean }> {
   const best = new Map<string, { label: string; score: number; blocks: boolean }>();
 
   for (const r of reasons) {

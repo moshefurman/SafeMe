@@ -7,6 +7,7 @@ import { ROLE_LABEL, type Me } from "../types";
 import { CustomerCard } from "./CustomerCard";
 import { AuditLog } from "./AuditLog";
 import { Customers } from "./Customers";
+import { ImageChecks } from "./ImageChecks";
 import { Mail } from "./Mail";
 import { Plans } from "./Plans";
 import { Providers } from "./Providers";
@@ -29,7 +30,7 @@ import { UninstallDesk } from "./UninstallDesk";
  */
 
 type View =
-  | "customers" | "uninstall" | "plans" | "providers" | "blocklist" | "mail" | "audit" | "staff" | "tickets"
+  | "customers" | "uninstall" | "plans" | "providers" | "blocklist" | "mail" | "audit" | "images" | "staff" | "tickets"
   | "security";
 
 /** ההודעה האחרונה שעוד לא נקראה בפניות הצוות, כפי שהשרת מתאר אותה. */
@@ -67,6 +68,7 @@ export function AdminPortal({ me, onSignOut }: { me: Me; onSignOut: () => void }
     { key: "blocklist", label: "רשימה שחורה", show: has("admin.providers") },
     { key: "mail", label: "דואר יוצא", show: has("admin.mail") },
     { key: "audit", label: "יומן פעולות", show: has("admin.audit") },
+    { key: "images", label: "בדיקות תמונות", show: has("admin.modesty") },
     { key: "staff", label: "צוות", show: has("admin.staff") },
     // של כל הצוות, בלי תחום שמעניקים: פנייה שרק חלק רואים אינה מקום לדבר בו
     { key: "tickets", label: "פניות", show: true },
@@ -255,6 +257,7 @@ export function AdminPortal({ me, onSignOut }: { me: Me; onSignOut: () => void }
           {view === "providers" && <Providers />}
           {view === "blocklist" && <Blocklist />}
           {view === "audit" && <AuditLog />}
+          {view === "images" && <ImageChecks />}
           {view === "staff" && <Staff />}
           {view === "tickets" && <Tickets openId={ticketId} onOpen={setTicketId} onChanged={() => void checkUnread()} />}
 

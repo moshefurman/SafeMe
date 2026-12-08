@@ -3627,3 +3627,74 @@ button.imgcheck-pick.on.wrong {
   .imgcheck-thumb { width: 100%; height: 240px; }
   .imgcheck-reasons li { grid-template-columns: minmax(0, 1fr) 70px 40px; }
 }
+
+/* ── בדיקות תמונות, בפורטל הניהול ─────────────────────────── */
+
+.imgrev-sum p { margin: 0; }
+.imgrev-sum p + p { margin-top: 4px; }
+
+.imgrev-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin: 14px 0 4px;
+}
+
+.imgrev-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.imgrev-group > span {
+  color: var(--muted);
+  font-size: 13px;
+  margin-inline-end: 4px;
+}
+
+/* כפתור ולא שבב סטטוס: בלי העיגול המלא ובלי הריווח של הנקודה */
+.imgrev-group button.chip {
+  border-radius: 8px;
+  padding: 6px 13px;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.imgrev-item .imgcheck-thumb {
+  width: 150px;
+  height: 150px;
+  display: block;
+}
+
+.imgrev-item a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.imgrev-who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  color: var(--muted);
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+
+.imgrev-who b { color: var(--ink-2); font-weight: 500; }
+
+.imgrev-mark {
+  margin: 10px 0 0;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--line);
+  font-size: 13.5px;
+}
+
+.imgrev-mark.correct { border-color: var(--safe); }
+.imgrev-mark.wrong { border-color: var(--bad); }
+.imgrev-mark.correct b { color: var(--safe-text); font-weight: 600; }
+.imgrev-mark.wrong b { color: var(--bad-text); font-weight: 600; }
+.imgrev-mark q { display: block; color: var(--ink-2); quotes: none; }
+
+.imgrev-more { margin: 14px 0 0; text-align: center; }
+
+@media (max-width: 640px) {
+  .imgrev-item .imgcheck-thumb { width: 100%; height: 220px; }
+}

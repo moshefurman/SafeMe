@@ -241,4 +241,142 @@ export async function registerModestyRoutes(app: FastifyInstance, deps: Deps): P
       return reply.send({ ok: true });
     },
   );
+
+  // ------------------------------------------------------- פורטל הניהול
+  //
+  // כל הבדיקות של כולם, לצוות. הרשאה נפרדת, כי מדובר בתמונות פרטיות
+  // של לקוחות: מי שמטפל בפניות או במחירון אינו אמור לראות אותן.
+
+  const review = [guards.requireSession, guards.requirePlatformMfa, guards.requirePermission("admin.modesty")];
+
+  const PAGE = 40;
+
+  const listQuery = z.object({
+    verdict: z.enum(["pass", "review", "block"]).optional(),
+    feedback: z.enum(["correct", "wrong", "none"]).optional(),
+    q: z.string().trim().max(80).optional(),
+    before: z.string().datetime({ offset: true }).optional(),
+  });
+
+  app.get("/api/portal/v1/platform/modesty/checks", { preHandler: review }, async (request, reply) => {
+    const session = request.portal!.session;
+    const parsed = listQuery.safeParse(request.query);
+
+    if (!parsed.success) return reply.code(400).send({ error: "בקשה לא תקינה" });
+
+    const { verdict, feedback, q, before } = parsed.data;
+
+    try {
+      const data = await withPlatform(
+        pool,
+        { userId: session.user.userId, reason: "צפייה בבדיקות התמונות" },
+        async (tx) => {
+          const rows = await tx.query(
+            `SELECT c.id, c.created_at, c.verdict, c.score, c.engine_ms,
+                    c.analysis->'reasons' AS reasons,
+                    jsonb_array_length(COALESCE(c.analysis->'persons', '[]'::jsonb)) AS persons,
+                    c.feedback, c.feedback_note, c.feedback_at,
+                    u.email::text AS user_email, t.name AS tenant_name
+               FROM modesty_checks c
+               LEFT JOIN users u ON u.id = c.user_id
+               LEFT JOIN tenants t ON t.id = c.tenant_id
+              WHERE ($1 = '' OR c.verdict = $1)
+                AND ($2 = '' OR ($2 = 'none' AND c.feedback IS NULL) OR c.feedback = $2)
+                AND ($3 = '' OR u.email::text ILIKE '%' || $3 || '%' OR t.name ILIKE '%' || $3 || '%')
+                AND ($4::timestamptz IS NULL OR c.created_at < $4::timestamptz)
+              ORDER BY c.created_at DESC
+              LIMIT ${PAGE + 1}`,
+            [verdict ?? "", feedback ?? "", q ?? "", before ?? null],
+          );
+
+          // הסיכום הוא של כל הבדיקות, ולא של הסינון: הוא עונה על "מה מצב המנוע"
+          const totals = await tx.query(
+            `SELECT count(*)::int AS total,
+                    count(DISTINCT user_id)::int AS testers,
+                    count(*) FILTER (WHERE verdict = 'block')::int AS block,
+                    count(*) FILTER (WHERE verdict = 'review')::int AS review,
+                    count(*) FILTER (WHERE verdict = 'pass')::int AS pass,
+                    count(*) FILTER (WHERE feedback = 'correct')::int AS correct,
+                    count(*) FILTER (WHERE feedback = 'wrong')::int AS wrong,
+                    count(*) FILTER (WHERE feedback = 'wrong' AND verdict = 'block')::int AS wrong_block,
+                    count(*) FILTER (WHERE feedback = 'wrong' AND verdict = 'review')::int AS wrong_review,
+                    count(*) FILTER (WHERE feedback = 'wrong' AND verdict = 'pass')::int AS wrong_pass
+               FROM modesty_checks`,
+          );
+
+          return { rows: rows.rows, totals: totals.rows[0] };
+        },
+      );
+
+      const page = data.rows.slice(0, PAGE);
+
+      return reply.send({
+        checks: page.map((r) => ({
+          id: r["id"],
+          at: r["created_at"],
+          verdict: r["verdict"],
+          score: r["score"],
+          ms: r["engine_ms"],
+          reasons: Array.isArray(r["reasons"])
+            ? (r["reasons"] as Array<Record<string, unknown>>).map((x) => ({
+                category: String(x["category"] ?? ""),
+                score: Number(x["score"] ?? 0),
+                action: String(x["action"] ?? ""),
+                person: typeof x["person"] === "number" ? x["person"] : null,
+              }))
+            : [],
+          persons: r["persons"],
+          feedback: r["feedback"],
+          note: r["feedback_note"],
+          feedbackAt: r["feedback_at"],
+          userEmail: r["user_email"],
+          tenantName: r["tenant_name"],
+        })),
+        // יש עוד: הבקשה הבאה מתחילה מהבדיקה האחרונה שהוצגה
+        next: data.rows.length > PAGE ? page[page.length - 1]!["created_at"] : null,
+        totals: data.totals,
+      });
+    } catch (error) {
+      if (missingTable(error)) return reply.code(503).send({ error: NOT_READY });
+
+      throw error;
+    }
+  });
+
+  app.get("/api/portal/v1/platform/modesty/checks/:id/image", { preHandler: review }, async (request, reply) => {
+    const session = request.portal!.session;
+    const id = uuid.safeParse((request.params as { id?: string }).id);
+
+    if (!id.success) return reply.code(404).send({ error: "התמונה לא נמצאה" });
+
+    try {
+      const row = await withPlatform(
+        pool,
+        { userId: session.user.userId, reason: "צפייה בתמונה שנבדקה" },
+        async (tx) => {
+          const r = await tx.query<{ mime: string; content: Buffer }>(
+            "SELECT mime, content FROM modesty_checks WHERE id = $1",
+            [id.data],
+          );
+
+          return r.rows[0] ?? null;
+        },
+      );
+
+      if (row === null) return reply.code(404).send({ error: "התמונה לא נמצאה" });
+
+      return reply
+        .header("content-type", row.mime)
+        .header("x-content-type-options", "nosniff")
+        .header("content-security-policy", "default-src 'none'; sandbox")
+        .header("content-disposition", "inline")
+        // התוכן של מזהה אינו משתנה, והוא פרטי: רק בדפדפן של מי שביקש
+        .header("cache-control", "private, max-age=86400, immutable")
+        .send(row.content);
+    } catch (error) {
+      if (missingTable(error)) return reply.code(503).send({ error: NOT_READY });
+
+      throw error;
+    }
+  });
 }
