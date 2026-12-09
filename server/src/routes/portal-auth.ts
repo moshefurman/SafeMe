@@ -90,6 +90,9 @@ const codeBody = z.object({
 
 export interface PortalContext {
   session: ActiveSession;
+
+  /** הבקשה היא ביצוע של פעולה שהנאמן אישר, ולא לחיצה של מי שמחובר. ראה auth/replay.ts. */
+  replay?: boolean;
 }
 
 declare module "fastify" {

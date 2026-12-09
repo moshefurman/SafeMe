@@ -44,6 +44,7 @@
     "poc:schedules": "node --env-file-if-exists=.env scripts/poc-schedules.ts",
     "poc:alerts": "node --env-file-if-exists=.env scripts/poc-alerts.ts",
     "poc:whitelist": "node --env-file-if-exists=.env scripts/poc-whitelist.ts",
+    "poc:trustee-auto": "node --env-file-if-exists=.env scripts/poc-trustee-auto.ts",
     "extension:pack": "node scripts/pack-extension.mjs"
   },
   "dependencies": {

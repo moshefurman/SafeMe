@@ -2,6 +2,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { billingLock, openWhenReadOnly } from "../billing/lock.ts";
 import type pg from "pg";
 import { ACTIVE_HEADER, CSRF_HEADER, SESSION_COOKIE, csrfMatches, resolveSession } from "./session.ts";
+import { takeReplay } from "./replay.ts";
 import {
   FRESH_MFA_WINDOW_MS,
   LEGACY_SUPPORT_GRANTS,
@@ -75,9 +76,18 @@ export async function staffGrants(pool: pg.Pool, userId: string): Promise<Set<st
 
 export function createGuards(pool: pg.Pool, _config: Config): Guards {
   async function requireSession(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+    /*
+     * פעולה שהנאמן אישר, והשרת מבצע בשם בעל החשבון.
+     *
+     * אין לה עוגייה ואין לה CSRF, כי אין דפדפן: השרת שלח אותה
+     * לעצמו. מה שמזהה אותה הוא מפתח חד-פעמי שחי בזיכרון התהליך.
+     * כל שאר הבדיקות, כולל נעילת המנוי למטה, חלות עליה כרגיל.
+     */
+    const replayed = takeReplay(request);
+
     const token = readCookie(request, SESSION_COOKIE);
     const active = request.headers[ACTIVE_HEADER] === "1";
-    const session = token ? await resolveSession(pool, token, active) : null;
+    const session = replayed ?? (token ? await resolveSession(pool, token, active) : null);
 
     if (!session) {
       await reply.code(401).send({ error: "נדרשת התחברות" });
@@ -88,12 +98,13 @@ export function createGuards(pool: pg.Pool, _config: Config): Guards {
 
     // העוגייה נשלחת אוטומטית על ידי הדפדפן, ולכן היא לבדה אינה
     // מוכיחה שהבקשה יצאה מהאתר שלנו
-    if (mutating && !csrfMatches(session, request.headers[CSRF_HEADER] as string | undefined)) {
+    if (replayed === null && mutating
+      && !csrfMatches(session, request.headers[CSRF_HEADER] as string | undefined)) {
       await reply.code(403).send({ error: "אסימון CSRF חסר או שגוי" });
       return;
     }
 
-    request.portal = { session };
+    request.portal = replayed === null ? { session } : { session, replay: true };
 
     /*
      * חשבון שהמנוי שלו נגמר נמצא בקריאה בלבד.

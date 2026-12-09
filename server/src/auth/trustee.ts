@@ -1,10 +1,12 @@
 import { createHash, randomBytes } from "node:crypto";
 
-import type { FastifyBaseLogger, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyBaseLogger, FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type pg from "pg";
 
 import { withPlatform } from "../db/client.ts";
 import { passwordGate } from "./ease.ts";
+import { REPLAY_HEADER, issueReplay, revokeReplay } from "./replay.ts";
+import type { ActiveSession } from "./session.ts";
 import type { Mailer, Message } from "../notify/mailer.ts";
 
 /**
@@ -18,13 +20,17 @@ import type { Mailer, Message } from "../notify/mailer.ts";
  *   מצב inform: הפעולה ממשיכה, והנאמנים מקבלים הודעה אחרי שהצליחה.
  *
  *   מצב approve: הפעולה נעצרת. נוצרת בקשה, הנאמנים מקבלים קישור,
- *   ובעל החשבון מקבל תשובה שאומרת שזה ממתין. כשנאמן מאשר, בעל
- *   החשבון מבצע את אותה פעולה שוב, והשער מזהה אותה ונותן לה לעבור.
+ *   ובעל החשבון מקבל תשובה שאומרת שזה ממתין. כשנאמן מאשר, השרת
+ *   מבצע את הפעולה בעצמו (executeApproved), ואיש אינו נדרש לחזור
+ *   עליה.
  *
- * למה בעל החשבון מבצע שוב, ולא השרת בשמו. האפשרות השנייה הייתה
- * שהשרת ישחזר את הבקשה ברגע האישור, וזה מחייב לזייף הפעלה של
- * משתמש שאינו מחובר. כאן כל ביצוע עובר את אותן בדיקות הפעלה,
- * CSRF והרשאה כמו תמיד, והאישור הוא רק מה שחסר לו.
+ * הביצוע הוא אותה בקשה בדיוק, שהשרת שולח לעצמו דרך אותו מסלול.
+ * כך היא עוברת את אותן בדיקות תקינות, מנוי ותוכן כמו לחיצה של בעל
+ * החשבון, והשער מזהה אותה לפי הגיבוב ונותן לה לעבור. עד כאן בעל
+ * החשבון נדרש לחזור ולבצע אחרי האישור: שתי פעולות לאותו דבר, ומי
+ * שלא ידע על השנייה חשב שאישור הנאמן לא עבד.
+ *
+ * אם הביצוע נכשל, האישור נשמר, ובעל החשבון יכול לבצע בעצמו.
  *
  * האישור תקף לפעולה אחת בדיוק: אותה שיטה, אותו נתיב, אותו גוף.
  * אישור להוסיף אתר אחד לרשימה הלבנה אינו אישור להוסיף אחר.
@@ -293,6 +299,9 @@ export async function trusteeGate(
 
     if (approved.rows[0]) return { kind: "pass" as const };
 
+    // ביצוע אוטומטי שלא מצא את האישור שלו: לא יוצרים בקשה חדשה בשמו
+    if (request.portal?.replay === true) return { kind: "waiting" as const, token: null };
+
     // בקשה זהה שכבר ממתינה: לא נוצרת עוד אחת, ולא נשלח עוד דוא"ל
     const pending = await tx.query<{ id: string }>(
       `SELECT id FROM trustee_requests
@@ -342,7 +351,7 @@ export async function trusteeGate(
 
   await reply.code(409).send({
     error: outcome.token !== null
-      ? `הפעולה דורשת אישור של הנאמן (${names}). נשלחה אליו בקשה, והפעולה תתאפשר אחרי שיאשר.`
+      ? `הפעולה דורשת אישור של הנאמן (${names}). נשלחה אליו בקשה, והפעולה תתבצע מעצמה כשיאשר.`
       : `הפעולה כבר ממתינה לאישור הנאמן (${names}). אפשר לשלוח לו תזכורת בהגדרות, תחת נאמן.`,
     trusteePending: true,
   });
@@ -398,4 +407,338 @@ export async function targetLabel(
     // התיאור הוא נוחות. כישלון בו אינו אמור לעצור את השער.
     return "";
   }
+}
+
+// ---------------------------------------------------------------- ביצוע אחרי אישור
+
+const NO_SESSION = "00000000-0000-0000-0000-000000000000";
+
+export interface Execution {
+  /** הפעולה בוצעה. */
+  done: boolean;
+  /** מה לומר לנאמן ולבעל החשבון, כשיש מה להוסיף. */
+  detail: string | null;
+}
+
+/**
+ * מבצע בקשה שהנאמן אישר.
+ *
+ * נקרא אחרי שהאישור נשמר. השרת שולח לעצמו את הבקשה המקורית, בשם
+ * בעל החשבון, והשער מזהה את האישור ומנצל אותו.
+ *
+ * אינו זורק. ביצוע שנכשל משאיר את הבקשה במצב "אושרה", ובעל החשבון
+ * יכול לבצע אותה בעצמו: אישור שהנאמן נתן אינו הולך לאיבוד בגלל תקלה.
+ */
+export async function executeApproved(app: FastifyInstance, requestId: string): Promise<Execution> {
+  if (deps === null) return { done: false, detail: null };
+
+  const { pool, log } = deps;
+
+  try {
+    const row = await withPlatform(pool, SYSTEM, async (tx) => {
+      const r = await tx.query<{
+        tenant_id: string;
+        method: string;
+        path: string;
+        body: unknown;
+        summary: string;
+        user_id: string | null;
+        email: string | null;
+        display_name: string | null;
+        mfa_enrolled_at: Date | null;
+      }>(
+        // בעל החשבון שביקש, ואם הבקשה באה מהמחשב, בעל החשבון הוותיק ביותר
+        `SELECT r.tenant_id, r.method, r.path, r.body, r.summary,
+                u.id AS user_id, u.email::text AS email, u.display_name, u.mfa_enrolled_at
+           FROM trustee_requests r
+           LEFT JOIN LATERAL (
+             SELECT id, email, display_name, mfa_enrolled_at
+               FROM users
+              WHERE tenant_id = r.tenant_id
+                AND role::text = 'tenant_owner'
+                AND status::text IN ('active', 'invited')
+              ORDER BY (id = r.requested_by) DESC NULLS LAST, created_at
+              LIMIT 1
+           ) u ON true
+          WHERE r.id = $1 AND r.status = 'approved'`,
+        [requestId],
+      );
+
+      return r.rows[0] ?? null;
+    });
+
+    if (row === null) return { done: false, detail: null };
+
+    if (row.user_id === null || row.email === null) {
+      log.warn({ requestId }, "בקשה שאושרה לא בוצעה: אין בעל חשבון פעיל");
+
+      return { done: false, detail: null };
+    }
+
+    const session: ActiveSession = {
+      sessionId: NO_SESSION,
+      // הנאמן אישר עכשיו. זה מה שעומד במקום האימות של מי שאינו מול המסך.
+      mfaVerifiedAt: new Date(),
+      expiresAt: new Date(Date.now() + 60_000),
+      csrfHash: Buffer.alloc(0),
+      user: {
+        userId: row.user_id,
+        tenantId: row.tenant_id,
+        email: row.email,
+        role: "tenant_owner",
+        displayName: row.display_name,
+        mfaEnrolled: row.mfa_enrolled_at !== null,
+      },
+    };
+
+    const key = issueReplay(session);
+
+    let status = 0;
+    let payload: Record<string, unknown> = {};
+
+    try {
+      const response = await app.inject({
+        method: row.method as "POST" | "PUT" | "PATCH" | "DELETE",
+        url: row.path,
+        headers: { [REPLAY_HEADER]: key },
+        payload: (row.body ?? {}) as Record<string, unknown>,
+      });
+
+      status = response.statusCode;
+
+      try {
+        const parsed: unknown = JSON.parse(response.body);
+
+        if (parsed !== null && typeof parsed === "object") payload = parsed as Record<string, unknown>;
+      } catch {
+        // תשובה בלי גוף, או שאינה JSON. הקוד לבדו מספיק.
+      }
+    } finally {
+      revokeReplay(key);
+    }
+
+    if (status < 200 || status >= 300) {
+      // השער אולי כבר ניצל את האישור לפני שהמסלול נכשל. הוא חוזר, כדי שאפשר יהיה לבצע ביד.
+      await withPlatform(pool, SYSTEM, async (tx) => {
+        await tx.query(
+          `UPDATE trustee_requests SET status = 'approved', executed_at = NULL
+            WHERE id = $1 AND status = 'executed'`,
+          [requestId],
+        );
+      });
+
+      const reason = typeof payload["error"] === "string" ? payload["error"] : null;
+
+      log.warn({ requestId, status, reason }, "ביצוע אוטומטי של בקשה שאושרה נכשל");
+
+      return { done: false, detail: reason };
+    }
+
+    // מסלול שלא נזקק לשער הפעם (ההקלה כבר אינה הקלה) לא ניצל את האישור. הוא נסגר כאן.
+    await withPlatform(pool, SYSTEM, async (tx) => {
+      await tx.query(
+        `UPDATE trustee_requests SET status = 'executed', executed_at = now()
+          WHERE id = $1 AND status = 'approved'`,
+        [requestId],
+      );
+
+      await tx.query(
+        `INSERT INTO audit_log (actor_type, action, tenant_id, payload)
+         VALUES ('system', 'trustee.request.executed', $1, $2)`,
+        [row.tenant_id, JSON.stringify({ request: requestId, summary: row.summary })],
+      );
+    });
+
+    /*
+     * הוספת אתרים עונה 200 גם כשדבר לא נוסף: כל אתר נבדק בנפרד,
+     * ואתר שנדחה בבדיקת התוכן מפורט בתשובה. זה לא כשל של הביצוע,
+     * אבל מי שאישר צריך לדעת שהאתר לא נפתח.
+     */
+    let detail: string | null = null;
+
+    if (payload["added"] === 0 && Array.isArray(payload["results"])) {
+      const refused = (payload["results"] as Array<{ ok?: boolean; domain?: string; reason?: string }>)
+        .filter((x) => x.ok === false);
+
+      if (refused.length > 0) {
+        detail = refused
+          .map((x) => `${x.domain ?? "האתר"} לא נוסף${x.reason ? `: ${x.reason}` : ""}`)
+          .join("; ");
+      }
+    }
+
+    await send(outcomeMessage({ to: row.email, summary: row.summary, done: true, detail }));
+
+    return { done: true, detail };
+  } catch (error) {
+    log.error({ err: error, requestId }, "ביצוע אוטומטי של בקשה שאושרה נפל");
+
+    return { done: false, detail: null };
+  }
+}
+
+/** ההודעה לבעל החשבון על מה שקרה אחרי שהנאמן אישר. */
+function outcomeMessage(input: { to: string; summary: string; done: boolean; detail: string | null }): Message {
+  return {
+    to: input.to,
+    subject: `Filter+‎ · הנאמן אישר: ${input.summary}`,
+    body: [
+      "שלום,",
+      "",
+      "הנאמן אישר את הבקשה:",
+      "",
+      `    ${input.summary}`,
+      "",
+      input.detail !== null
+        ? `הבקשה טופלה, אבל: ${input.detail}`
+        : "הפעולה בוצעה. אין צורך לעשות דבר.",
+      "",
+      "— Filter+‎",
+    ].join("\n"),
+  };
+}
+
+// ---------------------------------------------------------------- בקשות מדף החסימה
+
+/** הנתיב שבו מוסיפים אתרים לרשימה הלבנה של מחשב. */
+export function whitelistAddPath(deviceId: string): string {
+  return `/api/portal/v1/devices/${deviceId}/whitelist/domains`;
+}
+
+/**
+ * הגיבוב של "הוסף את האתר הזה למחשב הזה".
+ *
+ * זהה למה שהפורטל שולח כשמאשרים בקשה אחת, ולכן בקשה שנוצרה מדף
+ * החסימה ובקשה שבעל החשבון שלח לנאמן על אותו אתר הן אותה בקשה.
+ */
+export function siteRequestHash(deviceId: string, domain: string): string {
+  return bodyHash("POST", whitelistAddPath(deviceId), { domains: [domain], source: "manual" });
+}
+
+/** האם בחשבון יש נאמן שמאשר. */
+export async function trusteeApproves(tenantId: string): Promise<boolean> {
+  if (deps === null) return false;
+
+  const state = await loadTrusteeState(deps.pool, tenantId);
+
+  return state.mode === "approve" && state.trustees.length > 0;
+}
+
+/** אילו מהגיבובים ממתינים עכשיו לנאמן. */
+export async function pendingHashes(tenantId: string, hashes: string[]): Promise<Set<string>> {
+  if (deps === null || hashes.length === 0) return new Set();
+
+  try {
+    return await withPlatform(deps.pool, SYSTEM, async (tx) => {
+      const r = await tx.query<{ body_hash: string }>(
+        `SELECT body_hash FROM trustee_requests
+          WHERE tenant_id = $1 AND status = 'pending' AND body_hash = ANY($2::text[])`,
+        [tenantId, hashes],
+      );
+
+      return new Set(r.rows.map((x) => x.body_hash));
+    });
+  } catch (error) {
+    if (missingTable(error)) return new Set();
+
+    throw error;
+  }
+}
+
+/** מבטל בקשות ממתינות לפי גיבוב. הקישור שנשלח לנאמן מפסיק לעבוד. */
+export async function cancelPending(tenantId: string, hashes: string[]): Promise<number> {
+  if (deps === null || hashes.length === 0) return 0;
+
+  try {
+    return await withPlatform(deps.pool, SYSTEM, async (tx) => {
+      const r = await tx.query(
+        `UPDATE trustee_requests
+            SET status = 'cancelled', decided_at = now(), decide_hash = NULL
+          WHERE tenant_id = $1 AND status = 'pending' AND body_hash = ANY($2::text[])`,
+        [tenantId, hashes],
+      );
+
+      return r.rowCount ?? 0;
+    });
+  } catch (error) {
+    if (missingTable(error)) return 0;
+
+    throw error;
+  }
+}
+
+/**
+ * בקשה לאשר אתר, שנלחצה בדף החסימה שבמחשב.
+ *
+ * בחשבון שיש בו נאמן שמאשר, הבקשה הולכת ישר אליו: הוא ממילא מי
+ * שמחליט, והעצירה אצל בעל החשבון רק הוסיפה צעד. הנאמן מקבל קישור,
+ * ואישור שלו מוסיף את האתר מיד, דרך executeApproved.
+ *
+ * אין כאן סיסמה, כי אין בעל חשבון שמבקש: מי שיושב מול המחשב ביקש,
+ * והנאמן הוא שמחליט. בדיקת התוכן רצה ברגע ההוספה כמו בכל אישור.
+ *
+ * מחזיר true כשהבקשות נמסרו לנאמן. false פירושו שאין נאמן שמאשר,
+ * והקורא מודיע לבעל החשבון כמו עד כה.
+ */
+export async function requestFromDevice(input: {
+  tenantId: string;
+  deviceId: string;
+  deviceName: string;
+  domains: string[];
+}): Promise<boolean> {
+  if (deps === null) return false;
+
+  const { pool, portalUrl } = deps;
+  const state = await loadTrusteeState(pool, input.tenantId);
+
+  if (state.mode !== "approve" || state.trustees.length === 0) return false;
+
+  const path = whitelistAddPath(input.deviceId);
+
+  for (const domain of input.domains) {
+    const body = { domains: [domain], source: "manual" };
+    const hash = bodyHash("POST", path, body);
+    const summary = `להוסיף לרשימה הלבנה במחשב "${input.deviceName}" את: ${domain} (התבקש מדף החסימה שבמחשב)`;
+
+    const token = await withPlatform(pool, SYSTEM, async (tx) => {
+      // בקשה זהה שכבר ממתינה או אושרה: לא נוצרת עוד אחת, ולא נשלח עוד דוא"ל
+      const open = await tx.query(
+        `SELECT 1 FROM trustee_requests
+          WHERE tenant_id = $1 AND body_hash = $2 AND status IN ('pending', 'approved') LIMIT 1`,
+        [input.tenantId, hash],
+      );
+
+      if (open.rows[0]) return null;
+
+      const fresh = newToken();
+
+      await tx.query(
+        `INSERT INTO trustee_requests
+           (tenant_id, requested_by, summary, method, path, body, body_hash, decide_hash)
+         VALUES ($1, NULL, $2, 'POST', $3, $4, $5, $6)`,
+        [input.tenantId, summary, path, JSON.stringify(body), hash, hashToken(fresh)],
+      );
+
+      await tx.query(
+        `INSERT INTO audit_log (actor_type, action, tenant_id, payload)
+         VALUES ('system', 'trustee.request.created', $1, $2)`,
+        [input.tenantId, JSON.stringify({ summary, method: "POST", path, origin: "block_page" })],
+      );
+
+      return fresh;
+    });
+
+    if (token === null) continue;
+
+    await notifyTrustees(state, (t) => requestMessage({
+      to: t.email,
+      trusteeName: t.name,
+      tenantName: state.tenantName,
+      requesterName: `מי שיושב מול המחשב "${input.deviceName}"`,
+      summary,
+      link: `${portalUrl}/trustee?token=${token}&by=${t.id}`,
+    }));
+  }
+
+  return true;
 }

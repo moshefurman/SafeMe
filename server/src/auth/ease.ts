@@ -38,6 +38,9 @@ export function initEaseGate(next: pg.Pool): void {
 export async function passwordGate(request: FastifyRequest, reply: FastifyReply): Promise<boolean> {
   if (pool === null) return false;
 
+  // ביצוע של פעולה שהנאמן אישר. הסיסמה נדרשה כשהבקשה נוצרה, ואין מי שיקליד אותה עכשיו.
+  if (request.portal?.replay === true) return false;
+
   const session = request.portal?.session;
 
   if (!session || session.user.role !== "tenant_owner") return false;

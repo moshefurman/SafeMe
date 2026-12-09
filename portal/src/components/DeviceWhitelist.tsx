@@ -42,6 +42,8 @@ interface SiteRequest {
   domain: string;
   hits: number;
   requestedAt: string;
+  /** הבקשה כבר אצל הנאמן, ומחכה לתשובה שלו. */
+  pending?: boolean;
 }
 
 interface WhitelistView {
@@ -52,6 +54,8 @@ interface WhitelistView {
   observed: ObservedDomain[];
   /** חסר בשרת שעוד לא עודכן. */
   requests?: SiteRequest[];
+  /** בחשבון יש נאמן שמאשר, ולכן הבקשות מאושרות אצלו ולא כאן. */
+  requestsViaTrustee?: boolean;
   systemDomains: string[];
   maxDomains: number;
 }
@@ -416,6 +420,7 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
   }
 
   const requests = view.requests ?? [];
+  const viaTrustee = view.requestsViaTrustee === true;
   const chosen = [...selected];
 
   // כל מה שעוד אפשר לסמן, בקבוצות שמוצגות כרגע. בזמן חיפוש "בחר
@@ -480,15 +485,24 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
             <span className="muted small"> · {requests.length}</span>
           </h3>
 
+          {/*
+            כשיש נאמן שמאשר, ההחלטה אצלו. כפתור "אשר" כאן רק היה שולח
+            אליו את אותה בקשה אחרי הקלדת סיסמה, ולכן הוא אינו מוצג למה
+            שכבר נשלח.
+          */}
           <p className="muted small">
-            אתרים שביקשו לאשר מדף החסימה שבמחשב. הם חסומים עד שתאשרו.
+            {viaTrustee
+              ? "אתרים שביקשו לאשר מדף החסימה שבמחשב. הבקשה נשלחת לנאמן, וכשהוא מאשר האתר נפתח מעצמו."
+              : "אתרים שביקשו לאשר מדף החסימה שבמחשב. הם חסומים עד שתאשרו."}
           </p>
 
           {requests.length > 1 && (
             <div className="wl-actions wl-bar">
-              <button disabled={busy} onClick={() => approveRequests(requests.map((q) => q.domain))}>
-                אשר הכול
-              </button>
+              {!viaTrustee && (
+                <button disabled={busy} onClick={() => approveRequests(requests.map((q) => q.domain))}>
+                  אשר הכול
+                </button>
+              )}
               <button
                 className="ghost"
                 disabled={busy}
@@ -507,7 +521,14 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
                   {new Date(q.requestedAt).toLocaleString("he-IL", { dateStyle: "short", timeStyle: "short" })}
                   {q.hits > 1 ? ` · ${q.hits} בקשות` : ""}
                 </span>
-                <button disabled={busy} onClick={() => approveRequests([q.domain])}>אשר</button>
+                {!viaTrustee ? (
+                  <button disabled={busy} onClick={() => approveRequests([q.domain])}>אשר</button>
+                ) : q.pending === true ? (
+                  <span className="tag warn">ממתינה לנאמן</span>
+                ) : (
+                  // בקשה שלא הגיעה לנאמן, למשל מלפני שמונה. שליחה מכאן דורשת סיסמה, כמו כל הקלה.
+                  <button disabled={busy} onClick={() => approveRequests([q.domain])}>שלח לנאמן</button>
+                )}
                 <button className="ghost" disabled={busy} onClick={() => dismissRequests([q.domain])}>
                   דחה
                 </button>

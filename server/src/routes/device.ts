@@ -16,6 +16,7 @@ import {
   normalizeObserved,
 } from "../policy/whitelist.ts";
 import { trackNetwork } from "../network/track.ts";
+import { requestFromDevice } from "../auth/trustee.ts";
 import {
   closeAlertsOfRemovedDevice,
   deviceName,
@@ -1878,7 +1879,29 @@ export async function registerDeviceRoutes(
 
     if (outcome === null) return reply.send({ ok: true, ignored: true });
 
-    if (notify !== null && outcome.due.length > 0 && outcome.recipients.length > 0) {
+    /*
+     * בחשבון שיש בו נאמן שמאשר, הבקשה הולכת ישר אליו.
+     *
+     * הוא ממילא מי שמחליט. עד כאן הדואר הגיע לבעל החשבון, שנדרש
+     * להיכנס, לאשר ולהקליד סיסמה רק כדי שהבקשה תעבור לנאמן, ואחרי
+     * אישור הנאמן לחזור ולאשר שוב.
+     */
+    let toTrustee = false;
+
+    if (outcome.due.length > 0) {
+      try {
+        toTrustee = await requestFromDevice({
+          tenantId: device.tenantId,
+          deviceId: device.deviceId,
+          deviceName: outcome.name,
+          domains: outcome.due,
+        });
+      } catch (error) {
+        app.log.warn({ err: error, deviceId: device.deviceId }, "העברת בקשת אתר לנאמן נכשלה");
+      }
+    }
+
+    if (!toTrustee && notify !== null && outcome.due.length > 0 && outcome.recipients.length > 0) {
       try {
         await sendToAll(notify.mailer, {
           to: "",

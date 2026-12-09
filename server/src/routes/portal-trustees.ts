@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { createGuards } from "../auth/guards.ts";
 import {
+  executeApproved,
   hashToken,
   loadTrusteeState,
   newToken,
@@ -556,7 +557,10 @@ export async function registerTrusteeRoutes(app: FastifyInstance, deps: Deps): P
     const { action, by } = parsed.data;
 
     try {
-      const note = await withPlatform(pool, SYSTEM, async (tx) => {
+      // בקשה שאושרה בקישור הזה. מבוצעת אחרי שהאישור נשמר, מחוץ לעסקה.
+      let approvedId: string | null = null;
+
+      let note = await withPlatform(pool, SYSTEM, async (tx) => {
         // ---- הזמנה לתפקיד
         if (action === "accept" || action === "decline") {
           const r = action === "accept"
@@ -580,24 +584,58 @@ export async function registerTrusteeRoutes(app: FastifyInstance, deps: Deps): P
 
         // ---- בקשה להקלה או להסרה
         if (action === "approve" || action === "deny") {
-          const r = await tx.query<{ id: string; tenant_id: string; summary: string }>(
+          const r = await tx.query<{
+            id: string; tenant_id: string; summary: string; path: string; body: unknown;
+          }>(
             `UPDATE trustee_requests r
                 SET status = $2, decided_at = now(), decide_hash = NULL,
                     decided_by = (SELECT t.id FROM trustees t
                                    WHERE t.id = $3 AND t.tenant_id = r.tenant_id)
               WHERE r.decide_hash = $1 AND r.status = 'pending'
-          RETURNING r.id, r.tenant_id, r.summary`,
+          RETURNING r.id, r.tenant_id, r.summary, r.path, r.body`,
             [hash, action === "approve" ? "approved" : "denied", by ?? null],
           );
 
           if (!r.rows[0]) return null;
+
+          if (action === "approve") approvedId = r.rows[0].id;
+
+          /*
+           * דחייה של הוספת אתר סוגרת גם את הבקשה מדף החסימה.
+           *
+           * בלי זה האתר שנדחה היה נשאר ברשימת "בקשות מהמחשב" בפורטל,
+           * כאילו עוד מחכים לתשובה.
+           */
+          if (action === "deny") {
+            const device = /^\/api\/portal\/v1\/devices\/([0-9a-f-]{36})\/whitelist\/domains$/i
+              .exec(r.rows[0].path)?.[1];
+
+            const asked = (r.rows[0].body as { domains?: unknown } | null)?.domains;
+
+            const names = Array.isArray(asked)
+              ? asked.filter((d): d is string => typeof d === "string").map((d) => d.trim().toLowerCase())
+              : [];
+
+            if (device && names.length > 0) {
+              const exists = await tx.query(
+                "SELECT 1 WHERE to_regclass('device_whitelist_requests') IS NOT NULL");
+
+              if (exists.rows[0]) {
+                await tx.query(
+                  `DELETE FROM device_whitelist_requests
+                    WHERE device_id = $1 AND tenant_id = $2 AND domain = ANY($3::text[])`,
+                  [device, r.rows[0].tenant_id, names],
+                );
+              }
+            }
+          }
 
           await insertAudit(tx, r.rows[0].tenant_id,
             action === "approve" ? "trustee.request.approved" : "trustee.request.denied",
             { request: r.rows[0].id, summary: r.rows[0].summary });
 
           return action === "approve"
-            ? "אישרת. בעל החשבון יכול עכשיו לבצע את הפעולה הזו, פעם אחת."
+            ? "אישרת."
             : "דחית. הפעולה לא תתבצע.";
         }
 
@@ -624,6 +662,22 @@ export async function registerTrusteeRoutes(app: FastifyInstance, deps: Deps): P
 
       if (note === null) {
         return reply.code(410).send({ error: "הקישור אינו תקף, או שכבר נעשה בו שימוש." });
+      }
+
+      /*
+       * האישור מבצע את הפעולה, כאן ועכשיו.
+       *
+       * הנאמן רואה מה קרה בפועל, ולא רק שהאישור נרשם: פעולה שלא
+       * בוצעה אחרי "אישרת" היא בדיוק מה שנראה כאישור שלא עבד.
+       */
+      if (approvedId !== null) {
+        const outcome = await executeApproved(app, approvedId);
+
+        note = outcome.done
+          ? outcome.detail !== null
+            ? `אישרת, אבל: ${outcome.detail}`
+            : "אישרת, והפעולה בוצעה. אין צורך לעשות דבר נוסף."
+          : `אישרת. הפעולה לא בוצעה מעצמה${outcome.detail !== null ? ` (${outcome.detail})` : ""}, ובעל החשבון יוכל לבצע אותה ממרכז הניהול.`;
       }
 
       return reply.send({ ok: true, note });
@@ -665,7 +719,8 @@ async function describeLink(pool: pg.Pool, hash: string): Promise<Record<string,
           kind: "request",
           summary: req.rows[0].summary,
           tenantName: req.rows[0].tenant,
-          requesterName: req.rows[0].requester ?? "בעל החשבון",
+          // בקשה בלי מבקש נוצרה מדף החסימה שבמחשב, ולא בידי בעל החשבון
+          requesterName: req.rows[0].requester ?? "מי שיושב מול המחשב",
           createdAt: req.rows[0].created_at.toISOString(),
         };
       }

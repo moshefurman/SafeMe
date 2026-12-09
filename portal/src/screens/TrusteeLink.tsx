@@ -116,8 +116,8 @@ export function TrusteeLink({
 
             <p className="muted small">
               הבקשה נשלחה ב-{new Date(link.createdAt).toLocaleString("he-IL", { dateStyle: "short", timeStyle: "short" })}.
-              אם תאשר, בעל החשבון יוכל לבצע את הפעולה הזו, פעם אחת. אם תדחה, היא לא
-              תתבצע. אין מועד אחרון, ואם אינך בטוח, עדיף לברר איתו לפני שמאשרים.
+              אם תאשר, הפעולה תתבצע מיד, בלי צעד נוסף. אם תדחה, היא לא
+              תתבצע. אין מועד אחרון, ואם אינך בטוח, עדיף לברר לפני שמאשרים.
             </p>
 
             {error !== null && <p className="error">{error}</p>}

@@ -5,6 +5,7 @@ import type pg from "pg";
 import { z } from "zod";
 
 import { createGuards } from "../auth/guards.ts";
+import { executeApproved } from "../auth/trustee.ts";
 import type { Config } from "../config.ts";
 import { withPlatform } from "../db/client.ts";
 import { passwordResetMessage, type Mailer } from "../notify/mailer.ts";
@@ -370,9 +371,16 @@ export async function registerPlatformSupportRoutes(app: FastifyInstance, deps: 
 
       if (done === null) return reply.code(404).send({ error: "אין בקשה ממתינה כזו" });
 
+      // אישור מהמוקד מבצע את הפעולה, כמו אישור של הנאמן
+      const outcome = await executeApproved(app, request.params.id);
+
       return reply.send({
         ok: true,
-        note: "הבקשה אושרה מטעם המוקד. בעל החשבון יכול לבצע אותה עכשיו, פעם אחת.",
+        note: outcome.done
+          ? outcome.detail !== null
+            ? `הבקשה אושרה מטעם המוקד, אבל: ${outcome.detail}`
+            : "הבקשה אושרה מטעם המוקד, והפעולה בוצעה."
+          : `הבקשה אושרה מטעם המוקד. הפעולה לא בוצעה מעצמה${outcome.detail !== null ? ` (${outcome.detail})` : ""}, ובעל החשבון יוכל לבצע אותה ממרכז הניהול.`,
       });
     },
   );

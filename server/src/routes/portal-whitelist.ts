@@ -1,5 +1,12 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
-import { targetLabel, trusteeGate } from "../auth/trustee.ts";
+import {
+  cancelPending,
+  pendingHashes,
+  siteRequestHash,
+  targetLabel,
+  trusteeApproves,
+  trusteeGate,
+} from "../auth/trustee.ts";
 import type pg from "pg";
 import { z } from "zod";
 
@@ -253,6 +260,17 @@ export async function registerWhitelistRoutes(
       const now = new Date();
       const approved = new Set(state.domains.map((d) => d.domain));
 
+      /*
+       * בחשבון שיש בו נאמן שמאשר, הבקשות מדף החסימה מחכות לו ולא
+       * לבעל החשבון. הפורטל מציג אילו כבר נשלחו אליו.
+       */
+      const open = requests.filter((q) => !coveredBy(q.domain, approved));
+      const viaTrustee = open.length > 0 && await trusteeApproves(tenantId);
+
+      const waiting = viaTrustee
+        ? await pendingHashes(tenantId, open.map((q) => siteRequestHash(request.params.id, q.domain)))
+        : new Set<string>();
+
       return reply.send({
         enabled: state.enabled,
 
@@ -304,13 +322,16 @@ export async function registerWhitelistRoutes(
          * היא נמחקת ברגע האישור, אבל הסוכן שולח בקשות בפעימה, ובקשה
          * שנלחצה רגע לפני האישור מגיעה אחריו.
          */
-        requests: requests
-          .filter((q) => !coveredBy(q.domain, approved))
-          .map((q) => ({
-            domain: q.domain,
-            hits: Number(q.hits),
-            requestedAt: q.last_requested_at,
-          })),
+        requests: open.map((q) => ({
+          domain: q.domain,
+          hits: Number(q.hits),
+          requestedAt: q.last_requested_at,
+          // כבר אצל הנאמן, ומחכה לתשובה שלו
+          pending: waiting.has(siteRequestHash(request.params.id, q.domain)),
+        })),
+
+        /** הבקשות מדף החסימה מאושרות בידי הנאמן, ולא כאן. */
+        requestsViaTrustee: viaTrustee,
 
         systemDomains: whitelistSystemDomains(),
         maxDomains: MAX_APPROVED_DOMAINS,
@@ -863,6 +884,9 @@ export async function registerWhitelistRoutes(
 
         return r.rowCount ?? 0;
       });
+
+      // בקשה שנדחתה כאן אינה מחכה עוד לנאמן: הקישור שנשלח אליו מפסיק לעבוד
+      await cancelPending(tenantId, names.map((d) => siteRequestHash(request.params.id, d)));
 
       await audit(pool, session, {
         action: "device.whitelist.requests_dismissed",
