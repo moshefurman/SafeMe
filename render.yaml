@@ -148,6 +148,9 @@ services:
         source: /notifications/*
         destination: /index.html
 
+    # ⚠ השירות בייצור (SafeMe-1) נוצר ידנית ואינו מסונכרן מהקובץ
+    # הזה: הכללים והכותרות מוגדרים בלוח של Render, תחת
+    # Redirects/Rewrites ו-Headers. מי שמשנה כאן משנה גם שם.
     headers:
       # בלי preload בשלב הזה. includeSubDomains מותר כי www, api
       # ו-admin כולם מוגשים ב-HTTPS בלבד.
@@ -157,9 +160,6 @@ services:
       - path: /*
         name: Referrer-Policy
         value: strict-origin-when-cross-origin
-      - path: /*
-        name: X-Frame-Options
-        value: DENY
 
       # לקבצים שתחת /assets/ יש hash בשם, והגופנים אינם משתנים:
       # אפשר לשמור אותם שנה. דפי ה-HTML נשארים עם המטמון הקצר.
