@@ -81,6 +81,10 @@ public partial class UninstallWindow : Window
 
             ChallengeBox.Text = result.Challenge;
             CopyButton.IsEnabled = true;
+
+            // קוד חדש לא נשלח עדיין, גם אם הקודם נשלח.
+            SendButton.Content = "שלח לתמיכה";
+            SendButton.IsEnabled = true;
             ExpiryText.Text = $"בתוקף עד {result.ExpiresUtc.ToLocalTime():HH:mm}";
 
             ModeHint.Text = result.Mode.Equals("Rsa", StringComparison.OrdinalIgnoreCase)
@@ -113,6 +117,47 @@ public partial class UninstallWindow : Window
         {
             // לוח ההעתקה עלול להיות נעול על ידי יישום אחר
             ShowMessage("לא ניתן להעתיק. סמנו את הקוד והעתיקו ידנית.", isError: true);
+        }
+    }
+
+    /// <summary>
+    /// שולח את קוד הזיהוי לתמיכה, דרך השירות.
+    ///
+    /// מחליף את ההקראה בטלפון ולא את השיחה: הנציג עדיין מאמת זהות,
+    /// ועדיין מוסר את קוד ההסרה בעצמו. לכן ההודעה אינה מבטיחה שמישהו
+    /// יתקשר, רק שאין עוד מה להקריא.
+    /// </summary>
+    private async void OnSendClick(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_challenge)) return;
+
+        SendButton.IsEnabled = false;
+        HideMessage();
+
+        try
+        {
+            await _client.SendAsync<object>(
+                IpcOps.UninstallSendToSupport,
+                new UninstallSendToSupportPayload { Challenge = _challenge });
+
+            /*
+             * הכפתור נשאר כבוי אחרי הצלחה.
+             *
+             * לחיצה שנייה על אותו קוד אינה מוסיפה דבר, וכפתור שנשאר
+             * פעיל מזמין אותה. הוא חוזר כשמופק קוד חדש.
+             */
+            SendButton.Content = "נשלח לתמיכה";
+
+            ShowMessage(
+                "קוד הזיהוי נשלח לתמיכה, ואין צורך להקריא אותו. " +
+                "הנציג ימסור לכם את קוד ההסרה לאחר אימות זהות.",
+                isError: false);
+        }
+        catch (Exception ex)
+        {
+            // הודעת השירות מסבירה מה לעשות במקום: למסור את הקוד בטלפון
+            ShowMessage(ex.Message, isError: true);
+            SendButton.IsEnabled = true;
         }
     }
 
@@ -165,6 +210,7 @@ public partial class UninstallWindow : Window
                 ResponseBox.IsEnabled = false;
                 GenerateButton.IsEnabled = false;
                 CopyButton.IsEnabled = false;
+                SendButton.IsEnabled = false;
                 AttemptsText.Text = "";
 
                 await RemoveAsync();

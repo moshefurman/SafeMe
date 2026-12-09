@@ -25,11 +25,18 @@ public static class IpcOps
     public const string UninstallVerify = "UNINSTALL_VERIFY";
     public const string LockoutState = "LOCKOUT_STATE";
 
+    /// <summary>
+    /// שולח את קוד הזיהוי לתמיכה דרך השרת.
+    ///
+    /// השירות שולח ולא המסך: רק הוא מחזיק את אסימון המחשב, והמסך
+    /// אינו מדבר עם השרת כלל.
+    /// </summary>
+    public const string UninstallSendToSupport = "UNINSTALL_SEND_TO_SUPPORT";
 
     /// <summary>פעולות שדורשות לקוח מורם (Elevated).</summary>
     public static readonly HashSet<string> RequiresElevation = new(StringComparer.OrdinalIgnoreCase)
     {
-        UninstallChallenge, UninstallVerify, LockoutState
+        UninstallChallenge, UninstallVerify, LockoutState, UninstallSendToSupport
     };
 }
 
@@ -81,6 +88,11 @@ public sealed class UninstallChallengeResult
 
     /// <summary>Rsa או Hmac. קובע אם המסך מציג שדה קצר או שדה הדבקה ארוך.</summary>
     public string Mode { get; set; } = "Rsa";
+}
+
+public sealed class UninstallSendToSupportPayload
+{
+    public string Challenge { get; set; } = "";
 }
 
 public sealed class UninstallVerifyPayload

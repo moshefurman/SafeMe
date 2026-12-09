@@ -32,6 +32,7 @@ public sealed class IpcRequestHandler
     private readonly UninstallCoordinator _uninstall;
     private readonly HeartbeatSignal _heartbeat;
     private readonly ServerOptions _serverOptions;
+    private readonly IManagementServerClient _server;
 
     private static readonly string Version =
         Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.0.0";
@@ -47,7 +48,8 @@ public sealed class IpcRequestHandler
         UninstallAttemptGuard guard,
         UninstallCoordinator uninstall,
         HeartbeatSignal heartbeat,
-        IOptions<ServerOptions> serverOptions)
+        IOptions<ServerOptions> serverOptions,
+        IManagementServerClient server)
     {
         _log = log;
         _state = state;
@@ -60,6 +62,7 @@ public sealed class IpcRequestHandler
         _uninstall = uninstall;
         _heartbeat = heartbeat;
         _serverOptions = serverOptions.Value;
+        _server = server;
     }
 
     public async Task<IpcResponse> HandleAsync(IpcRequest request, CancellationToken ct)
@@ -100,6 +103,8 @@ public sealed class IpcRequestHandler
                 IpcOps.UninstallChallenge => HandleChallenge(request),
 
                 IpcOps.UninstallVerify => await HandleVerifyAsync(request, ct),
+
+                IpcOps.UninstallSendToSupport => await HandleSendToSupportAsync(request, ct),
 
                 _ => IpcResponse.Failure(request.Id, $"פעולה לא נתמכת: {request.Op}")
             };
@@ -164,6 +169,30 @@ public sealed class IpcRequestHandler
             ExpiresUtc = challenge.IssuedUtc.Add(_guard.ChallengeValidity),
             Mode = device.UninstallKeyMode.ToString()
         });
+    }
+
+    /// <summary>
+    /// שולח את קוד הזיהוי לתמיכה, במקום שיוקרא בטלפון.
+    ///
+    /// אין כאן שום הקלה: קוד הזיהוי אינו סוד, והוא מוצג על המסך לכל
+    /// מי שפתח אותו. קוד ההסרה עצמו אינו חוזר בערוץ הזה, והאימות
+    /// נשאר ב-HandleVerifyAsync בלבד.
+    /// </summary>
+    private async Task<IpcResponse> HandleSendToSupportAsync(IpcRequest request, CancellationToken ct)
+    {
+        var payload = request.Read<UninstallSendToSupportPayload>();
+
+        if (payload is null || string.IsNullOrWhiteSpace(payload.Challenge))
+            return IpcResponse.Failure(request.Id, "אין קוד זיהוי לשלוח.");
+
+        if (!await _server.SendUninstallRequestAsync(payload.Challenge.Trim(), ct))
+            return IpcResponse.Failure(
+                request.Id,
+                "לא ניתן לשלוח לתמיכה כעת. מסרו לנציג את קוד הזיהוי בטלפון.");
+
+        _log.LogInformation("קוד הזיהוי להסרה נשלח לתמיכה.");
+
+        return IpcResponse.Success(request.Id);
     }
 
     private async Task<IpcResponse> HandleVerifyAsync(IpcRequest request, CancellationToken ct)

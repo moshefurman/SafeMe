@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { api, ApiError } from "../api";
 
@@ -29,8 +29,21 @@ interface Lookup {
   device: Device | null;
 }
 
+/** קוד זיהוי שנשלח מהמחשב, בכפתור "שלח לתמיכה" במסך ההסרה. */
+interface Pending {
+  deviceId: string;
+  challenge: string;
+  requestedAt: string;
+  ageMinutes: number;
+  deviceName: string;
+  tenantName: string;
+  ownerEmail: string | null;
+  contactPhone: string | null;
+}
+
 export function UninstallDesk(): JSX.Element {
   const [challenge, setChallenge] = useState("");
+  const [pending, setPending] = useState<Pending[]>([]);
   const [lookup, setLookup] = useState<Lookup | null>(null);
   const [code, setCode] = useState<string | null>(null);
   const [alternative, setAlternative] = useState<string | null>(null);
@@ -49,21 +62,57 @@ export function UninstallDesk(): JSX.Element {
     setReason("");
   }, []);
 
-  const find = useCallback(async () => {
+  /*
+   * הבקשות שנשלחו מהמחשבים.
+   *
+   * כישלון בטעינה אינו מוצג כשגיאה: הרשימה היא קיצור דרך, והמסך
+   * עובד בלעדיה בדיוק כמו קודם, בהקלדה.
+   */
+  const loadPending = useCallback(async () => {
+    try {
+      const r = await api.get<{ requests: Pending[] }>("/api/portal/v1/uninstall/requests");
+
+      setPending(r.requests);
+    } catch {
+      setPending([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadPending();
+
+    // בקשה מגיעה בזמן שהנציג כבר על הקו, והוא לא אמור לרענן את הדף.
+    const timer = window.setInterval(() => void loadPending(), 20_000);
+
+    return () => window.clearInterval(timer);
+  }, [loadPending]);
+
+  const find = useCallback(async (text: string) => {
     setBusy(true);
     setError(null);
     reset();
 
     try {
       setLookup(await api.post<Lookup>("/api/portal/v1/uninstall/lookup", {
-        challenge: challenge.trim(),
+        challenge: text.trim(),
       }));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "פענוח קוד הזיהוי נכשל");
     } finally {
       setBusy(false);
     }
-  }, [challenge, reset]);
+  }, [reset]);
+
+  /*
+   * בחירה בבקשה ממלאת את קוד הזיהוי וממשיכה לשלב האימות.
+   *
+   * היא אינה מדלגת עליו: אותו lookup, אותו אישור זהות ואותה סיבה,
+   * כאילו הנציג הקליד את הקוד בעצמו.
+   */
+  const open = useCallback((request: Pending) => {
+    setChallenge(request.challenge);
+    void find(request.challenge);
+  }, [find]);
 
   const issue = useCallback(async () => {
     setBusy(true);
@@ -78,12 +127,15 @@ export function UninstallDesk(): JSX.Element {
       setCode(r.code);
       setAlternative(r.alternativeCode ?? null);
       setNote(r.note);
+
+      // הבקשה טופלה, ויורדת מהרשימה.
+      void loadPending();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "הנפקת הקוד נכשלה");
     } finally {
       setBusy(false);
     }
-  }, [challenge, reason]);
+  }, [challenge, reason, loadPending]);
 
   // הקוד תקף שלושים דקות. אחריהן ההנפקה תיכשל אצל הלקוח.
   const stale = lookup !== null && lookup.ageMinutes > 30;
@@ -94,6 +146,48 @@ export function UninstallDesk(): JSX.Element {
 
       {error !== null && <p className="error">{error}</p>}
 
+      {pending.length > 0 && (
+        <section className="panel" style={{ marginBottom: 16 }}>
+          <div className="panel-head">
+            <h2>נשלחו מהמחשבים</h2>
+            <span className="pill">{pending.length}</span>
+          </div>
+
+          <div className="panel-body">
+            <p className="muted small">
+              קודי זיהוי שנשלחו ממסך ההסרה. בחירה ממלאת את הקוד, והאימות נשאר כרגיל.
+            </p>
+
+            <table className="rows">
+              <tbody>
+                {pending.map((p) => (
+                  <tr key={p.deviceId}>
+                    <td>
+                      <b>{p.deviceName}</b>
+                      <div className="muted small">{p.tenantName}</div>
+                    </td>
+                    <td>
+                      <span dir="ltr">{p.ownerEmail ?? "—"}</span>
+                      {p.contactPhone !== null && (
+                        <div className="muted small" dir="ltr">{p.contactPhone}</div>
+                      )}
+                    </td>
+                    <td>
+                      {p.ageMinutes > 30
+                        ? <span className="pill warn">פג, לפני {formatAge(p.ageMinutes)}</span>
+                        : `לפני ${formatAge(p.ageMinutes)}`}
+                    </td>
+                    <td>
+                      <button disabled={busy} onClick={() => open(p)}>פתח</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
       <section className="panel">
         <div className="panel-head">
           <h2>1 · קוד הזיהוי מהלקוח</h2>
@@ -101,7 +195,8 @@ export function UninstallDesk(): JSX.Element {
 
         <div className="panel-body">
           <p className="muted small">
-            הלקוח מקריא 36 תווים ממסך ההסרה. אפשר להקליד עם או בלי מקפים.
+            הלקוח שולח את הקוד ממסך ההסרה בכפתור "שלח לתמיכה", או מקריא 36 תווים.
+            אפשר להקליד עם או בלי מקפים.
           </p>
 
           <input
@@ -113,7 +208,7 @@ export function UninstallDesk(): JSX.Element {
             onChange={(e) => setChallenge(e.target.value)}
           />
 
-          <button disabled={busy || challenge.trim().length < 20} onClick={() => void find()}>
+          <button disabled={busy || challenge.trim().length < 20} onClick={() => void find(challenge)}>
             מי זה?
           </button>
         </div>
@@ -250,4 +345,13 @@ export function UninstallDesk(): JSX.Element {
       )}
     </>
   );
+}
+
+function formatAge(minutes: number): string {
+  if (minutes < 1) return "פחות מדקה";
+  if (minutes < 60) return `${minutes} דקות`;
+
+  const hours = Math.round(minutes / 60);
+
+  return hours === 1 ? "שעה" : `${hours} שעות`;
 }

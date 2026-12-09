@@ -41,7 +41,7 @@
         <StackPanel>
             <TextBlock Style="{StaticResource H1}" Text="הסרת FilterPlus" />
             <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0"
-                       Text="הסרת התוכנה מחייבת קוד חד-פעמי מהמוקד. מסרו לנציג את קוד הזיהוי שמופיע למטה, וקבלו בחזרה קוד הסרה." />
+                       Text="הסרת התוכנה מחייבת קוד חד-פעמי מהמוקד. שלחו לתמיכה את קוד הזיהוי שמופיע למטה, או מסרו אותו לנציג, וקבלו בחזרה קוד הסרה." />
         </StackPanel>
 
         <!-- שלב 1: קוד זיהוי -->
@@ -66,9 +66,19 @@
                     <Button x:Name="GenerateButton" Content="הצג קוד זיהוי" Click="OnGenerateClick" />
                     <Button x:Name="CopyButton" Content="העתק" Margin="8,0,0,0"
                             Click="OnCopyClick" IsEnabled="False" />
-                    <TextBlock x:Name="ExpiryText" Style="{StaticResource Muted}"
-                               VerticalAlignment="Center" Margin="12,0,0,0" Text="" />
+
+                    <!--
+                        שולח את קוד הזיהוי לתמיכה במקום להקריא 36 תווים
+                        בטלפון. קוד ההסרה אינו חוזר בדרך הזו: הנציג מוסר
+                        אותו אחרי אימות זהות, כמו קודם.
+                    -->
+                    <Button x:Name="SendButton" Content="שלח לתמיכה" Margin="8,0,0,0"
+                            Click="OnSendClick" IsEnabled="False" />
                 </StackPanel>
+
+                <!-- בשורה משלו: שלושה כפתורים כבר ממלאים את רוחב החלון. -->
+                <TextBlock x:Name="ExpiryText" Style="{StaticResource Muted}"
+                           Margin="0,8,0,0" Text="" />
             </StackPanel>
         </Border>
 

@@ -19,7 +19,7 @@ import { trackNetwork } from "../network/track.ts";
 import { deviceName, loadContext, raiseAlert, resolveAlert, sendToAll, type Notify } from "../notify/alerts.ts";
 import { buildUpdateOffer } from "../updates/offer.ts";
 import { isAtLeastAsStrict, type PolicyFloor } from "../policy/floor.ts";
-import { hwidHashHex } from "../crypto/challenge.ts";
+import { hwidHashHex, parseChallenge, type UninstallChallenge } from "../crypto/challenge.ts";
 import { billingVerdict } from "../billing/gate.ts";
 import { billingLock } from "../billing/lock.ts";
 import { markGrantsApplied, pendingLooseningGrant } from "../policy/loosening.ts";
@@ -1883,6 +1883,71 @@ export async function registerDeviceRoutes(
     }
 
     return reply.send({ ok: true, accepted: outcome.accepted });
+  });
+
+  /**
+   * קוד הזיהוי ממסך ההסרה, נשלח לתמיכה בלחיצה.
+   *
+   * עד כאן מי שמסיר הקריא לנציג 36 תווים בטלפון, והנציג הקליד אותם.
+   * הכפתור במסך ההסרה שולח אותם לכאן, והם מופיעים במסך המוקד.
+   *
+   * המסלול אינו מנפיק ואינו מאשר דבר. ההנפקה נשארת במוקד, אחרי אימות
+   * זהות, וקוד ההסרה נמסר לאדם ולא נשלח חזרה למחשב: מי שיושב מול
+   * המחשב הוא לא בהכרח מי שמותר לו להסיר.
+   *
+   * קוד זיהוי של מחשב אחר נדחה. אסימון של מחשב אחד אינו דרך להכניס
+   * למוקד בקשה בשם מחשב אחר.
+   */
+  let uninstallRequestsReady = false;
+
+  app.post("/api/v1/uninstall/request", { preHandler: requireDevice }, async (request, reply) => {
+    const device = request.device!;
+
+    const parsed = z.object({ challenge: z.string().trim().min(20).max(80) })
+      .safeParse(request.body);
+
+    if (!parsed.success) return reply.code(400).send({ error: "קוד הזיהוי חסר" });
+
+    let challenge: UninstallChallenge;
+
+    try {
+      challenge = parseChallenge(parsed.data.challenge);
+    } catch {
+      return reply.code(400).send({ error: "קוד הזיהוי אינו תקין" });
+    }
+
+    if (challenge.hwidHash.toString("hex").toUpperCase() !== hwidHashHex(device.hwid)) {
+      return reply.code(400).send({ error: "קוד הזיהוי אינו שייך למחשב הזה" });
+    }
+
+    const stored = await withTenant(pool, device.tenantId, async (tx) => {
+      // המיגרציות מורצות ביד, והקוד עולה לפניהן.
+      if (!uninstallRequestsReady) {
+        const t = await tx.query(
+          "SELECT 1 WHERE to_regclass('uninstall_requests') IS NOT NULL");
+
+        if (t.rows.length === 0) return false;
+
+        uninstallRequestsReady = true;
+      }
+
+      await tx.query(
+        `INSERT INTO uninstall_requests AS q (device_id, tenant_id, challenge)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (device_id) DO UPDATE
+            SET challenge = EXCLUDED.challenge, requested_at = now(), handled_at = NULL`,
+        [device.deviceId, device.tenantId, challenge.display],
+      );
+
+      return true;
+    });
+
+    // הסוכן מציג למשתמש שהשליחה נכשלה, והוא מוסר את הקוד בטלפון.
+    if (!stored) return reply.code(503).send({ error: "השליחה לתמיכה אינה זמינה כרגע" });
+
+    request.log.info({ device: device.deviceId }, "קוד זיהוי להסרה נשלח לתמיכה מהמחשב");
+
+    return reply.send({ ok: true });
   });
 
   /**

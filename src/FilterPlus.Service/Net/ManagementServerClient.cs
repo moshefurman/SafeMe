@@ -296,6 +296,32 @@ public sealed class ManagementServerClient : IManagementServerClient
         }
     }
 
+    public async Task<bool> SendUninstallRequestAsync(string challenge, CancellationToken ct)
+    {
+        // מחשב שאינו רשום אינו מוכר לשרת, ואין בשם מי לשלוח.
+        if (string.IsNullOrEmpty(_deviceStore.Load().DeviceToken)) return false;
+
+        try
+        {
+            using var client = CreateClient();
+
+            using var response = await client.PostAsJsonAsync(
+                "api/v1/uninstall/request", new { challenge }, FilterPlusJson.Options, ct);
+
+            if (response.IsSuccessStatusCode) return true;
+
+            _log.LogWarning(
+                "שליחת קוד הזיהוי לתמיכה נדחתה עם קוד {Status}.", (int)response.StatusCode);
+
+            return false;
+        }
+        catch (Exception ex)
+        {
+            _log.LogWarning(ex, "שליחת קוד הזיהוי לתמיכה נכשלה.");
+            return false;
+        }
+    }
+
     public async Task<bool> ReportUninstalledAsync(CancellationToken ct)
     {
         try

@@ -204,6 +204,14 @@ public interface IManagementServerClient
 
     /// <summary>שולח את האתרים שביקשו לאשר מדף החסימה.</summary>
     Task<bool> SendSiteRequestsAsync(IReadOnlyList<string> domains, CancellationToken ct);
+
+    /// <summary>
+    /// שולח לתמיכה את קוד הזיהוי ממסך ההסרה, במקום להקריא אותו בטלפון.
+    ///
+    /// השליחה אינה מבקשת קוד הסרה ואינה מקבלת אותו. היא רק מניחה את
+    /// קוד הזיהוי מול הנציג, והוא מנפיק כרגיל אחרי אימות זהות.
+    /// </summary>
+    Task<bool> SendUninstallRequestAsync(string challenge, CancellationToken ct);
 }
 
 /// <summary>שם שנפתר בזמן הלמידה, וכמה פעמים.</summary>

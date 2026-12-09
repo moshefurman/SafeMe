@@ -322,6 +322,66 @@ export async function registerUninstallRoutes(
     };
   }
 
+  /*
+   * קודי זיהוי שנשלחו מהמחשבים, בכפתור "שלח לתמיכה" במסך ההסרה.
+   *
+   * הרשימה חוסכת לנציג הקלדה של 36 תווים ולמתקשר הקראה שלהם. היא
+   * אינה מקצרת את האימות: בחירה בשורה ממלאת את קוד הזיהוי ומובילה
+   * לאותו lookup ולאותו issue, עם אותו אישור ואותה סיבה.
+   *
+   * יממה אחורה, ולא רק שלושים הדקות שבהן הקוד תקף. בקשה שפגה מוצגת
+   * כפגה: הנציג שמתקשר חזרה צריך לדעת שמישהו ביקש, ולבקש ממנו להפיק
+   * קוד חדש.
+   */
+  app.get("/api/portal/v1/uninstall/requests", { preHandler: base }, async (_request, reply) => {
+    const rows = await withPlatform(pool, SYSTEM, async (tx) => {
+      // המיגרציות מורצות ביד, והקוד עולה לפניהן.
+      const t = await tx.query("SELECT 1 WHERE to_regclass('uninstall_requests') IS NOT NULL");
+
+      if (t.rows.length === 0) return [];
+
+      const r = await tx.query<{
+        device_id: string;
+        challenge: string;
+        requested_at: Date;
+        name: string;
+        tenant_name: string;
+        owner_email: string | null;
+        contact_phone: string | null;
+      }>(
+        `SELECT q.device_id, q.challenge, q.requested_at,
+                COALESCE(d.display_name, d.machine_name, 'מחשב ללא שם') AS name,
+                t.name AS tenant_name,
+                t.contact_phone,
+                (SELECT email FROM users
+                  WHERE tenant_id = q.tenant_id AND role = 'tenant_owner'
+                  ORDER BY created_at LIMIT 1) AS owner_email
+           FROM uninstall_requests q
+           JOIN devices d ON d.id = q.device_id
+           JOIN tenants t ON t.id = q.tenant_id
+          WHERE q.handled_at IS NULL
+            AND q.requested_at > now() - interval '24 hours'
+          ORDER BY q.requested_at DESC
+          LIMIT 100`,
+      );
+
+      return r.rows;
+    });
+
+    return reply.send({
+      requests: rows.map((row) => ({
+        deviceId: row.device_id,
+        challenge: row.challenge,
+        requestedAt: row.requested_at,
+        ageMinutes: Math.round((Date.now() - row.requested_at.getTime()) / 60_000),
+        deviceName: row.name,
+        tenantName: row.tenant_name,
+        ownerEmail: row.owner_email,
+        contactPhone: row.contact_phone,
+      })),
+    });
+  });
+
   app.post("/api/portal/v1/uninstall/lookup", { preHandler: base }, async (request, reply) => {
     const parsed = lookupBody.safeParse(request.body);
 
@@ -454,6 +514,28 @@ export async function registerUninstallRoutes(
     if (device?.tenant_id) {
       await recordIssuance(
         device.tenant_id, device.id, session.user.userId, "support", parsed.data.reason);
+
+      /*
+       * הבקשה שנשלחה מהמחשב טופלה, ויורדת מהרשימה במוקד.
+       *
+       * כישלון כאן אינו מכשיל את ההנפקה: הקוד כבר נחתם ותועד, ושורה
+       * שנשארה ברשימה היא מטרד ולא נזק.
+       */
+      try {
+        await withPlatform(pool, SYSTEM, async (tx) => {
+          const t = await tx.query(
+            "SELECT 1 WHERE to_regclass('uninstall_requests') IS NOT NULL");
+
+          if (t.rows.length === 0) return;
+
+          await tx.query(
+            "UPDATE uninstall_requests SET handled_at = now() WHERE device_id = $1 AND handled_at IS NULL",
+            [device.id],
+          );
+        });
+      } catch (error) {
+        app.log.warn({ err: error }, "סימון בקשת ההסרה כמטופלת נכשל");
+      }
 
       await notifyIssued(device.tenant_id, device.name, "support", session.user.email);
     }
