@@ -121,6 +121,36 @@ export function Landing({
 }) {
   const [active, setActive] = useState(0);
 
+  /*
+   * במסך צר הלשוניות אינן נכנסות בשורה: חמש תוויות ברוחב 375 נחתכו
+   * אחרי השלישית, ושורה שנייה בשבילן לקחה רבע מסך. שם הן נפתחות
+   * כתפריט מכפתור אחד. במסך רחב הכפתור מוסתר והמצב הזה אינו משפיע.
+   */
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setMenuOpen(false);
+    }
+
+    function onPointer(event: PointerEvent) {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest(".lp-tabs, .lp-menu-btn")) return;
+
+      setMenuOpen(false);
+    }
+
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onPointer);
+
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onPointer);
+    };
+  }, [menuOpen]);
+
   // המחירון נטען מהשרת. עד שהגיע, או אם לא הגיע, המחירים פשוט אינם מוצגים
   const [plans, setPlans] = useState<PublicPlan[]>([]);
 
@@ -370,7 +400,26 @@ export function Landing({
           Filter+‎
         </button>
 
-        <div className="lp-tabs" role="tablist" aria-label="מקטעי הדף" ref={tabsRef}>
+        <button
+          className="lp-menu-btn"
+          aria-label="תפריט"
+          aria-expanded={menuOpen}
+          aria-controls="lp-tabs"
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d={menuOpen ? "M6 6 L18 18 M18 6 L6 18" : "M4 7 H20 M4 12 H20 M4 17 H20"} />
+          </svg>
+        </button>
+
+        <div
+          className={menuOpen ? "lp-tabs open" : "lp-tabs"}
+          id="lp-tabs"
+          role="tablist"
+          aria-label="מקטעי הדף"
+          ref={tabsRef}
+        >
           {/*
             למסך הפותח אין לשונית: הלוגו שלצד הסרגל מחזיר אליו, כמו בכל
             אתר. המספור נשאר לפי הלוחות, ולכן מדלגים ולא חותכים את המערך.
@@ -383,7 +432,10 @@ export function Landing({
               data-tab={index}
               aria-selected={index === active}
               aria-controls={panel.id}
-              onClick={() => goTo(index)}
+              onClick={() => {
+                setMenuOpen(false);
+                goTo(index);
+              }}
             >
               {panel.label}
             </button>
@@ -426,9 +478,10 @@ export function Landing({
               * בעברית מייצרת שורה יתומה ברוחבי מסך מסוימים.
               */}
             <h1 className="lp-h1">
-              <span className="lp-h1-line">הסטנדרט החדש של סינון האינטרנט</span>
+              <span className="lp-h1-line">Filter+‎ (פילטר פלוס):</span>{" "}
+              <span className="lp-h1-line">סינון אינטרנט למחשבי Windows</span>{" "}
               <span className="lp-h1-line">
-                <em>הגנה מתקדמת בכל סביבת גלישה</em>
+                <em>במשרד, בארגון ובבית</em>
               </span>
             </h1>
 
@@ -524,9 +577,9 @@ export function Landing({
             */}
             <div className="lp-grid-3 lp-features">
               <div className="lp-card">
-                <h4 className="lp-feature-title">
+                <h3 className="lp-feature-title">
                   רשימה לבנה
-                </h4>
+                </h3>
                 <p>
                   המחשב פותח רק אתרים שאישרתם. מצב למידה אוסף את האתרים שהעבודה
                   צריכה, ואתם בוחרים מתוכם.
@@ -534,9 +587,9 @@ export function Landing({
               </div>
 
               <div className="lp-card">
-                <h4 className="lp-feature-title">
+                <h3 className="lp-feature-title">
                   כלי בינה מלאכותית
-                </h4>
+                </h3>
                 <p>
                   ב-ChatGPT, Copilot, Claude, Gemini ודומיהם: תמונות מוסתרות,
                   ותשובה שמכילה מילה שחסמתם מטושטשת.
@@ -544,9 +597,9 @@ export function Landing({
               </div>
 
               <div className="lp-card">
-                <h4 className="lp-feature-title">
+                <h3 className="lp-feature-title">
                   יוטיוב לשמיעה בלבד
-                </h4>
+                </h3>
                 <p>
                   שמע בלי וידאו ובלי תמונות ממוזערות, ורשימת ערוצים שמוצגים
                   במלואם.
@@ -554,9 +607,9 @@ export function Landing({
               </div>
 
               <div className="lp-card">
-                <h4 className="lp-feature-title">
+                <h3 className="lp-feature-title">
                   שעות ורשתות
-                </h4>
+                </h3>
                 <p>
                   שעות גלישה מוגדרות, ואישור לכל רשת חדשה. נקודה חמה ו-Wi-Fi
                   ציבורי ממתינים לאישור שלכם.
@@ -564,9 +617,9 @@ export function Landing({
               </div>
 
               <div className="lp-card">
-                <h4 className="lp-feature-title">
+                <h3 className="lp-feature-title">
                   ניהול מרוכז
-                </h4>
+                </h3>
                 <p>
                   כל המחשבים במסך אחד, קבוצות עם מדיניות משותפת, והתראה בדוא"ל
                   כשמשהו משתנה.
@@ -574,9 +627,9 @@ export function Landing({
               </div>
 
               <div className="lp-card">
-                <h4 className="lp-feature-title">
+                <h3 className="lp-feature-title">
                   עמיד לעקיפה
-                </h4>
+                </h3>
                 <p>
                   אפשר לחסום VPN ותוכנות עקיפה, וכשסינון יוטיוב או AI פעיל גם
                   דפדפנים אחרים וחלון פרטי. הסרה רק עם קוד חד-פעמי.
@@ -600,7 +653,7 @@ export function Landing({
 
             {/* רק השאלות החשובות, בטור אחד. הרשימה המלאה באזור האישי */}
             <div className="lp-faq-home">
-              <FaqList items={HOME_FAQ} idPrefix="faq-home" />
+              <FaqList items={HOME_FAQ} idPrefix="faq-home" level="h3" />
             </div>
           </div>
         </section>
@@ -797,7 +850,7 @@ function ContactForm() {
   if (sent) {
     return (
       <div className="lp-form lp-form-done" role="status">
-        <h4>הפנייה נשלחה</h4>
+        <h3>הפנייה נשלחה</h3>
         <p>נחזור אליכם בדוא"ל בהקדם</p>
       </div>
     );

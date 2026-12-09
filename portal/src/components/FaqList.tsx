@@ -6,7 +6,18 @@ import "../landing.css";
  * רשימת שאלות נפתחות. משמשת בדף הבית (שאלות נבחרות) ובאזור האישי
  * (הרשימה המלאה). רק שאלה אחת פתוחה בכל פעם.
  */
-export function FaqList({ items, idPrefix }: { items: FaqItem[]; idPrefix: string }): JSX.Element {
+export function FaqList({
+  items,
+  idPrefix,
+  level = "h4",
+}: {
+  items: FaqItem[];
+  idPrefix: string;
+  /** רמת הכותרת של כל שאלה: אחת מתחת לכותרת שמעל הרשימה, בלי לדלג */
+  level?: "h3" | "h4";
+}): JSX.Element {
+  const Heading = level;
+
   const [open, setOpen] = useState<string | null>(null);
 
   return (
@@ -17,7 +28,7 @@ export function FaqList({ items, idPrefix }: { items: FaqItem[]; idPrefix: strin
 
         return (
           <div className={isOpen ? "lp-q open" : "lp-q"} key={item.q}>
-            <h4>
+            <Heading>
               <button
                 aria-expanded={isOpen}
                 aria-controls={id}
@@ -40,7 +51,7 @@ export function FaqList({ items, idPrefix }: { items: FaqItem[]; idPrefix: strin
                   <path d="M6 9l6 6 6-6" />
                 </svg>
               </button>
-            </h4>
+            </Heading>
 
             {
               /*

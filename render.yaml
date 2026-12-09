@@ -127,13 +127,48 @@ services:
         source: /d/*
         destination: https://safeme-h7h4.onrender.com/d/*
 
-      # הפורטל מנווט במצב מקומי ולא בנתיבים, אבל רענון של כתובת
-      # שאינה השורש — או כתובת שהודבקה — חייב עדיין להחזיר את הדף.
+      # הפורטל מנווט במצב מקומי ולא בנתיבים, אבל קישורים מהדואר
+      # מגיעים עם נתיב: איפוס סיסמה, נאמן, אימות כתובת, וכניסה
+      # שהופנתה מכתובת הניהול. רק הנתיבים האלה מקבלים את הדף.
       #
-      # ⚠ אחרון בכוונה. הוא תופס הכול, וכל כלל שיבוא אחריו מת.
+      # ⚠ אין כאן כלל /* שתופס הכול, בכוונה. כשהיה, כל כתובת שאינה
+      # קיימת החזירה 200 עם דף הבית, ומנועי חיפוש ראו בכך אינסוף
+      # עותקים של אותו דף. בלעדיו Render מחזיר 404 לנתיב שאין לו
+      # קובץ ואין לו כלל. נתיב חדש בפורטל חייב שורה משלו כאן.
       - type: rewrite
-        source: /*
+        source: /login
         destination: /index.html
+      - type: rewrite
+        source: /reset
+        destination: /index.html
+      - type: rewrite
+        source: /trustee
+        destination: /index.html
+      - type: rewrite
+        source: /notifications/*
+        destination: /index.html
+
+    headers:
+      # בלי preload בשלב הזה. includeSubDomains מותר כי www, api
+      # ו-admin כולם מוגשים ב-HTTPS בלבד.
+      - path: /*
+        name: Strict-Transport-Security
+        value: max-age=31536000; includeSubDomains
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+
+      # לקבצים שתחת /assets/ יש hash בשם, והגופנים אינם משתנים:
+      # אפשר לשמור אותם שנה. דפי ה-HTML נשארים עם המטמון הקצר.
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+      - path: /fonts/*.woff2
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
 
 databases:
   - name: safeme-db

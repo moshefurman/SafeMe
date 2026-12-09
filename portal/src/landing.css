@@ -153,6 +153,11 @@
   border-color: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
+/* כפתור התפריט קיים רק במסך צר, ראו "מסכים צרים" למטה */
+.lp-menu-btn {
+  display: none;
+}
+
 .lp-nav-actions {
   flex: none;
   display: flex;
@@ -176,11 +181,6 @@
   background: var(--accent-soft);
 }
 
-@media (max-width: 400px) {
-  .lp-nav-login {
-    padding: 7px 11px;
-  }
-}
 
 /* ──────────────────────────────────────── סיפון הלוחות */
 
@@ -739,18 +739,81 @@
 
 @media (max-width: 620px) {
   /*
-   * התוויות יורדות לשורה משלהן.
+   * התוויות נפתחות כתפריט מכפתור.
    *
-   * ברוחב הזה שלושתן — לוגו, תוויות, כניסה — באותה שורה מותירות
-   * לתוויות רצועה של כמה עשרות פיקסלים, וכל תווית נחתכת באמצע.
-   * flex-basis של 100% דוחף אותן לשורה שנייה שלמה.
+   * ברוחב הזה חמש תוויות אינן נכנסות בשורה: בשורה משלהן נראו שלוש,
+   * השלישית חתוכה, והשורה הנוספת לקחה גובה שהלוחות צריכים. כאן הן
+   * רשימה אנכית שנפתחת מתחת לסרגל, וכל החמש נראות בבת אחת.
    */
-  .lp-tabs {
-    order: 3;
-    flex-basis: 100%;
+  .lp-nav {
+    position: relative;
+    flex-wrap: nowrap;
+    gap: 6px;
   }
 
-  /* בלי התוויות שביניהם, הלוגו וכפתור הכניסה היו נצמדים זה לזה */
+  /* לוגו, שני כפתורים וכפתור התפריט בשורה אחת גם ברוחב 360 */
+  .lp-nav .lp-nav-actions {
+    gap: 6px;
+  }
+
+  .lp-nav .lp-nav-login {
+    padding: 7px 10px;
+    font-size: 13px;
+  }
+
+  .lp-menu-btn {
+    flex: none;
+    order: 3;
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border-radius: 9px;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+  }
+
+  .lp-menu-btn[aria-expanded="true"] {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .lp-tabs {
+    display: none;
+    position: absolute;
+    z-index: 20;
+    top: 100%;
+    inset-inline: 0;
+    flex-direction: column;
+    gap: 2px;
+    overflow: visible;
+    padding: 8px var(--lp-pad) 12px;
+    background: var(--ground);
+    border-bottom: 1px solid var(--line);
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .lp-tabs.open {
+    display: flex;
+  }
+
+  .lp-tabs .lp-tab {
+    text-align: start;
+    font-size: 15.5px;
+    padding: 12px 14px;
+    border-radius: 9px;
+  }
+
+  .lp-menu-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  /* הלוגו מימין, והכפתורים נדחפים לקצה השני */
   .lp-brand {
     margin-inline-end: auto;
   }
@@ -963,14 +1026,6 @@
   .lp-nav {
     min-height: 0;
     padding-block: 4px;
-  }
-
-  .lp-tabs {
-    padding-block: 3px;
-  }
-
-  .lp-tab {
-    padding: 5px 12px;
   }
 
   .lp-inner {
@@ -1254,7 +1309,7 @@
 .lp-form .lp-btn { justify-self: start; }
 
 .lp-form-done { display: block; }
-.lp-form-done h4 { margin: 0 0 6px; font-size: clamp(16px, 2.6vh, 20px); }
+.lp-form-done h3 { margin: 0 0 6px; font-size: clamp(16px, 2.6vh, 20px); }
 .lp-form-done p { margin: 0; font-size: var(--lp-body); color: var(--ink-2); }
 
 .lp-contact-info {
@@ -1607,4 +1662,12 @@ html.a11y-contrast .lp-hero-pulse { display: none; }
   color: var(--ink);
   font-weight: 700;
   white-space: nowrap;
+}
+
+/* מתחת ל-350 אין מקום גם לשם שליד הסמל: נשאר הסמל לבדו */
+@media (max-width: 349px) {
+  .lp-brand {
+    font-size: 0;
+    gap: 0;
+  }
 }
