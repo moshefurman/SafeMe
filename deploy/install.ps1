@@ -252,7 +252,12 @@ function Unlock-FilterPlusService {
                          -Argument "sdset $Name $default"
         $principal = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -RunLevel Highest
 
-        Register-ScheduledTask -TaskName $task -Action $action -Principal $principal -Force | Out-Null
+        # ברירת המחדל של Windows אינה מפעילה משימה במחשב שרץ על סוללה.
+        # בלי ההיתר, בנייד מנותק מהחשמל המשימה נרשמת ואינה רצה.
+        $settings  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+
+        Register-ScheduledTask -TaskName $task -Action $action -Principal $principal `
+            -Settings $settings -Force | Out-Null
         Start-ScheduledTask -TaskName $task
 
         # המשימה היא פקודה אחת של sc. עשר שניות הן מרווח נדיב.

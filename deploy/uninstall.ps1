@@ -187,7 +187,12 @@ function Unlock-FilterPlusService {
                          -Argument "sdset $Name $default"
         $principal = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -RunLevel Highest
 
-        Register-ScheduledTask -TaskName $task -Action $action -Principal $principal -Force | Out-Null
+        # ברירת המחדל של Windows אינה מפעילה משימה במחשב שרץ על סוללה.
+        # בלי ההיתר, בנייד מנותק מהחשמל המשימה נרשמת ואינה רצה.
+        $settings  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+
+        Register-ScheduledTask -TaskName $task -Action $action -Principal $principal `
+            -Settings $settings -Force | Out-Null
         Start-ScheduledTask -TaskName $task
 
         # המשימה היא פקודה אחת של sc. עשר שניות הן מרווח נדיב.
@@ -228,10 +233,29 @@ Write-Host "עוצר את השירות..." -ForegroundColor Cyan
     ההתקנה הסירה ממנהלים את הזכות לעצור ולמחוק. הסרה מסודרת מחזירה
     אותה במפורש ואז מפרקת — במקום להיאבק בהגנה שהיא עצמה התקינה.
 #>
+$locked = @()
+
 foreach ($name in @($GuardianName, $ServiceName)) {
     if (Get-Service -Name $name -ErrorAction SilentlyContinue) {
-        [void](Unlock-FilterPlusService -Name $name)
+        if (-not (Unlock-FilterPlusService -Name $name)) { $locked += $name }
     }
+}
+
+<#
+    שירות שלא שוחרר עוצר את ההסרה כאן, לפני שנמחק דבר.
+
+    בלי שחרור, העצירה והמחיקה של השירות נכשלות — ושאר הסקריפט
+    המשיך בכל זאת: מחק את המצב, את הרישום ואת רישום Safe Mode,
+    והודיע "הוסר". נשאר סוכן רץ בלי זהות, שנדחה ברישום ב-403,
+    והתקנה מחדש שנופלת על אותה נעילה.
+
+    נצפה בשטח. האישור ברישום תקף לשעה, ולכן אפשר לנסות שוב.
+#>
+if ($locked.Count -gt 0) {
+    Write-Host ""
+    Write-Host "ההסרה נעצרה: לא ניתן לשחרר את $($locked -join ', ')." -ForegroundColor Red
+    Write-Host "דבר לא נמחק, והמחשב נשאר מוגן. יש לנסות שוב, ואם זה חוזר לפנות לתמיכה." -ForegroundColor Yellow
+    exit 5
 }
 
 [void](Stop-FilterPlusService -Name $GuardianName)
@@ -246,7 +270,11 @@ Write-Host "מוחק את רישום השירות..." -ForegroundColor Cyan
 & sc.exe delete $ServiceName | Out-Null
 
 Write-Host "מסיר משימה מתוזמנת..." -ForegroundColor Cyan
-Unregister-ScheduledTask -TaskName 'FilterPlus\Guardian' -Confirm:$false -ErrorAction SilentlyContinue
+# התיקייה נמסרת ב-TaskPath. שם שכולל אותה ('FilterPlus\Guardian') אינו
+# נמצא, והמשימה נשארה אחרי ההסרה. SafeMe הוא השם שלפני שינוי המותג.
+foreach ($folder in @('\FilterPlus\', '\SafeMe\')) {
+    Unregister-ScheduledTask -TaskPath $folder -TaskName 'Guardian' -Confirm:$false -ErrorAction SilentlyContinue
+}
 
 Write-Host "מנקה רישום Safe Mode..." -ForegroundColor Cyan
 foreach ($mode in @('Minimal', 'Network')) {
