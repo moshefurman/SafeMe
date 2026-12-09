@@ -20,10 +20,18 @@ import { Logo } from "../components/Logo";
 export function PasswordReset({
   token,
   onDone,
+  onChanged,
+  backLabel,
 }: {
   /** קיים כשהגענו מקישור במייל. null במסך הבקשה. */
   token: string | null;
   onDone: () => void;
+
+  /** הסיסמה הוחלפה. מי שהיה מחובר כבר אינו מחובר. */
+  onChanged?: () => void;
+
+  /** כיתוב כפתור החזרה, כשהוא אינו מוביל להתחברות. */
+  backLabel?: string | undefined;
 }): JSX.Element {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -59,6 +67,7 @@ export function PasswordReset({
         "/api/portal/v1/auth/password/reset", { token, password });
 
       setNote(r.note);
+      onChanged?.();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "האיפוס נכשל");
     } finally {
@@ -72,7 +81,12 @@ export function PasswordReset({
   return (
     <div className="auth-wrap" id="main" role="main" tabIndex={-1}>
       <div className="auth-card">
-        <button className="auth-back" onClick={onDone}>← חזרה להתחברות</button>
+        {/* אחרי ההחלפה אין עוד לאן לחזור מלבד ההתחברות, והכפתור למטה מוביל אליה. */}
+        {note === null && (
+          <button className="auth-back" onClick={onDone}>
+            {backLabel ?? "← חזרה להתחברות"}
+          </button>
+        )}
 
         <Logo size={40} />
 
