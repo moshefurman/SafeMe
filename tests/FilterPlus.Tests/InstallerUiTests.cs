@@ -115,7 +115,8 @@ public class InstallerUiTests
             // הכשל שהבדיקה מחפשת הוא קריסה ב-InitializeComponent.
             // אם הגענו לכאן, ה-XAML נטען וכל ה-StaticResource נפתרו.
             Assert.Equal(1, window.ExitCode);
-            Assert.Equal("התקנת FilterPlus", window.Title);
+            // השם המוצג הוא Filter+, עם סימן כיוון אחריו כדי שהפלוס לא יקפוץ לצד השני.
+            Assert.Equal("התקנת Filter+\u200E", window.Title);
 
             // RTL אינו קישוט: חלון עברי בפריסה שמאלית נראה שבור,
             // וזה הרושם הראשון של המוצר.

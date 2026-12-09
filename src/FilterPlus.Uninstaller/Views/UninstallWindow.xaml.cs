@@ -82,6 +82,16 @@ public partial class UninstallWindow : Window
             ChallengeBox.Text = result.Challenge;
             CopyButton.IsEnabled = true;
 
+            /*
+             * מרגע שיש קוד על המסך, הכפתור יוצר קוד אחר.
+             *
+             * הקוד מופק מעצמו בפתיחת המסך, ולכן "הצג קוד זיהוי" עמד
+             * ליד קוד שכבר מוצג והזמין לחיצה שלא עושה את מה שכתוב
+             * עליה. הנוסח המקורי נשאר רק כשאין קוד: מסך נעול, או
+             * הפקה שנכשלה.
+             */
+            GenerateButton.Content = "יצירת קוד חדש";
+
             // קוד חדש לא נשלח עדיין, גם אם הקודם נשלח.
             SendButton.Content = "שלח לתמיכה";
             SendButton.IsEnabled = true;
