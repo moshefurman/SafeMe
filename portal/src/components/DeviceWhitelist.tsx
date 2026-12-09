@@ -105,6 +105,9 @@ const LEARN_CAP_MINUTES = 120;
 /** בזמן למידה הרשימה מתרעננת לבד, כדי שההורה יראה אותה מתמלאת. */
 const REFRESH_MS = 15_000;
 
+/** מחוץ ללמידה הרענון איטי יותר: הוא מביא רק בקשות חדשות מדף החסימה. */
+const IDLE_REFRESH_MS = 30_000;
+
 /** מתחת לזה הרשימה נראית כולה, ושדה חיפוש רק מוסיף רעש. */
 const SEARCH_FROM = 8;
 
@@ -226,6 +229,26 @@ export function DeviceWhitelist({ deviceId }: { deviceId: string }): JSX.Element
       window.clearInterval(timer);
       void load(true);
     };
+  }, [learning, load]);
+
+  /*
+   * רענון שקט גם מחוץ ללמידה.
+   *
+   * בקשה מדף החסימה מגיעה עם הפעימה של המחשב, דקות אחרי שהמסך כבר
+   * פתוח. בלי הרענון היא הופיעה רק אחרי פעולה שטוענת את המסך מחדש,
+   * ולכן מי שחיכה לכמה בקשות ראה אחת, והבאה "הגיעה" רק כשאישר או
+   * דחה את הראשונה.
+   *
+   * רק כשהלשונית גלויה: מסך שנשכח פתוח אינו צריך לשאול את השרת.
+   */
+  useEffect(() => {
+    if (learning) return;
+
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void load(true);
+    }, IDLE_REFRESH_MS);
+
+    return () => window.clearInterval(timer);
   }, [learning, load]);
 
   /** עוטף פעולה: נעילת הכפתורים, ניקוי הודעות, טעינה מחדש, ושגיאה. */
