@@ -123,7 +123,10 @@ async function deliverForTenant(
     // סוג לא מוכר — נשאר משורה ישנה או מקוד עתידי. לא נוגעים.
     if (!info) continue;
 
-    const decision = decideDelivery(context.settings, info.setting, hour);
+    // סוג בלי הגדרה יוצא תמיד. מגיע לכאן רק אחרי שליחה שנכשלה.
+    const decision = info.setting === null
+      ? { send: "now" as const }
+      : decideDelivery(context.settings, info.setting, hour);
 
     if (decision.send === "never") {
       dropped.push(row.id);

@@ -150,7 +150,8 @@ export function Overview({
 
                 return (
                   <li key={a.id}>
-                    {a.device_id ? (
+                    {/* מחשב שהוסר אינו ברשימה, ואין מסך לפתוח לו. */}
+                    {a.device_id && a.kind !== "device.uninstalled" ? (
                       <button className="link" onClick={() => onOpenDevice(a.device_id!)}>{name}</button>
                     ) : (
                       <span>{name}</span>

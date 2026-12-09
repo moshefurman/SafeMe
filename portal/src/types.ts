@@ -139,6 +139,7 @@ export const ALERT_LABEL: Record<string, { label: string; bad: boolean }> = {
   "device.unfiltered": { label: "מחובר בלי סינון", bad: true },
   "device.tamper": { label: "חשד לחבלה", bad: true },
   "device.lockout": { label: "הגלישה חסומה", bad: false },
+  "device.uninstalled": { label: "התוכנה הוסרה", bad: true },
 };
 
 export interface TimelineEntry {

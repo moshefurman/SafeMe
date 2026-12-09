@@ -70,11 +70,17 @@ export function History({
               {alerts.map((a) => {
                 const info = ALERT_LABEL[a.kind] ?? { label: a.kind, bad: true };
 
+                /*
+                 * מחשב שהוסר אינו ברשימה, ואין לו היסטוריה לפתוח.
+                 * שורה שנלחצת ומציגה מחשב אחר גרועה משורה שאינה נלחצת.
+                 */
+                const target = devices.some((d) => d.id === a.device_id) ? a.device_id : undefined;
+
                 return (
                   <tr
                     key={a.id}
-                    onClick={a.device_id ? () => onDevice(a.device_id!) : undefined}
-                    style={a.device_id ? undefined : { cursor: "default" }}
+                    onClick={target ? () => onDevice(target) : undefined}
+                    style={target ? undefined : { cursor: "default" }}
                   >
                     <td>
                       <div className="device-name">
@@ -88,7 +94,7 @@ export function History({
                       {new Date(a.first_seen_at).toLocaleString("he-IL", { dateStyle: "short", timeStyle: "short" })}
                     </td>
                     <td style={{ textAlign: "left" }}>
-                      {a.device_id && <span className="muted small">להיסטוריה של המחשב ↓</span>}
+                      {target && <span className="muted small">להיסטוריה של המחשב ↓</span>}
                     </td>
                   </tr>
                 );

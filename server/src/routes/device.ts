@@ -16,7 +16,15 @@ import {
   normalizeObserved,
 } from "../policy/whitelist.ts";
 import { trackNetwork } from "../network/track.ts";
-import { deviceName, loadContext, raiseAlert, resolveAlert, sendToAll, type Notify } from "../notify/alerts.ts";
+import {
+  closeAlertsOfRemovedDevice,
+  deviceName,
+  loadContext,
+  raiseAlert,
+  resolveAlert,
+  sendToAll,
+  type Notify,
+} from "../notify/alerts.ts";
 import { buildUpdateOffer } from "../updates/offer.ts";
 import { isAtLeastAsStrict, type PolicyFloor } from "../policy/floor.ts";
 import { hwidHashHex, parseChallenge, type UninstallChallenge } from "../crypto/challenge.ts";
@@ -1400,13 +1408,28 @@ export async function registerDeviceRoutes(
        *
        * פעימה היא הוכחה שהסוכן חי. אין מצב שבו נכון להסתיר אותו.
        */
+      /*
+       * לא ברבע השעה שאחרי דיווח ההסרה.
+       *
+       * הסוכן מדווח על ההסרה וממשיך לרוץ עוד כמה שניות, עד שהסקריפט
+       * מוחק אותו. פעימה שיצאה בחלון הזה החזירה את המחשב לרשימה רגע
+       * אחרי שסומן, ומאותו רגע הוא היה מחשב פעיל שהפסיק לדווח: בלוח
+       * הופיע "הפסיק לדווח" במקום הסרה.
+       *
+       * מחיקה שנכשלה ממשיכה לדווח גם אחרי רבע שעה, ואז היא חוזרת.
+       */
       const revived = await tx.query(
         `UPDATE devices SET status = 'active', uninstalled_at = NULL
-          WHERE id = $1 AND status = 'uninstalled'`,
+          WHERE id = $1 AND status = 'uninstalled'
+            AND (uninstalled_at IS NULL OR uninstalled_at < now() - interval '15 minutes')`,
         [device.deviceId],
       );
 
       if (revived.rowCount) {
+        // המחשב חי, ולכן ההתראה על הסרתו אינה נכונה עוד.
+        await resolveAlert(tx, notify, {
+          deviceId: device.deviceId, kind: "device.uninstalled", notice: false });
+
         request.log.warn(
           { device: device.deviceId },
           "מחשב שסומן כמוסר ממשיך לדווח. הוחזר לרשימה.",
@@ -1976,7 +1999,29 @@ export async function registerDeviceRoutes(
         [device.deviceId],
       );
 
-      return r.rows[0] ?? null;
+      const row = r.rows[0] ?? null;
+
+      if (row !== null) {
+        /*
+         * התראה על ההסרה, בלוח ובדואר.
+         *
+         * עד כאן ההסרה רק סימנה שורה. המחשב ירד מהרשימה בשקט, ומה
+         * שנשאר בלוח היו ההתראות הישנות שלו, שכבר לא יכלו להיסגר.
+         * מי שלא עקב אחרי רשימת המחשבים לא ידע שמחשב הפסיק להיות
+         * מוגן, וזה הדבר האחד שהלוח קיים כדי לומר.
+         *
+         * רק בסימון הראשון: דיווח חוזר אינו הסרה נוספת.
+         */
+        await closeAlertsOfRemovedDevice(tx, device.deviceId);
+
+        await raiseAlert(tx, notify, {
+          deviceId: device.deviceId,
+          kind: "device.uninstalled",
+          detail: "Filter+‎ הוסר מהמחשב בקוד הסרה תקף. המחשב אינו מסונן עוד.",
+        });
+      }
+
+      return row;
     });
 
     request.log.warn(

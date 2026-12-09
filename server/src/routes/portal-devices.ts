@@ -14,6 +14,7 @@ import { hashEnrollToken } from "../auth/device-token.ts";
 import type { Config } from "../config.ts";
 import type { ActiveSession } from "../auth/session.ts";
 import { fileNameForToken } from "../installer/filename.ts";
+import { closeAlertsOfRemovedDevice } from "../notify/alerts.ts";
 import { readMailSettings } from "../notify/live-mailer.ts";
 import type { Mailer } from "../notify/mailer.ts";
 
@@ -642,6 +643,15 @@ export async function registerPortalDeviceRoutes(
         RETURNING machine_name, hwid`,
           [request.params.id],
         );
+
+        /*
+         * ההתראות הפתוחות של המחשב נסגרות איתו.
+         *
+         * אין כאן התראה על ההסרה: בעל החשבון הוא שהסיר, מהמסך הזה.
+         * מה שכן נעשה הוא לא להשאיר בלוח "הפסיק לדווח" על מחשב
+         * שכבר אינו בחשבון.
+         */
+        if (r.rows[0]) await closeAlertsOfRemovedDevice(tx, request.params.id);
 
         return r.rows[0] ?? null;
       });
@@ -1286,6 +1296,11 @@ export async function registerPortalDeviceRoutes(
            FROM alerts a
            JOIN devices d ON d.id = a.device_id
            WHERE a.state <> 'resolved'
+             -- Alerts of a removed device are stale, apart from the removal itself,
+             -- which stays on the board for thirty days.
+             AND (a.kind = 'device.uninstalled'
+                    AND a.first_seen_at > now() - interval '30 days'
+                  OR a.kind <> 'device.uninstalled' AND d.status <> 'uninstalled')
            ORDER BY a.first_seen_at DESC LIMIT 100`,
         );
 

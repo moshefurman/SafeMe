@@ -37,11 +37,18 @@ export type AlertKind =
   | "device.unfiltered"
   | "device.tamper"
   | "device.lockout"
+  | "device.uninstalled"
   | "network.new";
 
 export interface KindInfo {
-  /** העמודה בהגדרות ההתראה שקובעת את הערוץ. */
-  setting: SettingKind;
+  /**
+   * העמודה בהגדרות ההתראה שקובעת את הערוץ.
+   *
+   * null פירושו שההתראה יוצאת תמיד ומיד, בלי תלות בהגדרות ובשעות
+   * השקט. כך רק להסרת התוכנה: זה הרגע שבו המחשב מפסיק להיות מוגן,
+   * ואין הגדרה שנכון שתשתיק אותו.
+   */
+  setting: SettingKind | null;
   lifecycle: "condition" | "event";
   /** מה קרה, לנושא ולסיכום. */
   headline: string;
@@ -94,6 +101,23 @@ export const KINDS: Record<AlertKind, KindInfo> = {
       headline: "שוחרר מנעילה",
       detail: "המחשב שוחרר מנעילה והגלישה בו חזרה לפעול.",
     },
+  },
+  "device.uninstalled": {
+    setting: null,
+    /*
+     * מצב ולא אירוע, כדי שיישאר בלוח ההתראות.
+     *
+     * אירוע נסגר ברגע שנפתח, ולכן לא היה מופיע בלוח כלל: מי שנכנס
+     * למרכז הניהול יום אחרי ההסרה לא היה רואה שהיא קרתה. ההתראה
+     * נסגרת כשהמחשב חוזר לדווח, כלומר כשהתוכנה הותקנה בו שוב.
+     */
+    lifecycle: "condition",
+    headline: "התוכנה הוסרה",
+    explanation: [
+      "Filter+‎ הוסר מהמחשב בקוד הסרה תקף. המחשב אינו מסונן ואינו מדווח עוד,",
+      "והוא ירד מרשימת המחשבים בחשבון.",
+      "אם ההסרה לא נעשתה על דעתך, כדאי להחליף את סיסמת החשבון ולפנות אלינו.",
+    ],
   },
   "network.new": {
     setting: "on_new_network",
@@ -210,7 +234,9 @@ async function deliver(
 
   if (context === null) return "none";
 
-  const decision = decideDelivery(context.settings, info.setting, localHour(now));
+  const decision = info.setting === null
+    ? { send: "now" as const }
+    : decideDelivery(context.settings, info.setting, localHour(now));
 
   if (decision.send === "never") return "off";
 
@@ -310,7 +336,7 @@ export async function resolveAlert(
    * מצדיקה "נגמר" על דבר שההורה לא שמע שהתחיל. הסיכום יגיד את
    * שניהם יחד.
    */
-  if (input.notice && notify && info.resolved && row.notify_count > 0) {
+  if (input.notice && notify && info.resolved && info.setting !== null && row.notify_count > 0) {
     const context = await loadContext(tx, row.tenant_id);
 
     if (context !== null) {
@@ -410,6 +436,25 @@ export async function loadContext(
     lastDigestAt: row.last_digest_at,
     recipients: recipientsFor(row.primary_email, row.extras ?? []),
   };
+}
+
+/**
+ * סוגר את כל ההתראות הפתוחות של מחשב שהוסר, מלבד ההתראה על ההסרה.
+ *
+ * "הפסיק לדווח" או "מחובר בלי סינון" על מחשב שהתוכנה כבר אינה בו
+ * אינם מצב שיחזור לתקין, ולכן הם לא היו נסגרים לעולם. הם נשארו
+ * בלוח כאילו משהו עדיין דורש טיפול.
+ */
+export async function closeAlertsOfRemovedDevice(
+  tx: TxClient,
+  deviceId: string,
+  now: Date = new Date(),
+): Promise<void> {
+  await tx.query(
+    `UPDATE alerts SET state = 'resolved', resolved_at = $2, deferred = false
+      WHERE device_id = $1 AND state <> 'resolved' AND kind <> 'device.uninstalled'`,
+    [deviceId, now],
+  );
 }
 
 export async function deviceName(tx: TxClient, deviceId: string): Promise<string> {
