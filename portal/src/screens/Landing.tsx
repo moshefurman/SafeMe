@@ -473,28 +473,30 @@ export function Landing({
           <HeroPulse />
 
           <div className="lp-inner lp-open">
-            {/*
-              * הלוגו מעל הכותרת. הכותרת אומרת מה המוצר עושה, והשם,
-              * באנגלית ובעברית, נמצא כאן כטקסט ולא כתמונה.
-              */}
-            <p className="lp-hero-logo">
-              <img src="/logo-mark.svg" alt="" aria-hidden="true" width={72} height={72} />
-              <span className="lp-hero-word">
-                <b>Filter+</b>
-                <span lang="he">פילטר פלוס</span>
-              </span>
-            </p>
+            <div className="lp-hero-head">
+              {/*
+                * הלוגו מעל הכותרת. הכותרת אומרת מה המוצר עושה, והשם,
+                * באנגלית ובעברית, נמצא כאן כטקסט ולא כתמונה.
+                */}
+              <p className="lp-hero-logo">
+                <img src="/logo-mark.svg" alt="" aria-hidden="true" width={72} height={72} />
+                <span className="lp-hero-word">
+                  <b>Filter+</b>
+                  <span lang="he">פילטר פלוס</span>
+                </span>
+              </p>
 
-            {/*
-              * שתי שורות נפרדות ולא <br> בתוך כותרת אחת: שבירה ידנית
-              * בעברית מייצרת שורה יתומה ברוחבי מסך מסוימים.
-              */}
-            <h1 className="lp-h1">
-              <span className="lp-h1-line">סינון אינטרנט למחשבי Windows</span>{" "}
-              <span className="lp-h1-line">
-                <em>הגנה מתקדמת בכל סביבת גלישה</em>
-              </span>
-            </h1>
+              {/*
+                * שתי שורות נפרדות ולא <br> בתוך כותרת אחת: שבירה ידנית
+                * בעברית מייצרת שורה יתומה ברוחבי מסך מסוימים.
+                */}
+              <h1 className="lp-h1">
+                <span className="lp-h1-line">סינון אינטרנט למחשבי Windows</span>{" "}
+                <span className="lp-h1-line">
+                  <em>הגנה מתקדמת בכל סביבת גלישה</em>
+                </span>
+              </h1>
+            </div>
 
             <div className="lp-open-grid">
               <article className="lp-open-card">

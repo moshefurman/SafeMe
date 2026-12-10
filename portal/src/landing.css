@@ -399,16 +399,26 @@
  * הכיוון קבוע משמאל לימין, כמו בלוגו, גם בדף שכולו מימין לשמאל.
  * הגדלים נגזרים מגובה המסך, כדי שהלוח יישאר במסך אחד.
  */
+.lp-hero-head {
+  display: inline-block;
+  max-width: 100%;
+}
+
+/*
+ * הלוגו יושב מעל הקצה הימני של הכותרת ולא במרכז: המעטפת ברוחב
+ * הכותרת עצמה, והלוגו נצמד לתחילת השורה.
+ */
 .lp-hero-logo {
-  display: inline-flex;
+  display: flex;
+  width: fit-content;
   align-items: center;
-  gap: clamp(9px, 1.5vh, 15px);
+  gap: clamp(7px, 1.1vh, 11px);
   direction: ltr;
-  margin: 0 0 clamp(8px, 2vh, 20px);
+  margin: 0 0 clamp(6px, 1.5vh, 14px);
 }
 
 .lp-hero-logo img {
-  width: clamp(40px, 7.4vh, 68px);
+  width: clamp(30px, 5vh, 46px);
   height: auto;
   border-radius: 20%;
   box-shadow: 0 0 0 1px rgba(114, 211, 218, 0.28), 0 10px 28px rgba(2, 16, 34, 0.6);
@@ -422,7 +432,7 @@
 }
 
 .lp-hero-word b {
-  font-size: clamp(24px, 4.6vh, 42px);
+  font-size: clamp(18px, 3.1vh, 28px);
   font-weight: 800;
   letter-spacing: -0.02em;
   color: #d3f6fb;
@@ -433,8 +443,8 @@
 }
 
 .lp-hero-word span {
-  margin-top: 0.5em;
-  font-size: clamp(10.5px, 1.6vh, 14px);
+  margin-top: 0.45em;
+  font-size: clamp(9px, 1.15vh, 10.5px);
   font-weight: 500;
   letter-spacing: 0.3em;
   color: #72d3da;
