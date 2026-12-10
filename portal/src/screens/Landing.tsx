@@ -478,10 +478,9 @@ export function Landing({
               * בעברית מייצרת שורה יתומה ברוחבי מסך מסוימים.
               */}
             <h1 className="lp-h1">
-              <span className="lp-h1-line">Filter+‎ (פילטר פלוס):</span>{" "}
               <span className="lp-h1-line">סינון אינטרנט למחשבי Windows</span>{" "}
               <span className="lp-h1-line">
-                <em>במשרד, בארגון ובבית</em>
+                <em>הגנה מתקדמת בכל סביבת גלישה</em>
               </span>
             </h1>
 
