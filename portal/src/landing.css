@@ -405,48 +405,15 @@
 }
 
 /*
- * הלוגו יושב מעל הקצה הימני של הכותרת ולא במרכז: המעטפת ברוחב
- * הכותרת עצמה, והלוגו נצמד לתחילת השורה.
+ * שם המוצר יושב מעל הקצה הימני של הכותרת ולא במרכז: המעטפת ברוחב
+ * הכותרת עצמה, והשם נצמד לתחילת השורה.
  */
-.lp-hero-logo {
-  display: flex;
+.lp-hero-name {
   width: fit-content;
-  align-items: center;
-  gap: clamp(7px, 1.1vh, 11px);
-  direction: ltr;
-  margin: 0 0 clamp(6px, 1.5vh, 14px);
-}
-
-.lp-hero-logo img {
-  width: clamp(30px, 5vh, 46px);
-  height: auto;
-  border-radius: 20%;
-  box-shadow: 0 0 0 1px rgba(114, 211, 218, 0.28), 0 10px 28px rgba(2, 16, 34, 0.6);
-}
-
-.lp-hero-word {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  margin: 0 0 clamp(4px, 1vh, 10px);
+  font-size: clamp(15px, 2.5vh, 21px);
+  font-weight: 700;
   line-height: 1;
-}
-
-.lp-hero-word b {
-  font-size: clamp(18px, 3.1vh, 28px);
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: #d3f6fb;
-  background: linear-gradient(#edfcfd, #b9f1f9);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-.lp-hero-word span {
-  margin-top: 0.45em;
-  font-size: clamp(9px, 1.15vh, 10.5px);
-  font-weight: 500;
-  letter-spacing: 0.3em;
   color: #72d3da;
 }
 

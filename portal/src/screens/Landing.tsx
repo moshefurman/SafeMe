@@ -475,16 +475,10 @@ export function Landing({
           <div className="lp-inner lp-open">
             <div className="lp-hero-head">
               {/*
-                * הלוגו מעל הכותרת. הכותרת אומרת מה המוצר עושה, והשם,
-                * באנגלית ובעברית, נמצא כאן כטקסט ולא כתמונה.
+                * שם המוצר בעברית, קטן, מעל הקצה הימני של הכותרת. הלוגו
+                * עצמו נמצא בסרגל שמעל, ושניים באותו מסך היו כפילות.
                 */}
-              <p className="lp-hero-logo">
-                <img src="/logo-mark.svg" alt="" aria-hidden="true" width={72} height={72} />
-                <span className="lp-hero-word">
-                  <b>Filter+</b>
-                  <span lang="he">פילטר פלוס</span>
-                </span>
-              </p>
+              <p className="lp-hero-name">פילטר פלוס</p>
 
               {/*
                 * שתי שורות נפרדות ולא <br> בתוך כותרת אחת: שבירה ידנית
