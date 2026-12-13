@@ -6,6 +6,11 @@ import { ActiveLinks } from "./ActiveLinks";
 /**
  * הוספת מחשב.
  *
+ * המסך פותח בשאלה אחת: איפה המחשב. אם הוא המחשב שמולו יושבים,
+ * קובץ ההתקנה יורד מיד. אם הוא מחשב אחר, קישור להורדה נשלח אליו
+ * בדוא"ל, או מועתק ונשלח בדרך אחרת. שלוש הדרכים יוצרות אותו קישור
+ * בדיוק; ההבדל הוא רק לאן הוא הולך.
+ *
  * כל מה שההורה צריך לעשות הוא להוריד קובץ ולהריץ אותו. אין קוד
  * להקליד ואין הגדרה למלא — האסימון יושב בשם הקובץ, והמתקין קורא
  * אותו משם.
@@ -23,45 +28,64 @@ interface Issued {
   downloadPath: string;
   expiresAt: string;
   maxUses: number;
+  emailedTo?: string | null;
+  emailFailed?: boolean;
 }
 
+/**
+ * איך הקישור נוצר, וזה מה שקובע מה מוצג אחריו.
+ *
+ * here: המחשב שמולו יושבים. הקובץ יורד מיד.
+ * mail: מחשב אחר, והקישור נשלח אליו בדוא"ל.
+ * link: מחשב אחר, והמשתמש שולח את הקישור בעצמו.
+ */
+type Way = "here" | "mail" | "link";
+
 export function AddDevice(): JSX.Element {
-  const [issued, setIssued] = useState<Issued | null>(null);
+  const [issued, setIssued] = useState<(Issued & { way: Way }) | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<Way | null>(null);
+  const [email, setEmail] = useState("");
   const [copied, setCopied] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
 
-  const issue = useCallback(async () => {
-    setBusy(true);
+  const issue = useCallback(async (way: Way, emailTo?: string) => {
+    setBusy(way);
     setError(null);
 
     try {
       const created = await api.post<Issued>("/api/portal/v1/enroll-tokens", {
         maxUses: 3,
         expiresInDays: 30,
+        ...(way === "mail" ? { emailTo } : {}),
       });
 
-      setIssued(created);
+      setIssued({ ...created, way });
 
       /*
-       * הקובץ יורד מיד, באותה לחיצה.
+       * במחשב הזה הקובץ יורד מיד, באותה לחיצה.
        *
        * קודם היו שתי פעולות: "הכן מתקין", ואחריה "הורדת המתקין". השנייה
        * לא הוסיפה החלטה, רק לחיצה. הקישור נשאר במסך למי שההורדה לא
        * התחילה אצלו, או שרוצה להוריד שוב.
+       *
+       * למחשב אחר הקובץ אינו יורד: הוא היה נוחת במחשב הלא נכון.
        */
-      const link = document.createElement("a");
+      if (way === "here") {
+        const link = document.createElement("a");
 
-      link.href = created.downloadPath;
-      link.download = created.fileName;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
+        link.href = created.downloadPath;
+        link.download = created.fileName;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      }
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "יצירת קובץ ההתקנה נכשלה");
+      setError(e instanceof ApiError
+        ? e.message
+        : way === "here" ? "יצירת קובץ ההתקנה נכשלה" : "יצירת הקישור נכשלה");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }, []);
 
@@ -105,6 +129,14 @@ export function AddDevice(): JSX.Element {
     ? ""
     : new URL(issued.downloadPath, window.location.origin).toString();
 
+  const startOver = () => {
+    setIssued(null);
+    setError(null);
+    setCopied(false);
+  };
+
+  const sent = issued !== null && issued.way === "mail" && !issued.emailFailed;
+
   return (
     <section className="add-device">
       <h3>הוספת מחשב</h3>
@@ -113,63 +145,164 @@ export function AddDevice(): JSX.Element {
 
       {issued === null ? (
         <>
-          <p className="muted small">
-            יוצרים כאן קובץ התקנה שכבר מקושר לחשבון שלך. הקובץ יורד מיד, ומריצים
-            אותו על המחשב שרוצים להגן עליו. אין מה להקליד בהתקנה.
-          </p>
+          {/*
+            שאלה אחת, ושתי תשובות.
 
-          <button className="primary" disabled={busy} onClick={() => void issue()}>
-            {busy ? "יוצר…" : "צור קובץ התקנה"}
-          </button>
+            הגרסה הקודמת פתחה בכפתור "צור קובץ התקנה", והקישור למחשב
+            אחר הופיע רק אחריו, בתוך סעיף סגור. מי שרצה להוסיף מחשב
+            שאינו מולו לא ידע שהכפתור הזה הוא גם הדרך שלו, וקיבל הורדה
+            שלא ביקש. עכשיו בוחרים קודם איפה המחשב, וכל תשובה מובילה
+            לפעולה אחת.
+          */}
+          <p className="add-ask">על איזה מחשב מתקינים?</p>
+
+          <div className="add-ways">
+            <div className="add-way">
+              <b>התקנה במחשב הזה</b>
+
+              <span>
+                קובץ ההתקנה יורד לכאן, ומריצים אותו. הוא כבר מקושר לחשבון, ואין
+                מה להקליד בהתקנה.
+              </span>
+
+              <div className="add-act">
+                <button
+                  className="primary"
+                  disabled={busy !== null}
+                  onClick={() => void issue("here")}
+                >
+                  {busy === "here" ? "מוריד…" : "הורדת קובץ ההתקנה"}
+                </button>
+              </div>
+            </div>
+
+            <div className="add-way">
+              <b>התקנה במחשב אחר</b>
+
+              <span>
+                שולחים קישור בדוא"ל. פותחים את ההודעה במחשב שרוצים להוסיף,
+                לוחצים על הקישור, וקובץ ההתקנה יורד שם.
+              </span>
+
+              <form
+                className="add-act add-mail"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (email.trim() !== "") void issue("mail", email.trim());
+                }}
+              >
+                <input
+                  type="email"
+                  dir="ltr"
+                  required
+                  maxLength={254}
+                  autoComplete="email"
+                  placeholder="name@example.com"
+                  aria-label={'כתובת הדוא"ל שאליה יישלח הקישור'}
+                  value={email}
+                  disabled={busy !== null}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+
+                <button className="primary" type="submit" disabled={busy !== null}>
+                  {busy === "mail" ? "שולח…" : "שליחת הקישור"}
+                </button>
+              </form>
+
+              <button
+                className="link muted-link add-alt"
+                disabled={busy !== null}
+                onClick={() => void issue("link")}
+              >
+                {busy === "link" ? "יוצר קישור…" : "או קישור להעתקה, בלי דוא\"ל"}
+              </button>
+            </div>
+          </div>
         </>
       ) : (
         <>
-          {/*
-            שלושה צעדים, ובהם כפתור אחד.
+          {issued.way === "here" ? (
+            <ol className="steps">
+              <li>
+                <b>קובץ ההתקנה יורד עכשיו.</b> אם ההורדה לא התחילה, או שצריך אותו שוב:{" "}
+                <a href={issued.downloadPath} download={issued.fileName}>הורדה חוזרת</a>.
+              </li>
+              <li>
+                <b>מריצים את הקובץ שירד</b> ומאשרים את ההתקנה. המחשב מתחבר לחשבון
+                לבד.
+              </li>
+              <li>
+                <b>המחשב מופיע כאן</b> תוך דקה או שתיים, ומקבל מיד את הגדרות
+                החשבון. נשאר לתת לו כינוי. אם רוצים שיהיו לו הגדרות שונות משל
+                החשבון, אפשר לשייך אותו לקבוצה או לקבוע לו הגדרות משלו.
+              </li>
+            </ol>
+          ) : (
+            <>
+              {sent && (
+                <p className="add-sent">
+                  הקישור נשלח אל <bdi dir="ltr">{issued.emailedTo}</bdi>
+                </p>
+              )}
 
-            הגרסה הקודמת הציגה שלושה כפתורים בשורה: הורדה, העתקת
-            קישור והעתקת קוד, בלי לומר מתי צריך כל אחד. מי שהתקין
-            בפעם הראשונה לא ידע אם עליו להעתיק משהו, והתשובה ברוב
-            המקרים היא שלא. לכן הקישור והקוד ירדו לשני סעיפים
-            סגורים, שכל אחד מהם נקרא בשם המצב שבו הוא נחוץ.
-          */}
-          <ol className="steps">
-            <li>
-              <b>קובץ ההתקנה יורד עכשיו.</b> אם ההורדה לא התחילה, או שצריך אותו שוב:{" "}
-              <a href={issued.downloadPath} download={issued.fileName}>הורדה חוזרת</a>.
-            </li>
-            <li>
-              <b>מריצים את הקובץ שירד</b> ומאשרים את ההתקנה. המחשב מתחבר לחשבון
-              לבד.
-            </li>
-            <li>
-              <b>המחשב מופיע כאן</b> תוך דקה או שתיים, ומקבל מיד את הגדרות
-              החשבון. נשאר לתת לו כינוי. אם רוצים שיהיו לו הגדרות שונות משל
-              החשבון, אפשר לשייך אותו לקבוצה או לקבוע לו הגדרות משלו.
-            </li>
-          </ol>
+              {issued.way === "mail" && issued.emailFailed && (
+                <p className="error">
+                  הקישור נוצר, אבל שליחת הדוא"ל נכשלה. אפשר להעתיק אותו מכאן
+                  ולשלוח בעצמכם.
+                </p>
+              )}
+
+              {!sent && (
+                <>
+                  <a dir="ltr" className="dl-url" href={issued.downloadPath}>{url}</a>
+
+                  <div className="dl-row">
+                    <button className="primary" onClick={() => void copy()}>
+                      {copied ? "הועתק ✓" : "העתקת הקישור"}
+                    </button>
+                  </div>
+                </>
+              )}
+
+              <ol className="steps add-next">
+                <li>
+                  {sent
+                    ? <><b>פותחים את ההודעה במחשב שרוצים להוסיף</b> ולוחצים על הקישור. אם היא לא בתיבה, כדאי לבדוק גם בדואר הזבל.</>
+                    : <><b>שולחים את הקישור למחשב שרוצים להוסיף</b>, בהודעה או בכל דרך אחרת, ופותחים אותו שם.</>}
+                </li>
+                <li>
+                  <b>קובץ ההתקנה יורד שם.</b> מריצים אותו ומאשרים את ההתקנה. המחשב
+                  מתחבר לחשבון לבד.
+                </li>
+                <li>
+                  <b>המחשב מופיע כאן</b> תוך דקה או שתיים, ומקבל מיד את הגדרות
+                  החשבון. נשאר לתת לו כינוי.
+                </li>
+              </ol>
+            </>
+          )}
 
           <p className="muted small dl-note">
             {describeLimits(issued)}
           </p>
 
-          <details className="dl-more">
-            <summary>המחשב שרוצים להגן עליו הוא מחשב אחר?</summary>
+          {sent && (
+            <details className="dl-more">
+              <summary>ההודעה לא הגיעה?</summary>
 
-            <p className="muted small">
-              שולחים אליו את הקישור הזה (בדוא"ל או בהודעה), פותחים אותו שם,
-              והמתקין יורד. הקישור הוא אותו מתקין בדיוק, ואין צורך להעתיק אותו אם
-              מתקינים על המחשב הזה.
-            </p>
+              <p className="muted small">
+                זה אותו קישור שנשלח. אפשר להעתיק אותו ולשלוח בדרך אחרת:
+              </p>
 
-            <a dir="ltr" className="dl-url" href={issued.downloadPath}>{url}</a>
+              <a dir="ltr" className="dl-url" href={issued.downloadPath}>{url}</a>
 
-            <div className="dl-row">
-              <button className="ghost" onClick={() => void copy()}>
-                {copied ? "הועתק ✓" : "העתק קישור"}
-              </button>
-            </div>
-          </details>
+              <div className="dl-row">
+                <button className="ghost" onClick={() => void copy()}>
+                  {copied ? "הועתק ✓" : "העתקת הקישור"}
+                </button>
+              </div>
+            </details>
+          )}
 
           {code !== null && (
             <details className="dl-more">
@@ -185,14 +318,14 @@ export function AddDevice(): JSX.Element {
 
               <div className="dl-row">
                 <button className="ghost" onClick={() => void copyCode()}>
-                  {copiedCode ? "הועתק ✓" : "העתק קוד"}
+                  {copiedCode ? "הועתק ✓" : "העתקת הקוד"}
                 </button>
               </div>
             </details>
           )}
 
-          <button className="link muted-link" onClick={() => setIssued(null)}>
-            צור קובץ התקנה נוסף
+          <button className="link muted-link" onClick={startOver}>
+            הוספת מחשב נוסף
           </button>
         </>
       )}

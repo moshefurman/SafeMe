@@ -16,7 +16,7 @@ import type { ActiveSession } from "../auth/session.ts";
 import { fileNameForToken } from "../installer/filename.ts";
 import { closeAlertsOfRemovedDevice } from "../notify/alerts.ts";
 import { readMailSettings } from "../notify/live-mailer.ts";
-import type { Mailer } from "../notify/mailer.ts";
+import { installLinkMessage, type Mailer } from "../notify/mailer.ts";
 
 /**
  * מסלולי הפורטל: רשימת מחשבים, מצב חי, נעילה, ואסימוני רישום.
@@ -85,7 +85,13 @@ const enrollTokenBody = z.object({
       requireProvider: z.array(z.string().max(64)).max(16).default([]),
     })
     .default({}),
+
+  /** לשלוח את קישור ההורדה לכתובת הזו, למחשב שאינו זה שמולו יושבים. */
+  emailTo: z.string().trim().toLowerCase().email().max(254).optional(),
 });
+
+/** כמה קישורי התקנה משתמש אחד שולח בדוא"ל בשעה. */
+const INSTALL_MAILS_PER_HOUR = 10;
 
 export interface PortalDeviceDeps {
   pool: pg.Pool;
@@ -211,6 +217,7 @@ export async function registerPortalDeviceRoutes(
   const { pool, config, looseningSigner, mailer } = deps;
 
   const supportSent: { at: number; user: string }[] = [];
+  const installMailsSent: { at: number; user: string }[] = [];
   const guards = createGuards(pool, config);
 
   const base = [guards.requireSession, guards.requirePlatformMfa];
@@ -546,13 +553,44 @@ export async function registerPortalDeviceRoutes(
       const session = request.portal!.session;
       const parsed = enrollTokenBody.safeParse(request.body ?? {});
 
-      if (!parsed.success) return reply.code(400).send({ error: "בקשה לא תקינה" });
+      if (!parsed.success) {
+        const badEmail = parsed.error.issues.some((i) => i.path[0] === "emailTo");
+
+        return reply.code(400).send({
+          error: badEmail ? "כתובת הדוא\"ל אינה תקינה" : "בקשה לא תקינה",
+        });
+      }
 
       const tenantId = session.user.tenantId
         ?? (request.body as { tenantId?: string } | undefined)?.tenantId;
 
       if (!tenantId) {
         return reply.code(400).send({ error: "יש לציין דייר עבור אסימון הרישום" });
+      }
+
+      const emailTo = parsed.data.emailTo ?? null;
+
+      /*
+       * המגבלה נבדקת לפני שהקישור נוצר, ולא אחריו.
+       *
+       * ההודעה יוצאת לכתובת שהמשתמש הקליד, ולכן בלי תקרה המסלול הזה
+       * היה דרך לשלוח דואר בשמנו לכל כתובת. ובדיקה אחרי היצירה הייתה
+       * משאירה קישור חי שאיש לא קיבל.
+       */
+      if (emailTo !== null) {
+        const now = Date.now();
+
+        while (installMailsSent.length > 0 && now - installMailsSent[0]!.at > 60 * 60 * 1000) {
+          installMailsSent.shift();
+        }
+
+        if (installMailsSent.filter((s) => s.user === session.user.userId).length >= INSTALL_MAILS_PER_HOUR) {
+          return reply.code(429).send({
+            error: "נשלחו יותר מדי קישורים בשעה האחרונה. אפשר להעתיק את הקישור ולשלוח אותו בעצמכם, או לנסות שוב מאוחר יותר.",
+          });
+        }
+
+        installMailsSent.push({ at: now, user: session.user.userId });
       }
 
       // האסימון הגולמי מוצג פעם אחת בלבד ואינו נשמר בשום מקום
@@ -585,8 +623,37 @@ export async function registerPortalDeviceRoutes(
         action: "enrollToken.created",
         targetId: id,
         tenantId,
-        payload: { profile: parsed.data.installProfile, maxUses: parsed.data.maxUses },
+        payload: {
+          profile: parsed.data.installProfile,
+          maxUses: parsed.data.maxUses,
+          ...(emailTo === null ? {} : { emailedTo: emailTo }),
+        },
       });
+
+      /*
+       * שליחה שנכשלה אינה מבטלת את הקישור.
+       *
+       * הקישור כבר נוצר והוא תקין; מה שלא הצליח הוא רק הדואר. הפורטל
+       * מקבל את הקישור יחד עם ההודעה שהשליחה נכשלה, והמשתמש מעתיק
+       * אותו ושולח בעצמו, במקום להתחיל מחדש.
+       */
+      let emailed = false;
+
+      if (emailTo !== null) {
+        try {
+          await mailer.send(installLinkMessage({
+            to: emailTo,
+            senderEmail: oneLine(session.user.email),
+            url: `${config.PORTAL_URL.replace(/\/+$/, "")}/d/${fileNameForToken(raw)}`,
+            maxUses: parsed.data.maxUses,
+            expiresAt,
+          }));
+
+          emailed = true;
+        } catch (error) {
+          request.log.error({ err: error }, "שליחת קישור התקנה בדוא\"ל נכשלה");
+        }
+      }
 
       /*
        * הקישור נבנה כאן ולא בפורטל.
@@ -603,6 +670,8 @@ export async function registerPortalDeviceRoutes(
         downloadPath: `/d/${fileNameForToken(raw)}`,
         expiresAt: expiresAt.toISOString(),
         maxUses: parsed.data.maxUses,
+        emailedTo: emailed ? emailTo : null,
+        emailFailed: emailTo !== null && !emailed,
         warning: "האסימון מוצג פעם אחת בלבד ואינו ניתן לשחזור",
       });
     },

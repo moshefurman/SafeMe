@@ -352,6 +352,53 @@ export function passwordResetMessage(input: {
   };
 }
 
+/**
+ * קישור להורדת קובץ ההתקנה, למחשב שאינו זה שמולו יושב בעל החשבון.
+ *
+ * הנוסח קבוע, ושום טקסט חופשי של השולח אינו נכנס אליו: ההודעה יוצאת
+ * לכתובת שהשולח הקליד, וטקסט חופשי היה הופך אותה לדרך לשלוח דואר
+ * בשמנו. מה שמזהה את השולח הוא כתובת הכניסה שלו בלבד.
+ */
+export function installLinkMessage(input: {
+  to: string;
+  senderEmail: string;
+  url: string;
+  maxUses: number;
+  expiresAt: Date;
+}): Message {
+  const until = input.expiresAt.toLocaleDateString("he-IL", {
+    timeZone: "Asia/Jerusalem",
+    day: "numeric",
+    month: "long",
+  });
+
+  return {
+    to: input.to,
+    subject: "Filter+‎ · קישור להתקנה על המחשב",
+    body: [
+      "שלום,",
+      "",
+      `הקישור הזה נשלח מהחשבון של ${input.senderEmail} ב-Filter+‎,`,
+      "כדי להוסיף מחשב לחשבון.",
+      "",
+      "פותחים אותו במחשב שרוצים להוסיף:",
+      input.url,
+      "",
+      "קובץ ההתקנה יורד. מריצים אותו ומאשרים, והמחשב מתחבר לחשבון לבד.",
+      "אין מה להקליד בהתקנה.",
+      "",
+      input.maxUses === 1
+        ? `הקישור תקף להתקנה אחת, עד ${until}.`
+        : `הקישור תקף ל-${input.maxUses} התקנות, עד ${until}.`,
+      "",
+      "אם אינך מכיר את הבקשה, אפשר להתעלם מההודעה. כל עוד הקובץ",
+      "לא הורץ, לא קורה דבר.",
+      "",
+      "— Filter+‎",
+    ].join("\n"),
+  };
+}
+
 // ---------------------------------------------------------------- התראות על מחשב
 
 /**

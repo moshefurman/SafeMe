@@ -1344,6 +1344,48 @@ button.ghost {
 .add-device .small { max-width: 62ch; line-height: 1.6; }
 .add-device > button { margin-top: 12px; }
 
+/* השאלה, ושתי התשובות זו לצד זו */
+.add-ask { margin: 0 0 12px; color: var(--ink-2); }
+
+.add-ways {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+}
+
+.add-way {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.add-way > span {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* הפעולה נצמדת לתחתית, כדי ששני הכפתורים יעמדו באותו גובה */
+.add-act {
+  margin-top: auto;
+  padding-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.add-mail input { flex: 1 1 180px; min-width: 0; }
+
+.add-alt { align-self: flex-start; margin-top: 6px; font-size: 13px; }
+
+.add-sent { margin: 0 0 12px; font-weight: 600; }
+.steps.add-next { margin-top: 16px; }
+
 .dl-row {
   display: flex;
   flex-wrap: wrap;
