@@ -639,6 +639,12 @@ public sealed class InstallEngine
     ///
     /// בדיקה בתיקייה ולא הרצת dotnet --list-runtimes: הפקודה תלויה
     /// ב-PATH, שעשוי להיות שונה בהקשר מורם.
+    ///
+    /// הגרסה הראשית חייבת להיות בדיוק זו שהסוכן נבנה מולה. גרסה
+    /// חדשה יותר אינה מספיקה: .NET אינו מריץ יישום של ענף 9 על ענף
+    /// 10 בלי הגדרה מפורשת. הבדיקה הקודמת קיבלה כל גרסה מ-9 ומעלה,
+    /// ולכן במחשב שיש בו רק .NET 10 ההתקנה דילגה על ההורדה, השירות
+    /// לא עלה, וההתקנה נכשלה בקוד 1 בסופה.
     /// </summary>
     public static bool RuntimeInstalled()
     {
@@ -655,7 +661,7 @@ public sealed class InstallEngine
 
                 if (dot > 0
                     && int.TryParse(name[..dot], out var major)
-                    && major >= RequiredMajor)
+                    && major == RequiredMajor)
                 {
                     return true;
                 }
