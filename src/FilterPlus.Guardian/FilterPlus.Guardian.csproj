@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Worker">
   <PropertyGroup>
-    <TargetFramework>net9.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
@@ -16,7 +16,7 @@
     <AssemblyTitle>FilterPlus Guardian</AssemblyTitle>
     <Description>שירות השמירה של FilterPlus — מחזיר את הסוכן אם נעצר</Description>
     <Copyright>FilterPlus</Copyright>
-    <Version>1.1.79</Version>
+    <Version>1.1.80</Version>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="9.0.0" />

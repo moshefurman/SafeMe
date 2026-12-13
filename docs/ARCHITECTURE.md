@@ -34,14 +34,14 @@
 ```
 FilterPlus.sln
 ├── src/
-│   ├── FilterPlus.Core           (net9.0)          — לוגיקה משותפת, ללא תלות ב‑OS
+│   ├── FilterPlus.Core           (net10.0)          — לוגיקה משותפת, ללא תלות ב‑OS
 │   │   ├── Models/            מודלים וחוזי נתונים (DTOs)
 │   │   ├── Policy/            מודל המדיניות הדינמית מהשרת
 │   │   ├── Security/          HWID, Base32, Challenge‑Response, HMAC/RSA
 │   │   ├── Ipc/               חוזי הודעות בין ה‑Service ל‑UI
 │   │   └── Abstractions/      ממשקים (IAuditProbe, IEnforcementEngine, ...)
 │   │
-│   ├── FilterPlus.Service        (net9.0-windows)  — שירות Windows, רץ כ‑SYSTEM
+│   ├── FilterPlus.Service        (net10.0-windows)  — שירות Windows, רץ כ‑SYSTEM
 │   │   ├── Wfp/               עטיפת WFP ב‑P/Invoke + מנהל אכיפה
 │   │   ├── Audit/             גששי בדיקה: Root CA, זהות רשת, HTTP/AI
 │   │   ├── Net/               לקוח HTTP מול שרת הניהול
@@ -50,8 +50,8 @@ FilterPlus.sln
 │   │   ├── State/             אחסון מקומי מוצפן (DPAPI‑Machine)
 │   │   └── Workers/           לולאות רקע (Audit, Heartbeat, Watchdog)
 │   │
-│   ├── FilterPlus.TrayApp        (net9.0-windows, WPF) — אייקון מגש + חלון סטטוס
-│   └── FilterPlus.Uninstaller    (net9.0-windows, WPF) — מסך אתגר/תגובה להסרה
+│   ├── FilterPlus.TrayApp        (net10.0-windows, WPF) — אייקון מגש + חלון סטטוס
+│   └── FilterPlus.Uninstaller    (net10.0-windows, WPF) — מסך אתגר/תגובה להסרה
 │
 ├── tools/FilterPlus.CodeGen      — כלי CLI לצד השרת/מוקד: יצירת קוד תגובה
 ├── tests/FilterPlus.Tests        — בדיקות יחידה (xUnit)

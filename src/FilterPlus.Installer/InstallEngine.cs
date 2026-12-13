@@ -71,14 +71,14 @@ public sealed class InstallEngine
     public const string DefaultPortalUrl = "https://www.filterplus.co.il";
 
     private const string RequiredRuntime = "Microsoft.WindowsDesktop.App";
-    private const int RequiredMajor = 9;
+    private const int RequiredMajor = 10;
 
-    /// <summary>המפנה הרשמי לגרסה היציבה האחרונה בענף 9.</summary>
+    /// <summary>המפנה הרשמי לגרסה היציבה האחרונה בענף 10.</summary>
     private const string RuntimeInstallerUrl =
-        "https://aka.ms/dotnet/9.0/windowsdesktop-runtime-win-x64.exe";
+        "https://aka.ms/dotnet/10.0/windowsdesktop-runtime-win-x64.exe";
 
     public const string RuntimeDownloadPage =
-        "https://dotnet.microsoft.com/download/dotnet/9.0/runtime";
+        "https://dotnet.microsoft.com/download/dotnet/10.0/runtime";
 
     private readonly IProgress<InstallProgress> _progress;
 
@@ -262,7 +262,7 @@ public sealed class InstallEngine
         {
             Report(InstallStage.Runtime, "מוריד את סביבת ההרצה מ-Microsoft. הורדה חד-פעמית.");
 
-            if (!await InstallRuntimeAsync(ct))
+            if (!await InstallRuntimeAsync(serverUrl, ct))
                 return new InstallResult(3, "התקנת סביבת ההרצה נכשלה.");
 
             if (!RuntimeInstalled())
@@ -540,31 +540,38 @@ public sealed class InstallEngine
     /// הכתובת היא המפנה הרשמי של מיקרוסופט לגרסה היציבה האחרונה
     /// בענף. קיבוע גרסה מדויקת היה מזדקן ומפנה בהמשך לגרסה שכבר
     /// אינה מקבלת עדכוני אבטחה.
+    ///
+    /// שני מקורות, לפי הסדר: Microsoft ישירות, ואם ההורדה משם נכשלת,
+    /// אותו קובץ דרך שרת FilterPlus. המקור השני קיים בשביל העדכון
+    /// האוטומטי: הוא רץ גם במחשב ברשימה לבנה או בחסימה, שם הכתובות של
+    /// Microsoft אינן פתוחות והשרת שלנו תמיד פתוח. בלעדיו מחשב כזה לא
+    /// היה מצליח לעבור לסביבת הרצה חדשה, ונשאר לנצח על הגרסה הישנה.
+    ///
+    /// הקובץ מורץ רק אם הוא חתום בידי Microsoft, מאיזה מקור שלא הגיע.
     /// </summary>
-    private async Task<bool> InstallRuntimeAsync(CancellationToken ct)
+    private async Task<bool> InstallRuntimeAsync(string serverUrl, CancellationToken ct)
     {
         var target = Path.Combine(Path.GetTempPath(),
             $"windowsdesktop-runtime-{Guid.NewGuid().ToString("N")[..8]}.exe");
 
         try
         {
-            using (var http = new HttpClient { Timeout = TimeSpan.FromMinutes(15) })
-            using (var response = await http.GetAsync(
-                RuntimeInstallerUrl, HttpCompletionOption.ResponseHeadersRead, ct))
+            var downloaded = false;
+
+            foreach (var source in RuntimeSources(serverUrl))
             {
-                if (!response.IsSuccessStatusCode)
+                if (!await DownloadRuntimeAsync(source, target, ct)) continue;
+
+                if (MicrosoftSignature.IsValid(target))
                 {
-                    Report(InstallStage.Runtime, $"ההורדה נכשלה: {(int)response.StatusCode}");
-                    return false;
+                    downloaded = true;
+                    break;
                 }
 
-                var total = response.Content.Headers.ContentLength;
-
-                using var source = await response.Content.ReadAsStreamAsync(ct);
-                using var file = File.Create(target);
-
-                await CopyWithProgressAsync(source, file, total, ct);
+                Report(InstallStage.Runtime, "הקובץ שהורד אינו חתום בידי Microsoft, ולכן לא הורץ.");
             }
+
+            if (!downloaded) return false;
 
             Report(InstallStage.Runtime, "מתקין את סביבת ההרצה...");
 
@@ -591,14 +598,54 @@ public sealed class InstallEngine
             // ולכן ממשיכים.
             return process.ExitCode is 0 or 3010;
         }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException)
-        {
-            Report(InstallStage.Runtime, ex.Message);
-            return false;
-        }
         finally
         {
             try { File.Delete(target); } catch (IOException) { }
+        }
+    }
+
+    /// <summary>המקורות להורדת סביבת ההרצה, לפי סדר הניסיון.</summary>
+    public static IReadOnlyList<string> RuntimeSources(string serverUrl) =>
+    [
+        RuntimeInstallerUrl,
+        $"{serverUrl.TrimEnd('/')}/api/v1/runtime/windowsdesktop/{RequiredMajor}"
+    ];
+
+    /// <summary>
+    /// הורדה ממקור אחד. כישלון מדווח ומחזיר false, כדי שהמקור הבא ינוסה.
+    /// </summary>
+    private async Task<bool> DownloadRuntimeAsync(string url, string target, CancellationToken ct)
+    {
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(15) };
+            using var response = await http.GetAsync(
+                url, HttpCompletionOption.ResponseHeadersRead, ct);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                Report(InstallStage.Runtime,
+                    $"ההורדה מ-{new Uri(url).Host} נכשלה: {(int)response.StatusCode}");
+
+                return false;
+            }
+
+            var total = response.Content.Headers.ContentLength;
+
+            using var source = await response.Content.ReadAsStreamAsync(ct);
+            using var file = File.Create(target);
+
+            await CopyWithProgressAsync(source, file, total, ct);
+
+            return true;
+        }
+        // פסק זמן של ההורדה הוא כישלון של המקור; ביטול של ההתקנה כולה אינו
+        catch (Exception ex) when (ex is HttpRequestException or IOException
+            || (ex is TaskCanceledException && !ct.IsCancellationRequested))
+        {
+            Report(InstallStage.Runtime, $"ההורדה מ-{new Uri(url).Host} נכשלה: {ex.Message}");
+
+            return false;
         }
     }
 

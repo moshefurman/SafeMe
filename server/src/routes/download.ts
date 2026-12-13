@@ -311,7 +311,77 @@ export async function registerDownloadRoutes(
       return reply.send(upstream.body);
     },
   );
+
+  /*
+   * ---------------------------------------------------------------- סביבת הרצה
+   *
+   * סביבת ההרצה של ‎.NET, דרך השרת.
+   *
+   * המתקין מוריד אותה ישירות מ-Microsoft, ופונה לכאן רק כשההורדה
+   * משם נכשלה. זה קורה בעדכון האוטומטי במחשב ברשימה לבנה או בחסימה:
+   * הכתובות של Microsoft אינן פתוחות שם, והשרת הזה תמיד פתוח. בלי
+   * המסלול הזה מחשב כזה לא היה מצליח לעבור לסביבת הרצה חדשה, ונשאר
+   * לנצח על הגרסה הישנה.
+   *
+   * הכתובת במקור קבועה בקוד, והבקשה בוחרת רק ענף מתוך רשימה סגורה.
+   * אין כאן קלט שמגיע לכתובת, ולכן המסלול אינו יכול לשמש להזרמת
+   * תוכן אחר. המתקין מאמת ממילא שהקובץ חתום בידי Microsoft לפני
+   * שהוא מריץ אותו.
+   */
+  app.get<{ Params: { major: string } }>(
+    "/api/v1/runtime/windowsdesktop/:major",
+    async (request, reply) => {
+      const source = RUNTIME_SOURCES[request.params.major];
+
+      if (source === undefined) {
+        return reply.code(404).send({ error: "אין סביבת הרצה כזו" });
+      }
+
+      let upstream: Response;
+
+      try {
+        upstream = await fetch(source, {
+          headers: { "user-agent": "FilterPlus-Server" },
+          redirect: "follow",
+        });
+      } catch (error) {
+        request.log.error({ err: error, url: source }, "החיבור למקור סביבת ההרצה נכשל");
+
+        return reply.code(502).send({ error: "ההורדה נכשלה. נסה שוב." });
+      }
+
+      if (!upstream.ok || upstream.body === null) {
+        request.log.error(
+          { status: upstream.status, url: source },
+          "משיכת סביבת ההרצה מהמקור נכשלה",
+        );
+
+        return reply.code(502).send({ error: "ההורדה נכשלה. נסה שוב." });
+      }
+
+      const length = upstream.headers.get("content-length");
+
+      if (length !== null && Number(length) > MAX_BYTES) {
+        request.log.error({ size: length, url: source }, "סביבת ההרצה גדולה מהתקרה");
+
+        return reply.code(502).send({ error: "ההורדה נכשלה. נסה שוב." });
+      }
+
+      reply
+        .header("content-type", "application/octet-stream")
+        .header("cache-control", "private, no-store");
+
+      if (length !== null) reply.header("content-length", length);
+
+      return reply.send(upstream.body);
+    },
+  );
 }
+
+/** סביבות ההרצה שהמתקין יודע לבקש, לפי ענף. המפנה הרשמי של Microsoft. */
+const RUNTIME_SOURCES: Record<string, string> = {
+  "10": "https://aka.ms/dotnet/10.0/windowsdesktop-runtime-win-x64.exe",
+};
 
 /**
  * הגרסה היציבה האחרונה.
