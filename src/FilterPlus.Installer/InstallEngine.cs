@@ -382,7 +382,12 @@ public sealed class InstallEngine
              * דרך כלל.
              */
             RedirectStandardOutput = true,
-            RedirectStandardError = true
+            RedirectStandardError = true,
+
+            // הסקריפט כותב UTF-8 (ראה ראש install.ps1), וכך גם קוראים.
+            // בלי זה העברית ביומן ההתקנה יצאה כסימני שאלה.
+            StandardOutputEncoding = System.Text.Encoding.UTF8,
+            StandardErrorEncoding = System.Text.Encoding.UTF8
         };
 
         // ArgumentList ולא מחרוזת אחת: הבריחה נעשית על ידי המערכת,

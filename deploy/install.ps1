@@ -45,6 +45,19 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+<#
+    הפלט יוצא ב-UTF-8.
+
+    המתקין קורא את הפלט ושומר אותו ליומן ההתקנה. בלי השורה הזו
+    PowerShell כותב לצינור בקידוד של חלון המסוף (862 בעברית), והמתקין
+    קורא UTF-8: כל שורה בעברית הגיעה ליומן כסימני שאלה, ונשארו רק
+    השגיאות באנגלית.
+
+    בלי BOM, כי הוא היה נכנס ליומן כתו ראשון. ובתוך try, כי בהרצה
+    בלי מסוף כלל ההגדרה נכשלת, וזו אינה סיבה לעצור התקנה.
+#>
+try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch { }
+
 $ServiceName  = 'FilterPlusAgent'
 $DisplayName  = 'FilterPlus Agent'
 $Description  = 'סוכן FilterPlus - אכיפת חיבור אינטרנט מסונן ומאושר.'
