@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.IO.Compression;
+using System.Net;
+using System.Net.Http.Headers;
 using System.Reflection;
 using System.Runtime.Versioning;
 
@@ -611,43 +613,97 @@ public sealed class InstallEngine
         $"{serverUrl.TrimEnd('/')}/api/v1/runtime/windowsdesktop/{RequiredMajor}"
     ];
 
+    /// <summary>ההמתנה בין ניסיון לניסיון. ניתנת לקיצור בבדיקות.</summary>
+    public TimeSpan RetryDelay { get; init; } = TimeSpan.FromSeconds(3);
+
+    /// <summary>כמה פעמים מנסים מקור אחד לפני שעוברים לבא.</summary>
+    private const int RuntimeDownloadAttempts = 6;
+
     /// <summary>
     /// הורדה ממקור אחד. כישלון מדווח ומחזיר false, כדי שהמקור הבא ינוסה.
+    ///
+    /// הורדה שנקטעה ממשיכה מהמקום שבו נעצרה, ואינה מתחילה מאפס. נמדד
+    /// דרך השרת שלנו: שתי הורדות מתוך ארבע זחלו ב-100 קילו לשנייה
+    /// ונקטעו אחרי כשליש מהקובץ. בלי המשך, כל ניסיון היה מתחיל שוב את
+    /// 60 המגה ונקטע באותו מקום.
     /// </summary>
-    private async Task<bool> DownloadRuntimeAsync(string url, string target, CancellationToken ct)
+    public async Task<bool> DownloadRuntimeAsync(string url, string target, CancellationToken ct)
     {
-        try
+        var host = new Uri(url).Host;
+
+        try { File.Delete(target); } catch (IOException) { }
+
+        using var http = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
+
+        for (var attempt = 1; attempt <= RuntimeDownloadAttempts; attempt++)
         {
-            using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(15) };
-            using var response = await http.GetAsync(
-                url, HttpCompletionOption.ResponseHeadersRead, ct);
+            var have = File.Exists(target) ? new FileInfo(target).Length : 0;
 
-            if (!response.IsSuccessStatusCode)
+            try
             {
-                Report(InstallStage.Runtime,
-                    $"ההורדה מ-{new Uri(url).Host} נכשלה: {(int)response.StatusCode}");
+                using var request = new HttpRequestMessage(HttpMethod.Get, url);
 
-                return false;
+                if (have > 0) request.Headers.Range = new RangeHeaderValue(have, null);
+
+                using var response = await http.SendAsync(
+                    request, HttpCompletionOption.ResponseHeadersRead, ct);
+
+                // הטווח שביקשנו אינו קיים: מה שיש בידינו אינו תואם למקור
+                if (response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable)
+                {
+                    File.Delete(target);
+                    continue;
+                }
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    Report(InstallStage.Runtime,
+                        $"ההורדה מ-{host} נכשלה: {(int)response.StatusCode}");
+
+                    // 4xx לא ישתנה בניסיון חוזר; 5xx עשוי להיות חולף
+                    if ((int)response.StatusCode < 500) return false;
+
+                    await Task.Delay(RetryDelay, ct);
+                    continue;
+                }
+
+                // מקור שהתעלם מהטווח שולח את הקובץ כולו, ואז מתחילים מאפס
+                var resumed = response.StatusCode == HttpStatusCode.PartialContent && have > 0;
+
+                if (!resumed) have = 0;
+
+                var total = resumed
+                    ? response.Content.Headers.ContentRange?.Length
+                    : response.Content.Headers.ContentLength;
+
+                using var source = await response.Content.ReadAsStreamAsync(ct);
+
+                using (var file = new FileStream(
+                    target, resumed ? FileMode.Append : FileMode.Create, FileAccess.Write))
+                {
+                    await CopyWithProgressAsync(source, file, total, have, ct);
+                }
+
+                var size = new FileInfo(target).Length;
+
+                // בלי אורך ידוע אין מה להשוות; החתימה תכריע אם הקובץ שלם
+                if (total is null || size >= total) return true;
+            }
+            catch (Exception ex) when (ex is HttpRequestException or IOException
+                || (ex is OperationCanceledException && !ct.IsCancellationRequested))
+            {
+                Report(InstallStage.Runtime, $"ההורדה מ-{host} נקטעה: {ex.Message}");
             }
 
-            var total = response.Content.Headers.ContentLength;
-
-            using var source = await response.Content.ReadAsStreamAsync(ct);
-            using var file = File.Create(target);
-
-            await CopyWithProgressAsync(source, file, total, ct);
-
-            return true;
+            if (attempt < RuntimeDownloadAttempts)
+                await Task.Delay(RetryDelay, ct);
         }
-        // פסק זמן של ההורדה הוא כישלון של המקור; ביטול של ההתקנה כולה אינו
-        catch (Exception ex) when (ex is HttpRequestException or IOException
-            || (ex is TaskCanceledException && !ct.IsCancellationRequested))
-        {
-            Report(InstallStage.Runtime, $"ההורדה מ-{new Uri(url).Host} נכשלה: {ex.Message}");
 
-            return false;
-        }
+        return false;
     }
+
+    /// <summary>כמה זמן מחכים לבתים הבאים לפני שמכריזים שההורדה נתקעה.</summary>
+    private static readonly TimeSpan StallTimeout = TimeSpan.FromSeconds(60);
 
     /// <summary>
     /// מעתיק ומדווח.
@@ -656,15 +712,25 @@ public sealed class InstallEngine
     /// המשתמש רואה חלון תקוע ומניח שמשהו נשבר.
     /// </summary>
     private async Task CopyWithProgressAsync(
-        Stream source, Stream destination, long? total, CancellationToken ct)
+        Stream source, Stream destination, long? total, long already, CancellationToken ct)
     {
         var buffer = new byte[81920];
-        long copied = 0;
+        var copied = already;
         var lastReported = -1;
 
         while (true)
         {
-            var read = await source.ReadAsync(buffer, ct);
+            /*
+             * פסק הזמן הוא על שתיקה, ולא על ההורדה כולה.
+             *
+             * הורדה איטית שמתקדמת היא הורדה תקינה, וגבול כולל היה קוטע
+             * אותה בדיוק לפני הסוף. הורדה ששותקת דקה אינה תתאושש, ועדיף
+             * לקטוע אותה ולהמשיך בבקשה חדשה מאותו מקום.
+             */
+            using var stall = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            stall.CancelAfter(StallTimeout);
+
+            var read = await source.ReadAsync(buffer, stall.Token);
 
             if (read == 0) break;
 

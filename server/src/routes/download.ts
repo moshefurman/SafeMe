@@ -337,17 +337,34 @@ export async function registerDownloadRoutes(
         return reply.code(404).send({ error: "אין סביבת הרצה כזו" });
       }
 
+      // המתקין ממשיך הורדה שנקטעה עם Range, כמו הסוכן בעדכון. נמדד:
+      // שתי הורדות מתוך ארבע דרך המסלול הזה זחלו ב-100 קילו לשנייה
+      // ונקטעו באמצע, ושתיים ירדו בשניות.
+      const range = request.headers.range;
+
       let upstream: Response;
 
       try {
         upstream = await fetch(source, {
-          headers: { "user-agent": "FilterPlus-Server" },
+          headers: {
+            "user-agent": "FilterPlus-Server",
+            ...(range ? { range } : {}),
+          },
           redirect: "follow",
         });
       } catch (error) {
         request.log.error({ err: error, url: source }, "החיבור למקור סביבת ההרצה נכשל");
 
         return reply.code(502).send({ error: "ההורדה נכשלה. נסה שוב." });
+      }
+
+      // טווח שאינו קיים מוחזר כמו שהוא, כדי שהמתקין יתחיל מאפס
+      if (upstream.status === 416) {
+        const contentRange = upstream.headers.get("content-range");
+
+        if (contentRange !== null) reply.header("content-range", contentRange);
+
+        return reply.code(416).send();
       }
 
       if (!upstream.ok || upstream.body === null) {
@@ -368,10 +385,17 @@ export async function registerDownloadRoutes(
       }
 
       reply
+        // 200 להורדה מלאה, 206 להמשך. מעבירים כפי שהמקור החזיר.
+        .code(upstream.status)
         .header("content-type", "application/octet-stream")
+        .header("accept-ranges", "bytes")
         .header("cache-control", "private, no-store");
 
       if (length !== null) reply.header("content-length", length);
+
+      const contentRange = upstream.headers.get("content-range");
+
+      if (contentRange !== null) reply.header("content-range", contentRange);
 
       return reply.send(upstream.body);
     },
