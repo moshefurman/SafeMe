@@ -47,7 +47,7 @@
             </StackPanel>
 
             <!-- פרטי החשבון -->
-            <Border Grid.Row="1" Margin="0,26,0,0" Background="{StaticResource BgPanel}"
+            <Border x:Name="DetailBox" Grid.Row="1" Margin="0,26,0,0" Background="{StaticResource BgPanel}"
                     BorderBrush="{StaticResource BgSubtle}" BorderThickness="1"
                     CornerRadius="10" Padding="20,15">
                 <!--

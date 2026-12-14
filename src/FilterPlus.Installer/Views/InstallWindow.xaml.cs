@@ -192,6 +192,15 @@ public partial class InstallWindow : Window
         IntroPanel.Visibility = Visibility.Collapsed;
         ProgressPanel.Visibility = Visibility.Visible;
 
+        /*
+         * פרטי החשבון יורדים מהמסך כשההתקנה מתחילה.
+         *
+         * במחשב שכבר רשום הם חמש שורות, ויחד איתם נשאר לשלבי ההתקנה
+         * פס צר שצריך לגלול בו כדי לראות את השלב הנוכחי. הפרטים כבר
+         * נקראו לפני הלחיצה, ומכאן מה שחשוב הוא ההתקדמות והתוצאה.
+         */
+        DetailBox.Visibility = Visibility.Collapsed;
+
         PrimaryButton.IsEnabled = false;
         PrimaryButton.Content = _sealed ? "חוסם..." : _upgrade ? "מעדכן..." : "מתקין...";
 
