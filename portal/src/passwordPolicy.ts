@@ -80,7 +80,12 @@ export function passwordProblem(password: string, context: readonly string[] = [
   }
 
   // "password1", "Admin2024!": מילה מוכרת עם ספרות סביבה
-  if (COMMON.has(lower.replace(/[^\p{L}]/gu, ""))) return "הסיסמה נפוצה מדי וקלה לניחוש";
+  // ההודעה מצטטת את האותיות כפי שהוקלדו, כדי שיהיה ברור מה להחליף
+  const letters = password.replace(/[^\p{L}]/gu, "");
+
+  if (COMMON.has(letters.toLowerCase())) {
+    return `האותיות בסיסמה הן רק "${letters}", וזה קל לניחוש. יש להוסיף מילה משלך`;
+  }
 
   for (const item of context) {
     // מכתובת מייל נבדק החלק שלפני ה-@, שהוא מה שאנשים מקלידים
