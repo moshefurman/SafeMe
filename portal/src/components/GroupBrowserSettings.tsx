@@ -1,47 +1,28 @@
 import { useCallback, useEffect, useState } from "react";
-import { OnOff } from "./OnOff";
+
 import { api, ApiError } from "../api";
 import { customKeywords, effectiveKeywords } from "../data/default-blocked-keywords";
+import type { BrowserRule } from "../types";
+import { BrowserContentSettings, type SaveResult } from "./BrowserContentSettings";
 
-interface BrowserState {
-  youtubeAudioOnly: boolean;
-  youtubeHideThumbnails: boolean;
-  youtubeAllowedChannels: string[];
-  aiSafeMode: boolean;
-  aiBlockedKeywords: string[];
+/** מה שמוצג: הרשימה השמורה בלי ברירת המחדל הנסתרת. */
+function shown(r: Partial<BrowserRule>): BrowserRule {
+  return {
+    youtubeAudioOnly: r.youtubeAudioOnly ?? false,
+    youtubeHideThumbnails: r.youtubeHideThumbnails ?? false,
+    youtubeAllowedChannels: r.youtubeAllowedChannels ?? [],
+    aiSafeMode: r.aiSafeMode ?? false,
+    aiBlockedKeywords: customKeywords(r.aiBlockedKeywords ?? []),
+  };
 }
 
-const EMPTY: BrowserState = {
-  youtubeAudioOnly: false,
-  youtubeHideThumbnails: false,
-  youtubeAllowedChannels: [],
-  aiSafeMode: false,
-  aiBlockedKeywords: [],
-};
-
 export function GroupBrowserSettings({ groupId }: { groupId: string }): JSX.Element {
-  const [saved, setSaved] = useState<BrowserState>(EMPTY);
-  const [draft, setDraft] = useState<BrowserState>(EMPTY);
-  const [channelsText, setChannelsText] = useState("");
-  const [keywordsText, setKeywordsText] = useState("");
+  const [loaded, setLoaded] = useState<BrowserRule | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [note, setNote] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const r = await api.get<BrowserState>(`/api/portal/v1/groups/${groupId}/browser`);
-      const loaded: BrowserState = {
-        youtubeAudioOnly: r.youtubeAudioOnly ?? false,
-        youtubeHideThumbnails: r.youtubeHideThumbnails ?? false,
-        youtubeAllowedChannels: r.youtubeAllowedChannels ?? [],
-        aiSafeMode: r.aiSafeMode ?? false,
-        aiBlockedKeywords: customKeywords(r.aiBlockedKeywords ?? []),
-      };
-      setSaved(loaded);
-      setDraft(loaded);
-      setChannelsText(loaded.youtubeAllowedChannels.join("\n"));
-      setKeywordsText(loaded.aiBlockedKeywords.join("\n"));
+      setLoaded(shown(await api.get<Partial<BrowserRule>>(`/api/portal/v1/groups/${groupId}/browser`)));
       setError(null);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "טעינה נכשלה");
@@ -50,144 +31,37 @@ export function GroupBrowserSettings({ groupId }: { groupId: string }): JSX.Elem
 
   useEffect(() => { void load(); }, [load]);
 
-  const save = useCallback(async () => {
-    setBusy(true);
-    setError(null);
-    setNote(null);
+  /*
+   * המסלול של קבוצה מחליף את כל ההגדרות בכל שמירה, ולכן השינוי
+   * נשלח יחד עם מה ששמור, ולא עם מה שמוקלד כרגע בשדה אחר.
+   */
+  const save = useCallback(async (patch: Partial<BrowserRule>, saved: BrowserRule): Promise<SaveResult> => {
+    const next = { ...saved, ...patch };
 
-    try {
-      const r = await api.post<BrowserState & { note: string }>(
-        `/api/portal/v1/groups/${groupId}/browser`,
-        { ...draft, aiBlockedKeywords: effectiveKeywords(draft.aiBlockedKeywords) },
-      );
-      const result: BrowserState = {
-        youtubeAudioOnly: r.youtubeAudioOnly,
-        youtubeHideThumbnails: r.youtubeHideThumbnails,
-        youtubeAllowedChannels: r.youtubeAllowedChannels ?? [],
-        aiSafeMode: r.aiSafeMode,
-        aiBlockedKeywords: customKeywords(r.aiBlockedKeywords ?? []),
-      };
-      setSaved(result);
-      setDraft(result);
-      setChannelsText(result.youtubeAllowedChannels.join("\n"));
-      setKeywordsText(result.aiBlockedKeywords.join("\n"));
-      setNote(r.note);
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : "השמירה נכשלה");
-    } finally {
-      setBusy(false);
-    }
-  }, [groupId, draft]);
+    const r = await api.post<BrowserRule & { note: string }>(
+      `/api/portal/v1/groups/${groupId}/browser`,
+      { ...next, aiBlockedKeywords: effectiveKeywords(next.aiBlockedKeywords) },
+    );
 
-  const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
+    return { saved: shown(r), note: r.note };
+  }, [groupId]);
 
   return (
     <div className="panel-body">
       {error !== null && <p className="error">{error}</p>}
-      {note !== null && <p className="ok">{note}</p>}
 
       <p className="muted small" style={{ marginBottom: 12 }}>
         הגדרות סינון עבור מחשבי הקבוצה. דורסות את ההגדרות הכלליות של החשבון.
       </p>
 
-      {/* ─── יוטיוב ─── */}
-      <h4 style={{ marginTop: 0 }}>יוטיוב</h4>
-
-      <OnOff
-        title="יוטיוב בשמע בלבד"
-        value={draft.youtubeAudioOnly}
-        disabled={busy}
-        onChange={(next) => setDraft({ ...draft, youtubeAudioOnly: next })}
-        on="אפשר לשמוע סרטונים אבל לא לצפות בהם."
-        off="יוטיוב עובד כרגיל."
-      />
-
-      {draft.youtubeAudioOnly && (
-        <div style={{ marginTop: 8 }}>
-          <b>ערוצים מותרים</b>
-          <span className="muted small"> קישור או שם הערוץ, אחד בכל שורה.</span>
-          <textarea
-            dir="ltr"
-            rows={3}
-            value={channelsText}
-            disabled={busy}
-            placeholder={"@NatGeo\nhttps://www.youtube.com/@NASA"}
-            onChange={(e) => {
-              setChannelsText(e.target.value);
-              setDraft({
-                ...draft,
-                youtubeAllowedChannels: e.target.value.split("\n").map((l) => l.trim()).filter((l) => l !== ""),
-              });
-            }}
-            style={{ width: "100%", marginTop: 4, fontFamily: "inherit" }}
-          />
-        </div>
-      )}
-
-      <OnOff
-        title="הסתרת תמונות ממוזערות ביוטיוב"
-        value={draft.youtubeHideThumbnails}
-        disabled={busy}
-        onChange={(next) => setDraft({ ...draft, youtubeHideThumbnails: next })}
-        on="התמונות הממוזערות מוסתרות."
-        off="התמונות מוצגות כרגיל."
-      />
-
-      {/* ─── מנועי AI ─── */}
-      <h4>מנועי AI</h4>
-
-      <OnOff
-        title="סינון במנועי AI"
-        value={draft.aiSafeMode}
-        disabled={busy}
-        onChange={(next) => setDraft({ ...draft, aiSafeMode: next })}
-        on="תמונות בתשובות AI מוסתרות, ותשובה עם מילה חסומה מטושטשת."
-        off="אין סינון באתרי AI."
-      />
-
-      {draft.aiSafeMode && (
-        <div style={{ marginTop: 8 }}>
-          <b>מילים חסומות</b>
-          <span className="muted small">
-            {" "}רשימה מובנית חלה תמיד. כאן אפשר להוסיף מילים משלך, אחת בכל שורה.
-          </span>
-          <textarea
-            dir="auto"
-            rows={3}
-            value={keywordsText}
-            disabled={busy}
-            placeholder={"מילה נוספת\nביטוי שלם"}
-            onChange={(e) => {
-              setKeywordsText(e.target.value);
-              setDraft({
-                ...draft,
-                aiBlockedKeywords: e.target.value.split("\n").map((l) => l.trim()).filter((l) => l !== ""),
-              });
-            }}
-            style={{ width: "100%", marginTop: 4, fontFamily: "inherit" }}
-          />
-        </div>
-      )}
-
-      {/* ─── שמירה ─── */}
-      {dirty && (
-        <div style={{ marginTop: 16, display: "flex", gap: 10, alignItems: "center" }}>
-          <button disabled={busy} onClick={() => void save()}>
-            {busy ? "שומר…" : "שמור"}
-          </button>
-          <button
-            className="ghost"
-            disabled={busy}
-            onClick={() => {
-              setDraft(saved);
-              setChannelsText(saved.youtubeAllowedChannels.join("\n"));
-              setKeywordsText(saved.aiBlockedKeywords.join("\n"));
-            }}
-          >
-            בטל
-          </button>
-        </div>
-      )}
+      {loaded === null
+        ? error === null && <p className="muted">טוען…</p>
+        : (
+          // הלוח מצמיד את תוכנו לצד, והמתגים התכווצו לרוחב הטקסט שלהם
+          <div style={{ alignSelf: "stretch" }}>
+            <BrowserContentSettings group initial={loaded} save={save} />
+          </div>
+        )}
     </div>
   );
 }

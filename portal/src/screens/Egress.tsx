@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { BrowserContentSettings, type SaveResult } from "../components/BrowserContentSettings";
 import { OnOff } from "../components/OnOff";
 
 import { api, ApiError } from "../api";
@@ -37,31 +38,25 @@ function shown(browser: BrowserRule): BrowserRule {
   };
 }
 
+const EGRESS_URL = "/api/portal/v1/settings/egress";
+
 export function Egress({ section }: { section: "content" | "bypass" }): JSX.Element {
   // ברירת המחדל התעדכנה מאז השמירה האחרונה, והמחשבים עוד לא קיבלו אותה
   const [stale, setStale] = useState(false);
   const [data, setData] = useState<EgressResponse | null>(null);
   const [draft, setDraft] = useState<EgressRule | null>(null);
-  const [browser, setBrowser] = useState<BrowserRule>({ youtubeAudioOnly: false, youtubeHideThumbnails: false, youtubeAllowedChannels: [], aiSafeMode: false, aiBlockedKeywords: [] });
-  const [channelsText, setChannelsText] = useState("");
-  const [keywordsText, setKeywordsText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const result = await api.get<EgressResponse>("/api/portal/v1/settings/egress");
+      const result = await api.get<EgressResponse>(EGRESS_URL);
 
       setDraft(result.rule);
-      const loaded = shown(result.browser);
-
       setStale(result.browser.aiSafeMode === true
         && missingDefaults(result.browser.aiBlockedKeywords ?? []));
-      setData({ ...result, browser: loaded });
-      setBrowser(loaded);
-      setChannelsText(loaded.youtubeAllowedChannels.join("\n"));
-      setKeywordsText(loaded.aiBlockedKeywords.join("\n"));
+      setData({ ...result, browser: shown(result.browser) });
       setError(null);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "טעינת ההגדרה נכשלה");
@@ -72,6 +67,10 @@ export function Egress({ section }: { section: "content" | "bypass" }): JSX.Elem
     void load();
   }, [load]);
 
+  /*
+   * שמירת חסימת העקיפות. שדות הדפדפן אינם נשלחים, והשרת משאיר
+   * אותם כמו שהם: הם נשמרים בנפרד, כל אחד בלחיצה שלו.
+   */
   const save = useCallback(async () => {
     if (draft === null) return;
 
@@ -80,44 +79,47 @@ export function Egress({ section }: { section: "content" | "bypass" }): JSX.Elem
     setNotice(null);
 
     try {
-      const result = await api.post<EgressResponse & { note: string }>(
-        "/api/portal/v1/settings/egress",
-        {
-          enabled: draft.enabled,
-          mode: draft.mode,
-          allowQuic: draft.allowQuic,
-          resolvers: draft.resolvers,
-          providerCidrs: draft.providerCidrs,
-          youtubeAudioOnly: browser.youtubeAudioOnly,
-          youtubeHideThumbnails: browser.youtubeHideThumbnails,
-          youtubeAllowedChannels: browser.youtubeAllowedChannels,
-          aiSafeMode: browser.aiSafeMode,
-          aiBlockedKeywords: effectiveKeywords(browser.aiBlockedKeywords),
-        },
-      );
+      const result = await api.post<EgressResponse & { note: string }>(EGRESS_URL, ruleBody(draft));
 
       setNotice(`נשמר. ${result.note}`);
-      const saved = shown(result.browser);
-
-      setStale(false);
-      setData({ ...result, browser: saved });
+      setData({ ...result, browser: shown(result.browser) });
       setDraft(result.rule);
-      setBrowser(saved);
-      setChannelsText(saved.youtubeAllowedChannels.join("\n"));
-      setKeywordsText(saved.aiBlockedKeywords.join("\n"));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "השמירה נכשלה");
     } finally {
       setBusy(false);
     }
-  }, [draft, browser]);
+  }, [draft]);
+
+  /*
+   * שמירה של הגדרת דפדפן אחת. המסלול דורש את כלל היציאה בכל בקשה,
+   * ולכן הוא נשלח כמו שהוא שמור. מהדפדפן נשלח רק מה שהשתנה.
+   *
+   * יוצא מהכלל: הפעלת הסינון במנועי AI שולחת גם את רשימת המילים.
+   * בלעדיה מי שמפעיל בפעם הראשונה היה נשאר עם רשימה ריקה.
+   */
+  const saveContent = useCallback(async (patch: Partial<BrowserRule>, saved: BrowserRule): Promise<SaveResult> => {
+    if (data === null) throw new Error("ההגדרה עוד לא נטענה");
+
+    const keywords = patch.aiBlockedKeywords ?? (patch.aiSafeMode === true ? saved.aiBlockedKeywords : undefined);
+
+    const result = await api.post<EgressResponse & { note: string }>(EGRESS_URL, {
+      ...ruleBody(data.rule),
+      ...patch,
+      ...(keywords !== undefined && { aiBlockedKeywords: effectiveKeywords(keywords) }),
+    });
+
+    const next = shown(result.browser);
+
+    setData({ ...result, browser: next });
+
+    return { saved: next, note: result.note };
+  }, [data]);
 
   if (error !== null && draft === null) return <p className="error">{error}</p>;
   if (draft === null || data === null) return <p className="muted">טוען…</p>;
 
-  const dirty = JSON.stringify(draft) !== JSON.stringify(data.rule)
-    || JSON.stringify(browser) !== JSON.stringify(data.browser)
-    || stale;
+  const dirty = JSON.stringify(draft) !== JSON.stringify(data.rule);
   const update = (patch: Partial<EgressRule>) => setDraft({ ...draft, ...patch });
 
   return (
@@ -131,103 +133,9 @@ export function Egress({ section }: { section: "content" | "bypass" }): JSX.Elem
       {error !== null && <p className="error">{error}</p>}
       {notice !== null && <p className="ok-note">{notice}</p>}
 
-      {section === "content" && (<>
-      {/* ─────────────────────────────── יוטיוב */}
-
-      <section className="eg-main">
-        <h3>יוטיוב</h3>
-
-        <OnOff
-          title="יוטיוב בשמע בלבד"
-          value={browser.youtubeAudioOnly}
-          disabled={busy}
-          onChange={(next) => setBrowser({ ...browser, youtubeAudioOnly: next })}
-          on="אפשר לשמוע סרטונים אבל לא לצפות בהם. דפדפנים שאינם Chrome, Edge או Brave נחסמים."
-          off="יוטיוב עובד כרגיל, בלי הגבלה."
-        />
-
-        {browser.youtubeAudioOnly && (
-          <div className="eg-channels">
-            <b>ערוצים שבהם רואים את הסרטונים</b>
-            <span className="muted small">
-              {" "}קישור לערוץ או שם הערוץ, אחד בכל שורה. למשל: youtube.com/@NatGeo
-            </span>
-            <textarea
-              dir="ltr"
-              rows={4}
-              value={channelsText}
-              disabled={busy}
-              placeholder={"@NatGeo\nhttps://www.youtube.com/@NASA"}
-              onChange={(e) => {
-                setChannelsText(e.target.value);
-                setBrowser({
-                  ...browser,
-                  youtubeAllowedChannels: e.target.value.split("\n").map((l) => l.trim()).filter((l) => l !== ""),
-                });
-              }}
-              style={{ width: "100%", marginTop: 6, fontFamily: "inherit" }}
-            />
-          </div>
-        )}
-
-        <OnOff
-          title="הסתרת תמונות ממוזערות ביוטיוב"
-          value={browser.youtubeHideThumbnails}
-          disabled={busy}
-          onChange={(next) => setBrowser({ ...browser, youtubeHideThumbnails: next })}
-          on="התמונות הממוזערות של הסרטונים מוסתרות."
-          off="התמונות הממוזערות מוצגות כרגיל."
-        />
-      </section>
-
-      {/* ─────────────────────────────── מנועי AI */}
-
-      <section className="eg-main">
-        <h3>מנועי AI</h3>
-
-        <OnOff
-          title="סינון במנועי AI"
-          value={browser.aiSafeMode}
-          disabled={busy}
-          onChange={(next) => setBrowser({ ...browser, aiSafeMode: next })}
-          on="תמונות בתשובות של מנועי AI (ChatGPT, Claude, Copilot, Gemini ועוד) מוסתרות, ותשובה עם מילה חסומה מטושטשת."
-          off="אין סינון באתרי AI."
-        />
-
-        {browser.aiSafeMode && (
-          <div className="eg-channels">
-            <b>מילים חסומות</b>
-            <span className="muted small">
-              {" "}תשובה של ה-AI שמופיעה בה מילה חסומה מטושטשת. רשימה מובנית של
-              מילים חסומות חלה תמיד, ואין צורך להגדיר אותה. כאן אפשר להוסיף מילים
-              משלך, אחת בכל שורה.
-            </span>
-            <textarea
-              dir="auto"
-              rows={3}
-              aria-label="מילים חסומות נוספות"
-              value={keywordsText}
-              disabled={busy}
-              placeholder={"מילה נוספת\nביטוי שלם"}
-              onChange={(e) => {
-                setKeywordsText(e.target.value);
-                setBrowser({
-                  ...browser,
-                  aiBlockedKeywords: e.target.value.split("\n").map((l) => l.trim()).filter((l) => l !== ""),
-                });
-              }}
-              style={{ width: "100%", marginTop: 6, fontFamily: "inherit" }}
-            />
-            {stale && (
-              <span className="muted small">
-                הרשימה המובנית התעדכנה. לחיצה על "שמור" תחיל אותה על המחשבים.
-              </span>
-            )}
-          </div>
-        )}
-      </section>
-
-      </>)}
+      {section === "content" && (
+        <BrowserContentSettings initial={data.browser} initialStale={stale} save={saveContent} />
+      )}
 
       {section === "bypass" && (<>
       {/* ─────────────────────────────── חסימת עקיפות */}
@@ -362,27 +270,40 @@ export function Egress({ section }: { section: "content" | "bypass" }): JSX.Elem
 
       {/* ─────────────────────────────── שמירה */}
 
-      <div className="eg-actions">
-        <button disabled={!dirty || busy} onClick={() => void save()}>
-          {busy ? "שומר…" : "שמור"}
-        </button>
-
-        {dirty && (
-          <button className="ghost" disabled={busy} onClick={() => { setDraft(data.rule); setBrowser(data.browser); setChannelsText(data.browser.youtubeAllowedChannels.join("\n")); setKeywordsText(data.browser.aiBlockedKeywords.join("\n")); }}>
-            בטל שינויים
+      {section === "bypass" && (
+        <div className="eg-actions">
+          <button disabled={!dirty || busy} onClick={() => void save()}>
+            {busy ? "שומר…" : "שמור"}
           </button>
-        )}
 
-        <span className="muted small">
-          {dirty
-            ? "השינויים יגיעו למחשבים תוך כמה דקות."
-            : data.version === null
-              ? "עוד לא שמרת הגדרות."
-              : ""}
-        </span>
-      </div>
+          {dirty && (
+            <button className="ghost" disabled={busy} onClick={() => setDraft(data.rule)}>
+              בטל שינויים
+            </button>
+          )}
+
+          <span className="muted small">
+            {dirty
+              ? "השינויים יגיעו למחשבים תוך כמה דקות."
+              : data.version === null
+                ? "עוד לא שמרת הגדרות."
+                : ""}
+          </span>
+        </div>
+      )}
     </div>
   );
+}
+
+/** השדות של כלל היציאה, כפי שהמסלול מצפה להם. */
+function ruleBody(rule: EgressRule) {
+  return {
+    enabled: rule.enabled,
+    mode: rule.mode,
+    allowQuic: rule.allowQuic,
+    resolvers: rule.resolvers,
+    providerCidrs: rule.providerCidrs,
+  };
 }
 
 interface CidrListProps {
