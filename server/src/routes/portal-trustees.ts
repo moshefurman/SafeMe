@@ -673,11 +673,13 @@ export async function registerTrusteeRoutes(app: FastifyInstance, deps: Deps): P
       if (approvedId !== null) {
         const outcome = await executeApproved(app, approvedId);
 
-        note = outcome.done
+        note = outcome.waitsForOwner === true
+          ? "אישרת. בעל החשבון יקבל את הקוד במרכז הניהול, והאישור תקף ליממה."
+          : outcome.done
           ? outcome.detail !== null
             ? `אישרת, אבל: ${outcome.detail}`
             : "אישרת, והפעולה בוצעה. אין צורך לעשות דבר נוסף."
-          : `אישרת. הפעולה לא בוצעה מעצמה${outcome.detail !== null ? ` (${outcome.detail})` : ""}, ובעל החשבון יוכל לבצע אותה ממרכז הניהול.`;
+          : `אישרת. הפעולה לא בוצעה מעצמה${outcome.detail !== null ? ` (${outcome.detail})` : ""}, והמערכת תנסה שוב בדקות הקרובות. אין צורך לעשות דבר נוסף.`;
       }
 
       return reply.send({ ok: true, note });

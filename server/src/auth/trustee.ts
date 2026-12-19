@@ -30,7 +30,10 @@ import type { Mailer, Message } from "../notify/mailer.ts";
  * החשבון נדרש לחזור ולבצע אחרי האישור: שתי פעולות לאותו דבר, ומי
  * שלא ידע על השנייה חשב שאישור הנאמן לא עבד.
  *
- * אם הביצוע נכשל, האישור נשמר, ובעל החשבון יכול לבצע בעצמו.
+ * אם הביצוע נכשל, האישור נשמר, והשרת מנסה שוב בעצמו במשך יממה
+ * (retryApproved). בעל החשבון אינו נדרש לשום צעד אחרי שביקש: כפתור
+ * "בצע עכשיו" שהיה כאן נראה כמו אישור שלישי לאותה פעולה. אחרי יממה
+ * בלי הצלחה הבקשה נסגרת, והוא מקבל על כך הודעה.
  *
  * האישור תקף לפעולה אחת בדיוק: אותה שיטה, אותו נתיב, אותו גוף.
  * אישור להוסיף אתר אחד לרשימה הלבנה אינו אישור להוסיף אחר.
@@ -416,8 +419,24 @@ const NO_SESSION = "00000000-0000-0000-0000-000000000000";
 export interface Execution {
   /** הפעולה בוצעה. */
   done: boolean;
+  /** הפעולה מחכה לבעל החשבון, כי התוצאה שלה מוצגת לו על המסך. */
+  waitsForOwner?: boolean;
   /** מה לומר לנאמן ולבעל החשבון, כשיש מה להוסיף. */
   detail: string | null;
+}
+
+/**
+ * פעולות שאינן מבוצעות בלי בעל החשבון מול המסך.
+ *
+ * הנפקת קוד הסרה מחזירה קוד, והקוד הוא כל העניין. ביצוע אוטומטי
+ * הנפיק אותו, זרק את התשובה, וסימן את הבקשה "בוצעה": בעל החשבון קיבל
+ * הודעה שהפעולה בוצעה ולא היה לו קוד, ובקשה חדשה חזרה לנאמן. לכן
+ * האישור נשמר, והקוד מונפק כשבעל החשבון לוחץ "הצג קוד הסרה".
+ */
+const SHOWN_TO_OWNER = new Set(["POST /api/portal/v1/uninstall/self"]);
+
+export function waitsForOwner(method: string, path: string): boolean {
+  return SHOWN_TO_OWNER.has(`${method.toUpperCase()} ${path}`);
 }
 
 /**
@@ -426,8 +445,8 @@ export interface Execution {
  * נקרא אחרי שהאישור נשמר. השרת שולח לעצמו את הבקשה המקורית, בשם
  * בעל החשבון, והשער מזהה את האישור ומנצל אותו.
  *
- * אינו זורק. ביצוע שנכשל משאיר את הבקשה במצב "אושרה", ובעל החשבון
- * יכול לבצע אותה בעצמו: אישור שהנאמן נתן אינו הולך לאיבוד בגלל תקלה.
+ * אינו זורק. ביצוע שנכשל משאיר את הבקשה במצב "אושרה", והסבב הבא של
+ * retryApproved מנסה שוב: אישור שהנאמן נתן אינו הולך לאיבוד בגלל תקלה.
  */
 export async function executeApproved(app: FastifyInstance, requestId: string): Promise<Execution> {
   if (deps === null) return { done: false, detail: null };
@@ -473,6 +492,26 @@ export async function executeApproved(app: FastifyInstance, requestId: string): 
       log.warn({ requestId }, "בקשה שאושרה לא בוצעה: אין בעל חשבון פעיל");
 
       return { done: false, detail: null };
+    }
+
+    if (waitsForOwner(row.method, row.path)) {
+      await send({
+        to: row.email,
+        subject: `Filter+‎ · הנאמן אישר: ${row.summary}`,
+        body: [
+          "שלום,",
+          "",
+          "הנאמן אישר את הבקשה:",
+          "",
+          `    ${row.summary}`,
+          "",
+          "הקוד מחכה במרכז הניהול: הגדרות, נאמן, ושם \"הצג קוד הסרה\". האישור תקף ליממה.",
+          "",
+          "— Filter+‎",
+        ].join("\n"),
+      });
+
+      return { done: false, detail: null, waitsForOwner: true };
     }
 
     const session: ActiveSession = {
@@ -575,6 +614,123 @@ export async function executeApproved(app: FastifyInstance, requestId: string): 
 
     return { done: false, detail: null };
   }
+}
+
+/** כמה זמן אחרי האישור השרת ממשיך לנסות לבצע. */
+const RETRY_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * כמה זמן אחרי האישור הסבב עוד אינו נוגע בבקשה.
+ *
+ * האישור עצמו מבצע מיד. סבב שרץ באותו רגע היה שולח את אותה בקשה
+ * פעם שנייה, נכשל על אישור שכבר נוצל, ומחזיר את הבקשה ל"אושרה".
+ */
+const RETRY_GRACE_MS = 2 * 60 * 1000;
+
+/**
+ * סבב על בקשות שאושרו ועוד לא בוצעו.
+ *
+ * בקשה מהיממה האחרונה מבוצעת שוב. בקשה ישנה יותר נסגרת: הקלה
+ * שמתבצעת פתאום ימים אחרי שהתבקשה מפתיעה יותר משהיא עוזרת, ומי
+ * שעדיין צריך אותה מבקש שוב.
+ */
+export async function retryApproved(app: FastifyInstance): Promise<{ done: number; failed: number; closed: number }> {
+  const counts = { done: 0, failed: 0, closed: 0 };
+
+  if (deps === null) return counts;
+
+  const { pool } = deps;
+
+  let rows: Array<{
+    id: string; tenant_id: string; summary: string; method: string; path: string;
+    stale: boolean; email: string | null;
+  }>;
+
+  try {
+    rows = await withPlatform(pool, SYSTEM, async (tx) => {
+      const r = await tx.query<(typeof rows)[number]>(
+        `SELECT r.id, r.tenant_id, r.summary, r.method, r.path,
+                r.decided_at < now() - ($1::text || ' milliseconds')::interval AS stale,
+                u.email::text AS email
+           FROM trustee_requests r
+           LEFT JOIN LATERAL (
+             SELECT email FROM users
+              WHERE tenant_id = r.tenant_id
+                AND role::text = 'tenant_owner'
+                AND status::text IN ('active', 'invited')
+              ORDER BY (id = r.requested_by) DESC NULLS LAST, created_at
+              LIMIT 1
+           ) u ON true
+          WHERE r.status = 'approved'
+            AND r.decided_at < now() - ($2::text || ' milliseconds')::interval
+          ORDER BY r.decided_at
+          LIMIT 50`,
+        [String(RETRY_WINDOW_MS), String(RETRY_GRACE_MS)],
+      );
+
+      return r.rows;
+    });
+  } catch (error) {
+    if (missingTable(error)) return counts;
+
+    throw error;
+  }
+
+  for (const row of rows) {
+    if (!row.stale) {
+      // מחכה ללחיצה של בעל החשבון, ולא לסבב
+      if (waitsForOwner(row.method, row.path)) continue;
+
+      const outcome = await executeApproved(app, row.id);
+
+      if (outcome.done) counts.done++;
+      else counts.failed++;
+
+      continue;
+    }
+
+    const closed = await withPlatform(pool, SYSTEM, async (tx) => {
+      const r = await tx.query(
+        `UPDATE trustee_requests SET status = 'cancelled'
+          WHERE id = $1 AND status = 'approved'`,
+        [row.id],
+      );
+
+      if ((r.rowCount ?? 0) === 0) return false;
+
+      await tx.query(
+        `INSERT INTO audit_log (actor_type, action, tenant_id, payload)
+         VALUES ('system', 'trustee.request.expired', $1, $2)`,
+        [row.tenant_id, JSON.stringify({ request: row.id, summary: row.summary })],
+      );
+
+      return true;
+    });
+
+    if (!closed) continue;
+
+    counts.closed++;
+
+    if (row.email !== null) {
+      await send({
+        to: row.email,
+        subject: `Filter+‎ · בקשה שאושרה לא בוצעה: ${row.summary}`,
+        body: [
+          "שלום,",
+          "",
+          "הנאמן אישר את הבקשה:",
+          "",
+          `    ${row.summary}`,
+          "",
+          "הפעולה לא בוצעה, והבקשה נסגרה. אם היא עדיין נחוצה, אפשר לבקש אותה שוב במרכז הניהול.",
+          "",
+          "— Filter+‎",
+        ].join("\n"),
+      });
+    }
+  }
+
+  return counts;
 }
 
 /** ההודעה לבעל החשבון על מה שקרה אחרי שהנאמן אישר. */

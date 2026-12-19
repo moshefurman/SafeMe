@@ -376,11 +376,13 @@ export async function registerPlatformSupportRoutes(app: FastifyInstance, deps: 
 
       return reply.send({
         ok: true,
-        note: outcome.done
+        note: outcome.waitsForOwner === true
+          ? "הבקשה אושרה מטעם המוקד. בעל החשבון יקבל את הקוד במרכז הניהול, והאישור תקף ליממה."
+          : outcome.done
           ? outcome.detail !== null
             ? `הבקשה אושרה מטעם המוקד, אבל: ${outcome.detail}`
             : "הבקשה אושרה מטעם המוקד, והפעולה בוצעה."
-          : `הבקשה אושרה מטעם המוקד. הפעולה לא בוצעה מעצמה${outcome.detail !== null ? ` (${outcome.detail})` : ""}, ובעל החשבון יוכל לבצע אותה ממרכז הניהול.`,
+          : `הבקשה אושרה מטעם המוקד. הפעולה לא בוצעה מעצמה${outcome.detail !== null ? ` (${outcome.detail})` : ""}, והמערכת תנסה שוב בדקות הקרובות.`,
       });
     },
   );

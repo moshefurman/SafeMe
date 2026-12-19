@@ -48,11 +48,19 @@ interface View {
 
 const STATUS: Record<PendingRequest["status"], { label: string; tone: string }> = {
   pending: { label: "ממתינה לנאמן", tone: "tag warn" },
-  approved: { label: "אושרה, אפשר לבצע", tone: "tag ok" },
+  // השרת מבצע בעצמו, ומנסה שוב אם נכשל. אין כאן מה ללחוץ.
+  approved: { label: "אושרה, מתבצעת בדקות הקרובות", tone: "tag ok" },
   denied: { label: "נדחתה", tone: "tag" },
   cancelled: { label: "בוטלה", tone: "tag" },
   executed: { label: "בוצעה", tone: "tag" },
 };
+
+/**
+ * הנפקת קוד הסרה היא הפעולה היחידה שמחכה ללחיצה אחרי האישור: התוצאה
+ * שלה היא קוד, והוא מוצג כאן. כל השאר השרת מבצע בעצמו.
+ */
+const showsCode = (r: PendingRequest): boolean =>
+  r.method.toUpperCase() === "POST" && r.path === "/api/portal/v1/uninstall/self";
 
 const when = (iso: string): string =>
   new Date(iso).toLocaleString("he-IL", { dateStyle: "short", timeStyle: "short" });
@@ -92,19 +100,6 @@ export function Trustees(): JSX.Element {
       setBusy(false);
       await load();
     }
-  }
-
-  /** ביצוע של פעולה שהנאמן כבר אישר: אותה בקשה בדיוק, שוב. */
-  function execute(request: PendingRequest) {
-    void run(() => {
-      const method = request.method.toUpperCase();
-
-      if (method === "DELETE") return api.del<{ note?: string }>(request.path);
-      if (method === "PATCH") return api.patch<{ note?: string }>(request.path, request.body);
-      if (method === "PUT") return api.put<{ note?: string }>(request.path, request.body);
-
-      return api.post<{ note?: string; code?: string }>(request.path, request.body);
-    });
   }
 
   if (view === null) {
@@ -169,17 +164,26 @@ export function Trustees(): JSX.Element {
                 <div>
                   <b>{r.summary}</b>
                   <span>
-                    <span className={STATUS[r.status].tone}>{STATUS[r.status].label}</span>
+                    <span className={STATUS[r.status].tone}>
+                      {r.status === "approved" && showsCode(r) ? "אושרה, הקוד מוכן" : STATUS[r.status].label}
+                    </span>
                     {" "}נשלחה {when(r.createdAt)}
                     {r.status === "approved" && r.decidedBy ? ` · אישר: ${r.decidedBy}` : ""}
                   </span>
                 </div>
 
-                {r.status === "approved" ? (
-                  <button className="primary" disabled={busy} onClick={() => execute(r)}>
-                    בצע עכשיו
+                {r.status === "approved" && showsCode(r) && (
+                  <button
+                    className="primary"
+                    disabled={busy}
+                    onClick={() => void run(() =>
+                      api.post<{ note?: string; code?: string }>(r.path, r.body))}
+                  >
+                    הצג קוד הסרה
                   </button>
-                ) : (
+                )}
+
+                {r.status === "pending" && (
                   <button
                     disabled={busy}
                     onClick={() => void run(() =>

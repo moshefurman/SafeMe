@@ -54,6 +54,7 @@ import { startDeadManWorker } from "./workers/deadman-worker.ts";
 import { startDigestWorker } from "./workers/digest-worker.ts";
 import { startEmailChangeWorker } from "./workers/email-change-worker.ts";
 import { startLogPurgeWorker } from "./workers/log-purge-worker.ts";
+import { startTrusteeRetryWorker } from "./workers/trustee-retry-worker.ts";
 import { createMailer, type Mailer } from "./notify/mailer.ts";
 
 export interface App {
@@ -386,6 +387,15 @@ export async function buildApp(options: BuildOptions = {}): Promise<App> {
     : startLogPurgeWorker(pool, fastify.log);
 
   /*
+   * מבצע שוב בקשות שהנאמן אישר והביצוע שלהן נכשל.
+   *
+   * בלעדיו בקשה כזו מחכה ללחיצה של בעל החשבון על פעולה שכבר ביקש.
+   */
+  const stopTrusteeRetry = options.skipKeyRegistration
+    ? () => {}
+    : startTrusteeRetryWorker(fastify);
+
+  /*
    * התראות לפני חסימת מחשבים, לחשבונות שהמנוי שלהם נגמר.
    *
    * רק כשהמתג דולק: בלעדיו המחשבים אינם נחסמים, ודוא"ל שמבטיח
@@ -408,6 +418,7 @@ export async function buildApp(options: BuildOptions = {}): Promise<App> {
       stopDigest();
       stopEmailChange();
       stopLogPurge();
+      stopTrusteeRetry();
       stopBillingNotices();
       await fastify.close();
       if (!options.pool) await pool.end();
