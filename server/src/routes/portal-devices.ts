@@ -284,7 +284,26 @@ export async function registerPortalDeviceRoutes(
           [id],
         );
 
-        return r.rows[0] ?? null;
+        if (!r.rows[0]) return null;
+
+        /*
+         * הרשת שהמחשב מחובר אליה עכשיו, כשהיא ממתינה לאישור.
+         *
+         * בלעדיה המסך ידע רק שהמחשב חסום, והציע "בטל חסימה". מי שלחץ
+         * עבר סיסמה ואישור נאמן, והמחשב נשאר חסום: מה שחסם היה הרשת,
+         * ואת זה פותרים באישור הרשת, במסך אחר ובאישור נאמן נוסף.
+         */
+        const pending = await tx.query<{ id: string; ssid: string | null }>(
+          `SELECT n.id, n.ssid
+             FROM network_sessions s
+             JOIN known_networks n ON n.id = s.network_id
+            WHERE s.device_id = $1 AND s.ended_at IS NULL
+              AND n.approval = 'pending'
+            LIMIT 1`,
+          [id],
+        );
+
+        return { ...r.rows[0], pending_network: pending.rows[0] ?? null };
       });
 
       // RLS כבר סינן מחשב של דייר אחר, ולכן "לא נמצא" מכסה גם

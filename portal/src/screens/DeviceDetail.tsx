@@ -106,6 +106,23 @@ export function DeviceDetail({
     }
   }
 
+  /** אותה בקשה שמסך הרשתות שולח, ולכן גם אותה בקשה אצל הנאמן. */
+  async function approveNetwork(networkId: string) {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+
+    try {
+      await api.post(`/api/portal/v1/networks/${networkId}/decide`, { approval: "approved" });
+      setNotice("הרשת אושרה. הגלישה תיפתח במחשב תוך עד שלוש דקות.");
+      await load();
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : "הפעולה נכשלה");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const saveDisplayName = useCallback(async () => {
     // כינוי הוא חובה: אפשר לשנות אותו, לא למחוק
     if (!editName.trim()) return;
@@ -315,7 +332,25 @@ export function DeviceDetail({
                 שלא כתב אותם לא ידע מה הם עושים. עכשיו כל אחד נקרא
                 בשם של מה שקורה, ורק האחד שרלוונטי למצב מוצג.
               */}
-              {device.lockout_active ? (
+              {device.pending_network ? (
+                /*
+                  המחשב חסום בגלל הרשת, ולכן מה שמוצע הוא לאשר אותה.
+                  "בטל חסימה" במצב הזה לא פתח דבר.
+                */
+                <li>
+                  <div>
+                    <b>הגלישה חסומה כי הרשת עוד לא אושרה</b>
+                    <span>
+                      המחשב מחובר לרשת {device.pending_network.ssid?.trim()
+                        ? `"${device.pending_network.ssid.trim()}"`
+                        : "בלי שם"} שממתינה לאישור. אישור הרשת פותח את הגלישה, והוא חל על כל המחשבים בחשבון.
+                    </span>
+                  </div>
+                  <button className="primary" disabled={busy} onClick={() => void approveNetwork(device.pending_network!.id)}>
+                    אשר את הרשת
+                  </button>
+                </li>
+              ) : device.lockout_active ? (
                 <li>
                   <div>
                     <b>הגלישה במחשב חסומה עכשיו</b>

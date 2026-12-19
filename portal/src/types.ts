@@ -97,6 +97,8 @@ export interface DeviceRow {
   wifi_ssid: string | null;
   lockout_active: boolean | null;
   lockout_until: string | null;
+  /** הרשת שהמחשב מחובר אליה, כשהיא ממתינה לאישור. רק במסך המחשב. */
+  pending_network?: { id: string; ssid: string | null } | null;
   health: string | null;
   policy_version: number | null;
   wfp_filter_count: number | null;
