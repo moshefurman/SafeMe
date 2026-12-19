@@ -45,10 +45,18 @@ export interface NetworkOutcome {
   ssid: string | null;
   /** האם זו רשת חדשה שנרשמה עכשיו. */
   isNew: boolean;
+  /**
+   * השורה של הרשת ברמת החשבון, כשהיא זו שהכריעה.
+   *
+   * null כשההכרעה באה משורה של המחשב הזה בלבד: אישור ברמת החשבון
+   * לא היה משנה לו דבר. לשימוש השרת, ואינו נשלח לסוכן.
+   */
+  networkId?: string | null;
 }
 
 interface NetworkRow {
   id: string;
+  device_id: string | null;
   approval: NetworkApproval;
   approved_isp: string | null;
 }
@@ -141,7 +149,7 @@ export async function trackNetwork(
    * בוחר את ההכרעה הספציפית כשיש כזו ואת הכללית כשאין.
    */
   const existing = await tx.query<NetworkRow>(
-    `SELECT id, approval, approved_isp
+    `SELECT id, device_id, approval, approved_isp
        FROM known_networks
       WHERE tenant_id = $1 AND fingerprint = $2
         AND (device_id IS NULL OR device_id = $3)
@@ -321,6 +329,7 @@ export async function trackNetwork(
       : describeDecision(decision, identity.ssid),
     ssid: identity.ssid,
     isNew: known === null,
+    networkId: known !== null && known.device_id !== null ? null : networkId,
   };
 }
 

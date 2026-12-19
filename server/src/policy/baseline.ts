@@ -111,7 +111,19 @@ export function alwaysAllowHosts(portalUrl: string): string[] {
   try {
     const host = new URL(portalUrl).host;
 
-    return host === "" ? [] : [host];
+    if (host === "") return [];
+
+    /*
+     * גם הצורה השנייה של אותו שם, עם www ובלעדיו.
+     *
+     * הסוכן מתיר לפי כתובת ולא לפי שם, ושתי הצורות יושבות על כתובות
+     * שונות: נמדד filterplus.co.il על ‎.1 ו-www על ‎.18. מי שהקליד
+     * במחשב חסום את השם בלי www לא הגיע אפילו להפניה, וראה אתר חסום.
+     * שם שאינו נפתר אינו מזיק: הסוכן מדלג עליו.
+     */
+    const twin = host.startsWith("www.") ? host.slice(4) : `www.${host}`;
+
+    return [host, twin];
   } catch {
     /*
      * כתובת שאינה תקינה מדולגת — אבל בקול.

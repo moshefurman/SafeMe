@@ -16,7 +16,7 @@ import {
   normalizeObserved,
 } from "../policy/whitelist.ts";
 import { trackNetwork } from "../network/track.ts";
-import { requestFromDevice } from "../auth/trustee.ts";
+import { requestFromDevice, requestNetworkFromDevice } from "../auth/trustee.ts";
 import {
   closeAlertsOfRemovedDevice,
   deviceName,
@@ -1573,6 +1573,41 @@ export async function registerDeviceRoutes(
      * נוגע בעמודה מ-0048, ולכן אינו תלוי בכך שהמיגרציה רצה.
      */
     let network = outcome.network;
+
+    /*
+     * רשת שממתינה לאישור, בחשבון שיש בו נאמן שמאשר: הבקשה יוצאת אליו
+     * מכאן, והמחשב אומר זאת. בלי זה ההודעה במחשב שלחה את מי שיושב
+     * מולו לבעל החשבון, שנדרש להיכנס ולאשר רק כדי שהבקשה תעבור לנאמן.
+     *
+     * אחרי שהעסקה נסגרה, כי אישור הנאמן צריך למצוא את שורת הרשת.
+     */
+    if (network !== null) {
+      const { networkId, ...forAgent } = network;
+
+      network = forAgent;
+
+      if (forAgent.action === "await_approval" && networkId) {
+        try {
+          const trustees = await requestNetworkFromDevice({
+            tenantId: device.tenantId,
+            deviceId: device.deviceId,
+            networkId,
+          });
+
+          if (trustees !== null) {
+            const name = forAgent.ssid?.trim() ? `"${forAgent.ssid.trim()}"` : "רשת ללא שם";
+
+            network = {
+              ...forAgent,
+              reason: `${name} ממתינה לאישור הנאמן (${trustees}). הבקשה נשלחה אליו בדוא"ל, והגלישה תיפתח אחרי שיאשר.`,
+            };
+          }
+        } catch (error) {
+          request.log.warn({ err: error, device: device.deviceId }, "העברת בקשת רשת לנאמן נכשלה");
+        }
+      }
+    }
+
     let licenseValid = true;
     let licenseExpiresUtc: string | undefined;
 

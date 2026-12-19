@@ -824,6 +824,91 @@ export async function cancelPending(tenantId: string, hashes: string[]): Promise
 }
 
 /**
+ * בקשה לאשר רשת, שנוצרת כשמחשב מתחבר לרשת שממתינה לאישור.
+ *
+ * בחשבון שיש בו נאמן שמאשר, הבקשה הולכת ישר אליו, כמו בקשת אתר מדף
+ * החסימה. עד כאן המחשב נחסם ואמר "ממתינה לאישור מנהל החשבון": בעל
+ * החשבון נדרש להיכנס למרכז הניהול (ממחשב אחר, כי זה חסום), לאשר
+ * ולהקליד סיסמה, ורק אז הבקשה יצאה לנאמן. הנאמן ממילא מי שמחליט.
+ *
+ * הבקשה זהה למה שהפורטל שולח כשמאשרים רשת לכל החשבון, ולכן בעל
+ * חשבון שלוחץ "אשר" על אותה רשת אינו יוצר בקשה שנייה.
+ *
+ * לא יותר מבקשה אחת ליממה לאותה רשת. המחשב מדווח כל כמה דקות, ובלי
+ * זה נאמן שדחה היה מקבל את אותה בקשה שוב בפעימה הבאה.
+ *
+ * מחזיר את שמות הנאמנים כשבקשה ממתינה אצלם, ו-null כשאין נאמן
+ * שמאשר או שהבקשה האחרונה כבר נענתה.
+ */
+export async function requestNetworkFromDevice(input: {
+  tenantId: string;
+  deviceId: string;
+  networkId: string;
+}): Promise<string | null> {
+  if (deps === null) return null;
+
+  const { pool, portalUrl } = deps;
+  const state = await loadTrusteeState(pool, input.tenantId);
+
+  if (state.mode !== "approve" || state.trustees.length === 0) return null;
+
+  const names = state.trustees.map((t) => t.name).join(", ");
+  const path = `/api/portal/v1/networks/${input.networkId}/decide`;
+  const body = { approval: "approved" };
+  const hash = bodyHash("POST", path, body);
+
+  const network = await targetLabel(input.tenantId, { networkId: input.networkId });
+  const device = (await targetLabel(input.tenantId, { deviceId: input.deviceId })).replace(/^במחשב /, "");
+  const summary = `לאשר את הרשת ${network} לכל המחשבים בחשבון (המחשב ${device} התחבר אליה ונחסם)`;
+
+  const outcome = await withPlatform(pool, SYSTEM, async (tx) => {
+    const recent = await tx.query<{ status: string }>(
+      `SELECT status FROM trustee_requests
+        WHERE tenant_id = $1 AND body_hash = $2
+          AND (status IN ('pending', 'approved') OR created_at > now() - interval '24 hours')
+        ORDER BY created_at DESC LIMIT 1`,
+      [input.tenantId, hash],
+    );
+
+    if (recent.rows[0]) {
+      return { waiting: recent.rows[0].status === "pending" || recent.rows[0].status === "approved", token: null };
+    }
+
+    const fresh = newToken();
+
+    await tx.query(
+      `INSERT INTO trustee_requests
+         (tenant_id, requested_by, summary, method, path, body, body_hash, decide_hash)
+       VALUES ($1, NULL, $2, 'POST', $3, $4, $5, $6)`,
+      [input.tenantId, summary, path, JSON.stringify(body), hash, hashToken(fresh)],
+    );
+
+    await tx.query(
+      `INSERT INTO audit_log (actor_type, action, tenant_id, payload)
+       VALUES ('system', 'trustee.request.created', $1, $2)`,
+      [input.tenantId, JSON.stringify({ summary, method: "POST", path, origin: "new_network" })],
+    );
+
+    return { waiting: true, token: fresh };
+  });
+
+  if (outcome.token !== null) {
+    const token = outcome.token;
+
+    await notifyTrustees(state, (t) => requestMessage({
+      to: t.email,
+      trusteeName: t.name,
+      tenantName: state.tenantName,
+      requesterName: `מי שיושב מול המחשב ${device}`,
+      summary,
+      link: `${portalUrl}/trustee?token=${token}&by=${t.id}`,
+    }));
+  }
+
+  return outcome.waiting ? names : null;
+}
+
+/**
  * בקשה לאשר אתר, שנלחצה בדף החסימה שבמחשב.
  *
  * בחשבון שיש בו נאמן שמאשר, הבקשה הולכת ישר אליו: הוא ממילא מי
