@@ -3,7 +3,8 @@ import { createHash, randomBytes } from "node:crypto";
 import type { FastifyBaseLogger, FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type pg from "pg";
 
-import { withPlatform } from "../db/client.ts";
+import { hwidHashHex, parseChallenge } from "../crypto/challenge.ts";
+import { withPlatform, type TxClient } from "../db/client.ts";
 import { passwordGate } from "./ease.ts";
 import { REPLAY_HEADER, issueReplay, revokeReplay } from "./replay.ts";
 import type { ActiveSession } from "./session.ts";
@@ -360,6 +361,116 @@ export async function trusteeGate(
   });
 
   return true;
+}
+
+/** בקשה על מחשב אחד: המזהה שלו יושב בנתיב. */
+const DEVICE_PATH_SQL = "^/api/portal/v1/devices/[0-9a-fA-F-]{36}/";
+
+const UNINSTALL_SELF_PATH = "/api/portal/v1/uninstall/self";
+
+/**
+ * סוגר בקשות שהמחשב שלהן כבר לא בחשבון.
+ *
+ * בקשה נשארה "ממתינה" גם אחרי שהמחשב הוסר. בעל החשבון המשיך לשלוח
+ * עליה תזכורות, והנאמן אישר או דחה פעולה על מחשב שאינו קיים: שני
+ * הצדדים ראו בקשה חיה, ולא הייתה מאחוריה שום פעולה.
+ *
+ * נקרא ברגע ההסרה, וגם לפני כל מקום שמציג בקשה או שולח אותה שוב,
+ * כדי לסגור גם בקשות שנשארו מלפני התיקון.
+ *
+ * רץ בתוך נקודת שמירה: כישלון כאן לא מפיל את העסקה שקראה לו,
+ * שהיא לפעמים הסרת המחשב עצמה.
+ */
+export async function closeRequestsOfRemovedDevices(
+  tx: TxClient,
+  by: { tenantId?: string; decideHash?: string },
+): Promise<string[]> {
+  if (!by.tenantId && !by.decideHash) return [];
+
+  const filter = [by.tenantId ?? null, by.decideHash ?? null];
+
+  await tx.query("SAVEPOINT trustee_moot");
+
+  try {
+    /*
+     * בקשת "הסר מחשב מהחשבון" שאושרה אינה נסגרת כאן: היא זו שמסירה
+     * את המחשב, והיא מסומנת "בוצעה" רגע אחרי שההסרה נשמרת.
+     */
+    const byPath = await tx.query<{ id: string }>(
+      `UPDATE trustee_requests r
+          SET status = 'cancelled', decide_hash = NULL
+        WHERE r.status IN ('pending', 'approved')
+          AND ($1::uuid IS NULL OR r.tenant_id = $1::uuid)
+          AND ($2::text IS NULL OR r.decide_hash = $2::text)
+          AND r.path ~ $3
+          AND NOT (r.status = 'approved' AND r.path ~ '/retire$')
+          AND NOT EXISTS (
+            SELECT 1 FROM devices d
+             WHERE d.tenant_id = r.tenant_id
+               AND d.id::text = lower(substring(r.path from '/devices/([0-9a-fA-F-]{36})/'))
+               AND d.status::text <> 'uninstalled')
+      RETURNING r.id`,
+      [...filter, DEVICE_PATH_SQL],
+    );
+
+    const closed = byPath.rows.map((r) => r.id);
+
+    // קוד הסרה: המחשב מזוהה בקוד הזיהוי שבגוף הבקשה, ולא בנתיב
+    const codes = await tx.query<{ id: string; tenant_id: string; body: unknown }>(
+      `SELECT r.id, r.tenant_id, r.body
+         FROM trustee_requests r
+        WHERE r.status IN ('pending', 'approved')
+          AND ($1::uuid IS NULL OR r.tenant_id = $1::uuid)
+          AND ($2::text IS NULL OR r.decide_hash = $2::text)
+          AND r.path = $3`,
+      [...filter, UNINSTALL_SELF_PATH],
+    );
+
+    for (const row of codes.rows) {
+      let wanted: string;
+
+      try {
+        const body = typeof row.body === "string" ? JSON.parse(row.body) as unknown : row.body;
+        const challenge = (body as { challenge?: unknown } | null)?.challenge;
+
+        if (typeof challenge !== "string") continue;
+
+        wanted = parseChallenge(challenge).hwidHash.toString("hex").toUpperCase();
+      } catch {
+        continue;
+      }
+
+      const devices = await tx.query<{ hwid: string; status: string }>(
+        "SELECT hwid, status::text AS status FROM devices WHERE tenant_id = $1",
+        [row.tenant_id],
+      );
+
+      const mine = devices.rows.filter((d) => hwidHashHex(d.hwid) === wanted);
+
+      // קוד שלא מזהה אף מחשב נשאר: לא ידוע שהמחשב הוסר
+      if (mine.length === 0 || mine.some((d) => d.status !== "uninstalled")) continue;
+
+      const r = await tx.query(
+        `UPDATE trustee_requests SET status = 'cancelled', decide_hash = NULL
+          WHERE id = $1 AND status IN ('pending', 'approved')`,
+        [row.id],
+      );
+
+      if ((r.rowCount ?? 0) > 0) closed.push(row.id);
+    }
+
+    await tx.query("RELEASE SAVEPOINT trustee_moot");
+
+    return closed;
+  } catch (error) {
+    await tx.query("ROLLBACK TO SAVEPOINT trustee_moot");
+
+    if (deps !== null && !missingTable(error)) {
+      deps.log.warn({ err: error }, "סגירת בקשות של מחשב שהוסר נכשלה");
+    }
+
+    return [];
+  }
 }
 
 /**

@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { targetLabel, trusteeGate } from "../auth/trustee.ts";
+import { closeRequestsOfRemovedDevices, targetLabel, trusteeGate } from "../auth/trustee.ts";
 import type { FastifyInstance } from "fastify";
 import type pg from "pg";
 import { z } from "zod";
@@ -725,10 +725,10 @@ export async function registerPortalDeviceRoutes(
       }
 
       const retired = await inScope(pool, session, "הסרת מחשב", async (tx) => {
-        const r = await tx.query<{ machine_name: string | null; hwid: string }>(
+        const r = await tx.query<{ machine_name: string | null; hwid: string; tenant_id: string }>(
           `UPDATE devices SET status = 'uninstalled'
             WHERE id = $1 AND status <> 'uninstalled'
-        RETURNING machine_name, hwid`,
+        RETURNING machine_name, hwid, tenant_id`,
           [request.params.id],
         );
 
@@ -739,7 +739,12 @@ export async function registerPortalDeviceRoutes(
          * מה שכן נעשה הוא לא להשאיר בלוח "הפסיק לדווח" על מחשב
          * שכבר אינו בחשבון.
          */
-        if (r.rows[0]) await closeAlertsOfRemovedDevice(tx, request.params.id);
+        if (r.rows[0]) {
+          await closeAlertsOfRemovedDevice(tx, request.params.id);
+
+          // וגם הבקשות לנאמן על המחשב הזה: אין עוד על מה לאשר
+          await closeRequestsOfRemovedDevices(tx, { tenantId: r.rows[0].tenant_id });
+        }
 
         return r.rows[0] ?? null;
       });

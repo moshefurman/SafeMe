@@ -16,7 +16,7 @@ import {
   normalizeObserved,
 } from "../policy/whitelist.ts";
 import { trackNetwork } from "../network/track.ts";
-import { requestFromDevice, requestNetworkFromDevice } from "../auth/trustee.ts";
+import { closeRequestsOfRemovedDevices, requestFromDevice, requestNetworkFromDevice } from "../auth/trustee.ts";
 import {
   closeAlertsOfRemovedDevice,
   deviceName,
@@ -2071,6 +2071,7 @@ export async function registerDeviceRoutes(
          * רק בסימון הראשון: דיווח חוזר אינו הסרה נוספת.
          */
         await closeAlertsOfRemovedDevice(tx, device.deviceId);
+        await closeRequestsOfRemovedDevices(tx, { tenantId: device.tenantId });
 
         await raiseAlert(tx, notify, {
           deviceId: device.deviceId,

@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { createGuards } from "../auth/guards.ts";
 import {
+  closeRequestsOfRemovedDevices,
   executeApproved,
   hashToken,
   loadTrusteeState,
@@ -124,6 +125,9 @@ export async function registerTrusteeRoutes(app: FastifyInstance, deps: Deps): P
              FROM trustees WHERE tenant_id = $1 ORDER BY created_at`,
           [tenantId],
         );
+
+        // בקשה על מחשב שכבר הוסר לא מוצגת כממתינה
+        await closeRequestsOfRemovedDevices(tx, { tenantId });
 
         const requests = await tx.query<RequestRow>(
           `SELECT r.id, r.summary, r.method, r.path, r.body, r.status,
@@ -489,7 +493,14 @@ export async function registerTrusteeRoutes(app: FastifyInstance, deps: Deps): P
 
       const token = newToken();
 
+      let gone = false;
+
       const row = await withTenant(pool, tenantId, async (tx) => {
+        // לא שולחים לנאמן בקשה על מחשב שכבר אינו בחשבון
+        gone = (await closeRequestsOfRemovedDevices(tx, { tenantId })).includes(request.params.id);
+
+        if (gone) return null;
+
         const r = await tx.query<{ summary: string }>(
           `UPDATE trustee_requests SET decide_hash = $3
             WHERE id = $1 AND tenant_id = $2 AND status = 'pending'
@@ -499,6 +510,12 @@ export async function registerTrusteeRoutes(app: FastifyInstance, deps: Deps): P
 
         return r.rows[0] ?? null;
       });
+
+      if (gone) {
+        return reply.code(410).send({
+          error: "המחשב כבר לא בחשבון, ולכן הבקשה נסגרה ולא נשלחה תזכורת.",
+        });
+      }
 
       if (row === null) return reply.code(404).send({ error: "אין בקשה ממתינה כזו" });
 
@@ -584,6 +601,9 @@ export async function registerTrusteeRoutes(app: FastifyInstance, deps: Deps): P
 
         // ---- בקשה להקלה או להסרה
         if (action === "approve" || action === "deny") {
+          // המחשב הוסר אחרי שהקישור נשלח: אין מה לאשר, והקישור כבר לא תקף
+          await closeRequestsOfRemovedDevices(tx, { decideHash: hash });
+
           const r = await tx.query<{
             id: string; tenant_id: string; summary: string; path: string; body: unknown;
           }>(
@@ -705,6 +725,8 @@ async function describeLink(pool: pg.Pool, hash: string): Promise<Record<string,
       if (invite.rows[0]) {
         return { kind: "invite", trusteeName: invite.rows[0].name, tenantName: invite.rows[0].tenant };
       }
+
+      await closeRequestsOfRemovedDevices(tx, { decideHash: hash });
 
       const req = await tx.query<{ summary: string; created_at: Date; tenant: string; requester: string | null }>(
         `SELECT r.summary, r.created_at, n.name AS tenant,
