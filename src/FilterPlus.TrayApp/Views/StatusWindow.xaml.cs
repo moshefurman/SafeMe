@@ -106,7 +106,6 @@ public partial class StatusWindow : Window
         AddRow("רמת הסינון בחשבון", LevelText(snapshot));
         AddRow("רשת פעילה", BuildNetworkText(snapshot));
         AddRow("כתובת ציבורית", snapshot.PublicIp ?? "לא ידועה");
-        AddRow("מצב אכיפה", EnforcementText(snapshot.Enforcement));
         AddRow("גרסת FilterPlus", snapshot.AgentVersion);
         AddRow("גרסת מדיניות", snapshot.PolicyVersion > 0 ? snapshot.PolicyVersion.ToString() : "עוד לא התקבלה");
         AddRow("חוקי רשת פעילים", snapshot.WfpFilterCount.ToString());
@@ -189,13 +188,6 @@ public partial class StatusWindow : Window
         TrustLevel.Medium => "בינונית — זוהה בדרך אחת",
         TrustLevel.Low => "נמוכה",
         _ => "אין זיהוי"
-    };
-
-    private static string EnforcementText(EnforcementMode mode) => mode switch
-    {
-        EnforcementMode.Enforce => "אכיפה מלאה",
-        EnforcementMode.Warn => "התראה בלבד",
-        _ => "ניטור בלבד"
     };
 
     private Brush ToBrush(SecurityStatus status) => status switch
