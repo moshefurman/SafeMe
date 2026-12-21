@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import { api } from "../api";
 import { NetworkHistory } from "../components/NetworkHistory";
+import { TrusteeRequests } from "../components/TrusteeRequests";
 import { ScopePicker, deviceLabel, type Fleet } from "../fleet";
 import { ALERT_LABEL, type AlertRow } from "../types";
 
@@ -9,8 +10,9 @@ import { ALERT_LABEL, type AlertRow } from "../types";
  * היסטוריה והתראות.
  *
  * כל מה שעונה על "מה קרה": ההתראות הפתוחות של כל החשבון למעלה,
- * ומתחתן ההיסטוריה של מחשב אחד שבוחרים. המסך הזה הוא קריאה בלבד,
- * ואין בו הגדרה שאפשר לשנות.
+ * אחריהן הבקשות שנשלחו לנאמן, ומתחתן ההיסטוריה של מחשב אחד
+ * שבוחרים. אין במסך הזה הגדרה שאפשר לשנות; הפעולות היחידות בו הן
+ * על בקשה פתוחה לנאמן (תזכורת, ביטול, הצגת קוד הסרה שאושר).
  *
  * ציר הדיווחים של המחשב ("מה קרה במחשב") והיומן הטכני לתמיכה אינם
  * כאן. שניהם כלי אבחון, וללקוח הם לא אמרו דבר. הם נמצאים בכרטיס
@@ -108,6 +110,10 @@ export function History({
           קובעים בלשונית הגדרות, תחת התראות.
         </p>
       </div>
+
+      {/* ─────────────────────────────── בקשות לנאמן */}
+
+      <TrusteeRequests />
 
       {/* ─────────────────────────────── היסטוריה של מחשב אחד */}
 

@@ -7,7 +7,10 @@ import { ApiError, api } from "../api";
  *
  * הנאמן אינו נכנס למרכז הניהול ואין לו סיסמה. הוא מקבל דוא"ל עם
  * קישור, ומאשר או דוחה. המסך הזה הוא הצד של בעל החשבון: מי
- * הנאמן, מה התפקיד שלו, ומה מחכה לו.
+ * הנאמן ומה התפקיד שלו.
+ *
+ * הבקשות שמחכות לנאמן אינן כאן. הן אינן הגדרה אלא מה שקורה עכשיו
+ * בחשבון, ולכן הן בלשונית "היסטוריה והתראות" (TrusteeRequests).
  *
  * מה שהמסך אומר במפורש, כי זה ההפך ממה שמצפים: למנות נאמן זה
  * מיידי, ולהסיר אותו לא. נאמן שאפשר להסיר בלחיצה אינו שומר על דבר.
@@ -26,41 +29,12 @@ interface Trustee {
   removalEffectiveAt: string | null;
 }
 
-interface PendingRequest {
-  id: string;
-  summary: string;
-  method: string;
-  path: string;
-  body: unknown;
-  status: "pending" | "approved" | "denied" | "cancelled" | "executed";
-  createdAt: string;
-  decidedAt: string | null;
-  decidedBy: string | null;
-}
-
 interface View {
   available: boolean;
   mode: Mode;
   max?: number;
   trustees: Trustee[];
-  requests: PendingRequest[];
 }
-
-const STATUS: Record<PendingRequest["status"], { label: string; tone: string }> = {
-  pending: { label: "ממתינה לנאמן", tone: "tag warn" },
-  // השרת מבצע בעצמו, ומנסה שוב אם נכשל. אין כאן מה ללחוץ.
-  approved: { label: "אושרה, מתבצעת בדקות הקרובות", tone: "tag ok" },
-  denied: { label: "נדחתה", tone: "tag" },
-  cancelled: { label: "בוטלה", tone: "tag" },
-  executed: { label: "בוצעה", tone: "tag" },
-};
-
-/**
- * הנפקת קוד הסרה היא הפעולה היחידה שמחכה ללחיצה אחרי האישור: התוצאה
- * שלה היא קוד, והוא מוצג כאן. כל השאר השרת מבצע בעצמו.
- */
-const showsCode = (r: PendingRequest): boolean =>
-  r.method.toUpperCase() === "POST" && r.path === "/api/portal/v1/uninstall/self";
 
 const when = (iso: string): string =>
   new Date(iso).toLocaleString("he-IL", { dateStyle: "short", timeStyle: "short" });
@@ -84,7 +58,7 @@ export function Trustees(): JSX.Element {
   useEffect(() => { void load(); }, [load]);
 
   /** פעולה אחת, עם אותו טיפול בהודעה ובשגיאה. */
-  async function run(action: () => Promise<{ note?: string; code?: string } | undefined>) {
+  async function run(action: () => Promise<{ note?: string } | undefined>) {
     setBusy(true);
     setError(null);
     setNote(null);
@@ -92,8 +66,7 @@ export function Trustees(): JSX.Element {
     try {
       const r = await action();
 
-      // קוד הסרה שהונפק אחרי אישור מוצג כאן, כי זה המקום שבו בוצע
-      setNote(r?.code ? `קוד ההסרה: ${r.code}` : r?.note ?? "בוצע.");
+      setNote(r?.note ?? "בוצע.");
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "הפעולה נכשלה");
     } finally {
@@ -115,8 +88,6 @@ export function Trustees(): JSX.Element {
   }
 
   const active = view.trustees.filter((t) => t.verified);
-  const open = view.requests.filter((r) => r.status === "pending" || r.status === "approved");
-  const past = view.requests.filter((r) => r.status !== "pending" && r.status !== "approved");
   // נאמן אחד בלבד: כל עוד יש נאמן או הזמנה פתוחה, אין מינוי נוסף
   const current = view.trustees[0] ?? null;
 
@@ -149,68 +120,6 @@ export function Trustees(): JSX.Element {
           </p>
         </div>
       </div>
-
-      {/* ─────────────────────────────── בקשות פתוחות */}
-
-      {open.length > 0 && (
-        <div className="panel" style={{ marginBottom: 16 }}>
-          <div className="panel-head">
-            <h2>בקשות פתוחות</h2>
-          </div>
-
-          <ul className="settings-list">
-            {open.map((r) => (
-              <li key={r.id}>
-                <div>
-                  <b>{r.summary}</b>
-                  <span>
-                    <span className={STATUS[r.status].tone}>
-                      {r.status === "approved" && showsCode(r) ? "אושרה, הקוד מוכן" : STATUS[r.status].label}
-                    </span>
-                    {" "}נשלחה {when(r.createdAt)}
-                    {r.status === "approved" && r.decidedBy ? ` · אישר: ${r.decidedBy}` : ""}
-                  </span>
-                </div>
-
-                {r.status === "approved" && showsCode(r) && (
-                  <button
-                    className="primary"
-                    disabled={busy}
-                    onClick={() => void run(() =>
-                      api.post<{ note?: string; code?: string }>(r.path, r.body))}
-                  >
-                    הצג קוד הסרה
-                  </button>
-                )}
-
-                {r.status === "pending" && (
-                  <button
-                    disabled={busy}
-                    onClick={() => void run(() =>
-                      api.post<{ note: string }>(`/api/portal/v1/trustees/requests/${r.id}/remind`))}
-                  >
-                    שלח תזכורת
-                  </button>
-                )}
-
-                <button
-                  className="ghost"
-                  disabled={busy}
-                  onClick={() => void run(() =>
-                    api.post<{ note: string }>(`/api/portal/v1/trustees/requests/${r.id}/cancel`))}
-                >
-                  בטל
-                </button>
-              </li>
-            ))}
-          </ul>
-
-          <p className="panel-body muted small" style={{ paddingTop: 0 }}>
-            בקשה ממתינה עד שהנאמן עונה, בלי מועד אחרון. כשהוא מאשר, הפעולה מתבצעת
-            מעצמה ואין צורך לחזור עליה.
-          </p>
-        </div>
-      )}
 
       {/* ─────────────────────────────── הנאמנים */}
 
@@ -397,31 +306,6 @@ export function Trustees(): JSX.Element {
           </details>
         </div>
       </div>
-
-      {/* ─────────────────────────────── היסטוריה */}
-
-      {past.length > 0 && (
-        <div className="panel">
-          <div className="panel-head">
-            <h2>בקשות קודמות</h2>
-          </div>
-
-          <table>
-            <tbody>
-              {past.map((r) => (
-                <tr key={r.id} style={{ cursor: "default" }}>
-                  <td>{r.summary}</td>
-                  <td><span className={STATUS[r.status].tone}>{STATUS[r.status].label}</span></td>
-                  <td style={{ color: "var(--muted)", fontSize: 13 }}>
-                    {when(r.decidedAt ?? r.createdAt)}
-                    {r.decidedBy ? ` · ${r.decidedBy}` : ""}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
     </>
   );
 }
