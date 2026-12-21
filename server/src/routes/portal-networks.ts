@@ -7,7 +7,6 @@ import { z } from "zod";
 import { withTenant, withPlatform } from "../db/client.ts";
 import { createGuards } from "../auth/guards.ts";
 import { rebuildAssignedPolicies, rebuildTenantPolicies } from "../policy/recompose.ts";
-import { hasFeature } from "../billing/entitlements.ts";
 import { isPlatformRole } from "../auth/rbac.ts";
 import type { ActiveSession } from "../auth/session.ts";
 import type { Config } from "../config.ts";
@@ -211,10 +210,9 @@ export async function registerNetworkRoutes(
    *
    * ---
    *
-   * ביכולת per_device_policy בלבד, וההודעה אומרת זאת במפורש.
-   *
-   * "אין הרשאה" היה שולח את ההורה לחפש בעיה בחשבון שלו. מה שהוא
-   * צריך לדעת הוא שזו יכולת שנקנית, ומה היא נותנת.
+   * פתוח לכל מסלול, כולל החינמי. עד דצמבר 2026 זה היה ביכולת
+   * per_device_policy בלבד, ובהחלטה של בעל המוצר ההגבלה בוטלה:
+   * ההבדל היחיד בין המסלולים הוא מספר המחשבים.
    */
   app.post<{ Params: { id: string } }>(
     "/api/portal/v1/networks/:id/decide-for-device",
@@ -226,13 +224,6 @@ export async function registerNetworkRoutes(
 
       if (!parsed.success) return reply.code(400).send({ error: "בקשה לא תקינה" });
       if (!tenantId) return reply.code(400).send({ error: "אין דייר משויך" });
-
-      if (!(await hasFeature(pool, tenantId, "per_device_policy"))) {
-        return reply.code(403).send({
-          error: "הגדרה נפרדת לכל מחשב אינה כלולה במנוי הנוכחי. "
-            + "היא מאפשרת לאשר רשת למחשב אחד בלי לאשר אותה לשאר.",
-        });
-      }
 
       if (parsed.data.approval === "approved") {
         const network = await targetLabel(tenantId, { networkId: request.params.id });

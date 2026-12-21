@@ -6,7 +6,7 @@ import { withPlatform, withTenant } from "../db/client.ts";
 import { createGuards } from "../auth/guards.ts";
 import { isPlatformRole } from "../auth/rbac.ts";
 import type { Config } from "../config.ts";
-import { FEATURES, isFeature } from "../billing/entitlements.ts";
+import { OFFERED_FEATURES, isFeature } from "../billing/entitlements.ts";
 
 /**
  * מנויים, מחירון, וביטול.
@@ -295,7 +295,7 @@ export async function registerBillingRoutes(
     };
 
     return reply.send({
-      features: FEATURES.map((key) => ({
+      features: OFFERED_FEATURES.map((key) => ({
         key,
         name: labels[key]?.name ?? key,
         detail: labels[key]?.detail ?? "",

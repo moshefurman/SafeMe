@@ -25,6 +25,16 @@ export const FEATURES = ["per_device_policy"] as const;
 
 export type Feature = (typeof FEATURES)[number];
 
+/**
+ * היכולות שנמכרות היום, כלומר אלה שמסך התוכניות מציע לסמן.
+ *
+ * ריקה: ההבדל היחיד בין המסלולים הוא מספר המחשבים, כולל במסלול
+ * החינמי. per_device_policy נשארת ב-FEATURES רק כדי שתוכניות ומנויים
+ * שכבר נושאים אותה ימשיכו לעבור אימות בשמירה; שום מסלול אינו בודק
+ * אותה עוד.
+ */
+export const OFFERED_FEATURES: readonly Feature[] = [];
+
 export function isFeature(value: string): value is Feature {
   return (FEATURES as readonly string[]).includes(value);
 }
