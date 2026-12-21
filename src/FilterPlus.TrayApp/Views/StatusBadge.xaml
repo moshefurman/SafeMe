@@ -15,40 +15,43 @@
         UseLayoutRounding="True"
         SnapsToDevicePixels="True">
 
-    <!-- שוליים לצל. בלעדיהם הצל נחתך בקצה החלון. -->
-    <Grid Margin="14">
+    <!--
+        החלון הוא הגלולה עצמה, בלי שוליים ובלי צל.
+
+        עד 1.1.80 היו סביבה 14 פיקסלים של צל מכל צד. הצל אינו שקוף
+        לגמרי, ולכן Windows מסר ל-FilterPlus גם לחיצות שנפלו עליו: התג
+        תפס שטח גדול בהרבה ממה שנראה, חסם כפתורים שמתחתיו, ולחיצה
+        לידו פתחה את חלון המצב. פיקסל שקוף לגמרי, לעומת זאת, מעביר
+        את הלחיצה לחלון שמתחת, וכך גם הפינות המעוגלות.
+    -->
+    <Grid>
         <Border x:Name="Pill"
-                CornerRadius="21"
-                Padding="9,6,14,6"
+                CornerRadius="19"
+                Padding="7,4,11,4"
                 Background="#F0161C24"
                 BorderBrush="#40FFFFFF"
                 BorderThickness="1">
 
-            <Border.Effect>
-                <DropShadowEffect BlurRadius="18" ShadowDepth="3"
-                                  Direction="270" Opacity="0.45" Color="#000000" />
-            </Border.Effect>
-
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
 
                 <!-- המגן. אותה צורה בדיוק כמו אייקון התוכנה ואייקון המגש. -->
-                <Image x:Name="ShieldImage" Width="28" Height="28"
+                <Image x:Name="ShieldImage" Width="22" Height="22"
                        VerticalAlignment="Center" />
 
-                <StackPanel x:Name="TextPanel" Margin="9,0,0,0" VerticalAlignment="Center">
+                <StackPanel x:Name="TextPanel" Margin="7,0,0,0" VerticalAlignment="Center">
                     <TextBlock x:Name="StatusText"
                                Text="בודק..."
-                               FontSize="13.5"
+                               FontSize="12.5"
                                FontWeight="SemiBold"
                                Foreground="#FFF1F5FA"
-                               LineHeight="16"
+                               LineHeight="15"
                                TextOptions.TextFormattingMode="Ideal" />
 
                     <TextBlock x:Name="DetailText"
                                Text="FilterPlus"
-                               FontSize="10.5"
+                               FontSize="10"
                                Foreground="#FF93A1B3"
-                               LineHeight="13"
+                               LineHeight="12"
                                Margin="0,1,0,0" />
                 </StackPanel>
             </StackPanel>

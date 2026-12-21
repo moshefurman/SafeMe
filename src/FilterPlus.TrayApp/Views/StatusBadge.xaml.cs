@@ -238,8 +238,8 @@ public partial class StatusBadge : Window
     {
         TextPanel.Visibility = _settings.Collapsed ? Visibility.Collapsed : Visibility.Visible;
         Pill.Padding = _settings.Collapsed
-            ? new Thickness(7)
-            : new Thickness(9, 6, 14, 6);
+            ? new Thickness(5)
+            : new Thickness(7, 4, 11, 4);
 
         CollapseItem.Header = _settings.Collapsed ? "הרחב" : "כווץ";
     }

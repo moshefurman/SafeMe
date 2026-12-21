@@ -19,13 +19,20 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
-        // ה-Watchdog של השירות עלול להפעיל מופע נוסף לפני שהקודם נסגר לגמרי
-        _instanceMutex = new Mutex(true, @"Local\FilterPlus.TrayApp.SingleInstance", out var isFirst);
+        var previewIndex = Array.FindIndex(e.Args, a => a == "--preview");
 
-        if (!isFirst)
+        // תצוגה מקדימה רק מציירת תמונה ויוצאת, ולכן אינה מתחרה על המופע
+        // היחיד. בלי זה אי אפשר היה להפיק אותה במחשב שהתוכנה רצה בו.
+        if (previewIndex < 0)
         {
-            Shutdown();
-            return;
+            // ה-Watchdog של השירות עלול להפעיל מופע נוסף לפני שהקודם נסגר לגמרי
+            _instanceMutex = new Mutex(true, @"Local\FilterPlus.TrayApp.SingleInstance", out var isFirst);
+
+            if (!isFirst)
+            {
+                Shutdown();
+                return;
+            }
         }
 
         // כל ממשקי FilterPlus בעברית, ולכן כיוון הפריסה הוא מימין לשמאל כברירת מחדל
@@ -37,8 +44,6 @@ public partial class App : Application
 
         // מצב תצוגה מקדימה: מרנדר את התג לתמונה ויוצא. משמש לבדיקה
         // ולתיעוד, ואינו מפעיל שירותי רקע.
-        var previewIndex = Array.FindIndex(e.Args, a => a == "--preview");
-
         if (previewIndex >= 0)
         {
             var path = previewIndex + 1 < e.Args.Length
