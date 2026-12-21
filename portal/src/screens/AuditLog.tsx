@@ -42,6 +42,7 @@ export const ACTION_LABEL: Record<string, string> = {
   "trustee.request.created": "בקשה לנאמן",
   "trustee.request.approved": "נאמן אישר בקשה",
   "trustee.request.denied": "נאמן דחה בקשה",
+  "trustee.request.expired": "בקשה לנאמן נסגרה בלי תשובה",
   "support.password_reset_sent": "המוקד שלח קישור איפוס",
   "support.mfa_reset": "המוקד ביטל אימות דו-שלבי",
   "support.trustee_request_released": "המוקד אישר בקשה במקום נאמן",

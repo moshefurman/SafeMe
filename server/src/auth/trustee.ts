@@ -231,11 +231,117 @@ export function requestMessage(input: {
       "הפעולה לא תתבצע בלי אישורך. לאישור או לדחייה:",
       input.link,
       "",
-      "אין מועד אחרון: הבקשה ממתינה עד שתענה. אם אינך בטוח, אל תאשר.",
+      `הבקשה ממתינה לתשובתך ${EXPIRE_DAYS} ימים. אם לא תענה עד אז היא תיסגר מעצמה, והפעולה לא תתבצע.`,
+      "אם אינך בטוח, אל תאשר.",
       "",
       "— Filter+‎",
     ].join("\n"),
   };
+}
+
+/** ההודעה לנאמן על בקשה שנסגרה בלי תשובה. */
+function expiredMessage(input: { to: string; trusteeName: string; tenantName: string; summary: string }): Message {
+  return {
+    to: input.to,
+    subject: `Filter+‎ · הבקשה נסגרה בלי תשובה: ${input.summary}`,
+    body: [
+      `שלום ${input.trusteeName},`,
+      "",
+      `לפני ${EXPIRE_DAYS} ימים נשלחה אליך בקשה מ${input.tenantName}:`,
+      "",
+      `    ${input.summary}`,
+      "",
+      "הבקשה לא נענתה, ולכן נסגרה מעצמה. הפעולה לא בוצעה, והקישור שנשלח אליך כבר אינו פעיל.",
+      "אין צורך לעשות דבר. אם הפעולה עדיין נחוצה, בעל החשבון יבקש אותה שוב ותקבל הודעה חדשה.",
+      "",
+      "— Filter+‎",
+    ].join("\n"),
+  };
+}
+
+/**
+ * כמה ימים בקשה ממתינה לנאמן.
+ *
+ * עד דצמבר 2026 בקשה חיכתה בלי סוף. בקשה מלפני שבועיים עדיין "תפסה"
+ * את אותו שינוי: מי שביקש אותו שוב קיבל "כבר ממתינה", ולנאמן לא נשלח
+ * דבר. שלושה ימים, בהחלטה של בעל המוצר.
+ */
+export const EXPIRE_DAYS = 3;
+
+/**
+ * סוגר בקשות שלא נענו, ומודיע לנאמן על כל אחת.
+ *
+ * נקרא בסבב הרקע לכל החשבונות, ובשער לחשבון אחד: השרת נרדם כשאין
+ * פעילות, והסבב לבדו היה משאיר בקשה ישנה פתוחה בדיוק ברגע שבעל
+ * החשבון חוזר ומבקש אותה שוב.
+ *
+ * העדכון הוא שמחזיר את השורות, ולכן שתי קריאות בו-זמנית אינן שולחות
+ * את אותה הודעה פעמיים.
+ */
+export async function expireUnanswered(tenantId?: string): Promise<number> {
+  if (deps === null) return 0;
+
+  const { pool, log } = deps;
+
+  let closed: Array<{ id: string; tenant_id: string; summary: string }>;
+
+  try {
+    closed = await withPlatform(pool, SYSTEM, async (tx) => {
+      const r = await tx.query<{ id: string; tenant_id: string; summary: string }>(
+        `UPDATE trustee_requests
+            SET status = 'expired', decided_at = now(), decide_hash = NULL
+          WHERE status = 'pending'
+            AND created_at < now() - make_interval(days => $1)
+            AND ($2::uuid IS NULL OR tenant_id = $2::uuid)
+        RETURNING id, tenant_id, summary`,
+        [EXPIRE_DAYS, tenantId ?? null],
+      );
+
+      for (const row of r.rows) {
+        await tx.query(
+          `INSERT INTO audit_log (actor_type, action, tenant_id, payload)
+           VALUES ('system', 'trustee.request.expired', $1, $2)`,
+          [row.tenant_id, JSON.stringify({ request: row.id, summary: row.summary })],
+        );
+      }
+
+      return r.rows;
+    });
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+
+    // 23514: המצב "expired" נוסף ב-0064. שרת שעלה לפני המיגרציה מתנהג כמו לפניה.
+    if (code === "23514" || missingTable(error)) return 0;
+
+    throw error;
+  }
+
+  const states = new Map<string, TrusteeState>();
+
+  for (const row of closed) {
+    try {
+      let state = states.get(row.tenant_id);
+
+      if (!state) {
+        state = await loadTrusteeState(pool, row.tenant_id);
+        states.set(row.tenant_id, state);
+      }
+
+      const current = state;
+
+      await notifyTrustees(current, (t) => expiredMessage({
+        to: t.email,
+        trusteeName: t.name,
+        tenantName: current.tenantName,
+        summary: row.summary,
+      }));
+    } catch (error) {
+      // הבקשה כבר נסגרה. הודעה שלא יצאה אינה סיבה להפיל את הסבב.
+      log.warn({ err: error, requestId: row.id }, "הודעה לנאמן על בקשה שנסגרה נכשלה");
+    }
+  }
+
+  return closed.length;
 }
 
 /** ההודעה לנאמן על הקלה שכבר בוצעה, במצב שבו הוא רק מיודע. */
@@ -328,6 +434,9 @@ export async function trusteeGate(
   const hash = bodyHash(method, path, request.body);
 
   const { pool, portalUrl } = deps;
+
+  // בקשה ישנה שלא נענתה נסגרת לפני הבדיקה, כדי שהבקשה הזו תיפתח כחדשה
+  await expireUnanswered(tenantId);
 
   const outcome = await withPlatform(pool, SYSTEM, async (tx) => {
     // אישור שכבר ניתן לפעולה הזו בדיוק: מנוצל פעם אחת, והפעולה עוברת

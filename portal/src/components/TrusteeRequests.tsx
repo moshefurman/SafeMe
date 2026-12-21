@@ -21,7 +21,7 @@ interface TrusteeRequest {
   method: string;
   path: string;
   body: unknown;
-  status: "pending" | "approved" | "denied" | "cancelled" | "executed";
+  status: "pending" | "approved" | "denied" | "cancelled" | "executed" | "expired";
   createdAt: string;
   decidedAt: string | null;
   decidedBy: string | null;
@@ -39,6 +39,7 @@ const STATUS: Record<TrusteeRequest["status"], { label: string; tone: string }> 
   denied: { label: "נדחתה", tone: "tag" },
   cancelled: { label: "בוטלה", tone: "tag" },
   executed: { label: "בוצעה", tone: "tag" },
+  expired: { label: "נסגרה בלי תשובה", tone: "tag" },
 };
 
 /**
@@ -157,8 +158,8 @@ export function TrusteeRequests(): JSX.Element | null {
           </ul>
 
           <p className="panel-body muted small" style={{ paddingTop: 0 }}>
-            בקשה ממתינה עד שהנאמן עונה, בלי מועד אחרון. כשהוא מאשר, הפעולה מתבצעת
-            מעצמה ואין צורך לחזור עליה.
+            כשהנאמן מאשר, הפעולה מתבצעת מעצמה ואין צורך לחזור עליה. בקשה שלא נענתה
+            תוך 3 ימים נסגרת מעצמה, והנאמן מקבל על כך הודעה. אפשר לבקש אותה שוב.
           </p>
         </>
       )}

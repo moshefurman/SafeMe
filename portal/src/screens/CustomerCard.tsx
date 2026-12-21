@@ -100,7 +100,7 @@ const TENANT_STATUS: Record<string, string> = { active: "פעיל", suspended: "
 const USER_STATUS: Record<string, string> = { active: "פעיל", invited: "טרם אימת דוא\"ל", suspended: "מושעה", disabled: "מושבת" };
 const NETWORK: Record<string, string> = { strict: "מחמיר", balanced: "מאוזן", lenient: "מקל" };
 const REQUEST: Record<string, string> = {
-  pending: "ממתינה לנאמן", approved: "אושרה", denied: "נדחתה", cancelled: "בוטלה", executed: "בוצעה",
+  pending: "ממתינה לנאמן", approved: "אושרה", denied: "נדחתה", cancelled: "בוטלה", executed: "בוצעה", expired: "נסגרה בלי תשובה",
 };
 
 /** פעולות היומן, בעברית. פעולה שאינה ברשימה מוצגת בשמה הגולמי, ולא מוסתרת. */
@@ -119,6 +119,7 @@ const ACTION: Record<string, string> = {
   "trustee.request.created": "בקשה לנאמן",
   "trustee.request.approved": "נאמן אישר בקשה",
   "trustee.request.denied": "נאמן דחה בקשה",
+  "trustee.request.expired": "בקשה לנאמן נסגרה בלי תשובה",
   "support.password_reset_sent": "המוקד שלח קישור איפוס",
   "support.mfa_reset": "המוקד ביטל אימות דו-שלבי",
   "support.trustee_request_released": "המוקד שחרר בקשה לנאמן",

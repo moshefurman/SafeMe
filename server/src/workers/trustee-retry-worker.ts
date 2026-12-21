@@ -1,9 +1,9 @@
 import type { FastifyInstance } from "fastify";
 
-import { retryApproved } from "../auth/trustee.ts";
+import { expireUnanswered, retryApproved } from "../auth/trustee.ts";
 
 /**
- * מבצע בקשות שהנאמן אישר והביצוע שלהן נכשל.
+ * מבצע בקשות שהנאמן אישר והביצוע שלהן נכשל, וסוגר בקשות שלא נענו.
  *
  * האישור מבצע את הפעולה מיד. כשזה נכשל, למשל בגלל תקלה רגעית,
  * הבקשה נשארת "אושרה". בלי הסבב הזה היא הייתה מחכה שבעל החשבון
@@ -20,6 +20,15 @@ export function startTrusteeRetryWorker(app: FastifyInstance, everyMs = 5 * 60 *
     running = true;
 
     try {
+      // בנפרד: כישלון בסגירת בקשות ישנות אינו עוצר את ביצוע מה שאושר
+      try {
+        const expired = await expireUnanswered();
+
+        if (expired > 0) app.log.info({ expired }, "בקשות לנאמן שלא נענו נסגרו");
+      } catch (error) {
+        app.log.warn({ err: error }, "סגירת בקשות לנאמן שלא נענו נכשלה");
+      }
+
       const result = await retryApproved(app);
 
       if (result.done + result.failed + result.closed > 0) {
