@@ -151,19 +151,58 @@ export async function loadTrusteeState(pool: pg.Pool, tenantId: string): Promise
   }
 }
 
+/**
+ * שליחה אחת, עם ניסיון שני.
+ *
+ * הודעה לנאמן היא מה שמחזיק את בעל החשבון מחכה: עד שהיא מגיעה שום
+ * דבר לא זז. כישלון חולף אצל ספק הדוא"ל (עומס, מגבלת קצב) היה נבלע
+ * כאן, המסך אמר "נשלחה בקשה", והנאמן לא קיבל דבר עד שמישהו לחץ על
+ * תזכורת. לכן ניסיון שני אחרי שנייה וחצי, ורק אז כישלון.
+ *
+ * אותה הודעה פעמיים, במקרה הנדיר שהראשונה יצאה בכל זאת, אינה מזיקה:
+ * זה אותו קישור לאותה בקשה.
+ */
+const SEND_RETRY_MS = 1500;
+
 async function send(message: Message): Promise<boolean> {
   if (deps === null) return false;
 
-  try {
-    await deps.mailer.send(message);
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      await deps.mailer.send(message);
 
-    return true;
-  } catch (error) {
-    deps.log.warn({ err: error, to: message.to }, "שליחת הודעה לנאמן נכשלה");
+      return true;
+    } catch (error) {
+      deps.log.warn({ err: error, to: message.to, attempt }, "שליחת הודעה לנאמן נכשלה");
 
-    return false;
+      if (attempt === 1) await new Promise((resolve) => setTimeout(resolve, SEND_RETRY_MS));
+    }
+  }
+
+  return false;
+}
+
+/**
+ * מתי יצאה לאחרונה הודעה על כל בקשה, כדי שלחיצה חוזרת לא תציף.
+ *
+ * בזיכרון ולא במסד: זו הגנה מפני רצף לחיצות, לא רישום. אחרי הפעלה
+ * מחדש של השרת הלחיצה הבאה פשוט שולחת שוב, וזה בסדר.
+ */
+const RESEND_AFTER_MS = 2 * 60_000;
+const lastSent = new Map<string, number>();
+
+function markSent(requestId: string): void {
+  lastSent.set(requestId, Date.now());
+
+  // המפה אינה גדלה בלי גבול: מה שעבר את החלון כבר אינו משנה דבר
+  if (lastSent.size > 5000) {
+    const cutoff = Date.now() - RESEND_AFTER_MS;
+
+    for (const [id, at] of lastSent) if (at < cutoff) lastSent.delete(id);
   }
 }
+
+const WHERE_TO_REMIND = "בלשונית \"היסטוריה והתראות\", תחת בקשות לנאמן";
 
 /** ההודעה לנאמן על בקשה שממתינה לו. */
 export function requestMessage(input: {
@@ -304,23 +343,48 @@ export async function trusteeGate(
     if (approved.rows[0]) return { kind: "pass" as const };
 
     // ביצוע אוטומטי שלא מצא את האישור שלו: לא יוצרים בקשה חדשה בשמו
-    if (request.portal?.replay === true) return { kind: "waiting" as const, token: null };
+    if (request.portal?.replay === true) {
+      return { kind: "waiting" as const, token: null, id: null, fresh: false };
+    }
 
-    // בקשה זהה שכבר ממתינה: לא נוצרת עוד אחת, ולא נשלח עוד דוא"ל
+    /*
+     * בקשה זהה שכבר ממתינה: לא נוצרת עוד אחת.
+     *
+     * מי שחוזר על הפעולה אומר "הנאמן עוד לא קיבל", ולכן החזרה היא
+     * תזכורת: הקישור מוחלף וההודעה נשלחת שוב, כמו בכפתור "שלח
+     * תזכורת". לא יותר מפעם בשתי דקות, כדי שרצף לחיצות לא ישלח רצף
+     * הודעות.
+     */
     const pending = await tx.query<{ id: string }>(
       `SELECT id FROM trustee_requests
         WHERE tenant_id = $1 AND body_hash = $2 AND status = 'pending' LIMIT 1`,
       [tenantId, hash],
     );
 
-    if (pending.rows[0]) return { kind: "waiting" as const, token: null };
+    const waiting = pending.rows[0];
+
+    if (waiting) {
+      if (Date.now() - (lastSent.get(waiting.id) ?? 0) < RESEND_AFTER_MS) {
+        return { kind: "waiting" as const, token: null, id: waiting.id, fresh: false };
+      }
+
+      const again = newToken();
+
+      await tx.query(
+        "UPDATE trustee_requests SET decide_hash = $2 WHERE id = $1 AND status = 'pending'",
+        [waiting.id, hashToken(again)],
+      );
+
+      return { kind: "waiting" as const, token: again, id: waiting.id, fresh: false };
+    }
 
     const token = newToken();
 
-    await tx.query(
+    const created = await tx.query<{ id: string }>(
       `INSERT INTO trustee_requests
          (tenant_id, requested_by, summary, method, path, body, body_hash, decide_hash)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING id`,
       [
         tenantId, session.user.userId, summary, method, path,
         JSON.stringify(request.body ?? {}), hash, hashToken(token),
@@ -333,15 +397,18 @@ export async function trusteeGate(
       [session.user.userId, tenantId, JSON.stringify({ summary, method, path })],
     );
 
-    return { kind: "waiting" as const, token };
+    return { kind: "waiting" as const, token, id: created.rows[0]!.id, fresh: true };
   });
 
   if (outcome.kind === "pass") return false;
 
+  // null: לא נשלח דבר עכשיו. מספר: כמה הודעות יצאו בפועל.
+  let sent: number | null = null;
+
   if (outcome.token !== null) {
     const token = outcome.token;
 
-    await notifyTrustees(state, (t) => requestMessage({
+    sent = await notifyTrustees(state, (t) => requestMessage({
       to: t.email,
       trusteeName: t.name,
       tenantName: state.tenantName,
@@ -349,16 +416,32 @@ export async function trusteeGate(
       summary,
       link: `${portalUrl}/trustee?token=${token}&by=${t.id}`,
     }));
+
+    if (sent > 0 && outcome.id !== null) markSent(outcome.id);
   }
 
   const names = state.trustees.map((t) => t.name).join(", ");
 
-  await reply.code(409).send({
-    error: outcome.token !== null
-      ? `הפעולה דורשת אישור של הנאמן (${names}). נשלחה אליו בקשה, והפעולה תתבצע מעצמה כשיאשר.`
-      : `הפעולה כבר ממתינה לאישור הנאמן (${names}). אפשר לשלוח לו תזכורת בהגדרות, תחת נאמן.`,
-    trusteePending: true,
-  });
+  /*
+   * ההודעה אומרת מה קרה בפועל, ולא מה שהיה אמור לקרות.
+   *
+   * "נשלחה אליו בקשה" נאמר כאן גם כשהשליחה נכשלה, ובעל החשבון חיכה
+   * לנאמן שלא קיבל דבר. ומי שהנאמן שלו עוד לא רואה את ההודעה צריך
+   * לדעת שדוא"ל לוקח לפעמים כמה דקות, ומה עושים אם לא הגיע.
+   */
+  const error = sent === null
+    ? `הפעולה כבר ממתינה לאישור הנאמן (${names}), והבקשה נשלחה אליו לפני רגע. `
+      + `דוא"ל מגיע לפעמים אחרי כמה דקות. אם לא הגיע, אפשר לשלוח תזכורת ${WHERE_TO_REMIND}.`
+    : sent === 0
+      ? `הפעולה דורשת אישור של הנאמן (${names}). הבקשה נשמרה, אבל שליחת הדוא"ל אליו נכשלה. `
+        + `אפשר לשלוח אותה שוב ${WHERE_TO_REMIND}.`
+      : outcome.fresh
+        ? `הפעולה דורשת אישור של הנאמן (${names}). הבקשה נשלחה אליו בדוא"ל עכשיו, והפעולה תתבצע מעצמה כשיאשר. `
+          + `דוא"ל מגיע לפעמים אחרי כמה דקות. אם לא הגיע, אפשר לשלוח תזכורת ${WHERE_TO_REMIND}.`
+        : `הפעולה כבר ממתינה לאישור הנאמן (${names}). נשלחה אליו עכשיו תזכורת בדוא"ל, `
+          + "והפעולה תתבצע מעצמה כשיאשר.";
+
+  await reply.code(409).send({ error, trusteePending: true });
 
   return true;
 }
@@ -616,7 +699,7 @@ export async function executeApproved(app: FastifyInstance, requestId: string): 
           "",
           `    ${row.summary}`,
           "",
-          "הקוד מחכה במרכז הניהול: הגדרות, נאמן, ושם \"הצג קוד הסרה\". האישור תקף ליממה.",
+          "הקוד מחכה במרכז הניהול: היסטוריה והתראות, בקשות לנאמן, ושם \"הצג קוד הסרה\". האישור תקף ליממה.",
           "",
           "— Filter+‎",
         ].join("\n"),
