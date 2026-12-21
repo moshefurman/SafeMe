@@ -171,9 +171,13 @@ async function send(message: Message): Promise<boolean> {
     try {
       await deps.mailer.send(message);
 
+      // גם הצלחה נרשמת. בלי השורה הזו אי אפשר היה לדעת מהיומן אם הודעה
+      // שהנאמן "לא קיבל" יצאה מכאן או לא נשלחה כלל. trusteeMail לחיפוש.
+      deps.log.info({ trusteeMail: "sent", to: message.to, attempt }, "הודעה לנאמן נמסרה לספק הדואר");
+
       return true;
     } catch (error) {
-      deps.log.warn({ err: error, to: message.to, attempt }, "שליחת הודעה לנאמן נכשלה");
+      deps.log.warn({ err: error, trusteeMail: "failed", to: message.to, attempt }, "שליחת הודעה לנאמן נכשלה");
 
       if (attempt === 1) await new Promise((resolve) => setTimeout(resolve, SEND_RETRY_MS));
     }
