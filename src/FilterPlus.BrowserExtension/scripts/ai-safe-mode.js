@@ -56,7 +56,24 @@
     return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
 
-  var IS_LATIN = /^[a-zA-Z0-9\s]+$/;
+  /*
+   * מילה שלמה, בכל שפה.
+   *
+   * קודם רק מילים באותיות לטיניות נבדקו כמילה שלמה, וכל השאר נבדקו
+   * כרצף אותיות. בעברית זה תפס כמעט כל תשובה: "מין" בתוך "זמין",
+   * "זין" בתוך "מזין", "ישו" בתוך "ברישום". עכשיו ביטוי נתפס רק
+   * כשאין אות או ספרה צמודה אליו משני הצדדים.
+   *
+   * בעברית מילה מקבלת אותיות שימוש בתחילתה ("והפורנו", "בסקס"),
+   * ולכן הן מותרות לפני ביטוי של ארבע אותיות ומעלה. בביטוי קצר
+   * יותר הן יוצרות מילים אחרות ("הזין" הוא גם פועל), ושם נדרשת
+   * המילה בדיוק כפי שנכתבה.
+   */
+  var EDGE_BEFORE = '(?<![\\p{L}\\p{N}_])';
+  var EDGE_AFTER = '(?![\\p{L}\\p{N}_])';
+  var HEBREW_PREFIX = '[\u05D5\u05D4\u05D1\u05DC\u05DB\u05E9\u05DE]{0,2}';
+  var STARTS_HEBREW = /^[\u05D0-\u05EA]/;
+  var PREFIX_MIN_LENGTH = 4;
 
   function buildKeywordRegex(keywords) {
     if (!keywords || keywords.length === 0) { blockedRe = null; return; }
@@ -64,11 +81,17 @@
     for (var i = 0; i < keywords.length; i++) {
       var kw = keywords[i].trim();
       if (!kw) continue;
-      var escaped = escapeRegex(kw);
-      if (IS_LATIN.test(kw)) escaped = '\\b' + escaped + '\\b';
+      var escaped = escapeRegex(kw).replace(/\s+/g, '\\s+');
+      if (STARTS_HEBREW.test(kw) && kw.length >= PREFIX_MIN_LENGTH) escaped = HEBREW_PREFIX + escaped;
       parts.push(escaped);
     }
-    blockedRe = parts.length > 0 ? new RegExp(parts.join('|'), 'i') : null;
+    try {
+      blockedRe = parts.length > 0
+        ? new RegExp(EDGE_BEFORE + '(?:' + parts.join('|') + ')' + EDGE_AFTER, 'iu')
+        : null;
+    } catch (e) {
+      blockedRe = null;
+    }
   }
 
   /* ─── גודל תמונה ─── */
@@ -124,6 +147,66 @@
     return null;
   }
 
+  /*
+   * הטקסט ששייך לבלוק עצמו, בלי הבלוקים שבתוכו.
+   *
+   * הסלקטור רחב בכוונה, ולכן הוא תופס גם את מה שעוטף את כל השיחה.
+   * בדיקת כל הטקסט של עטיפה כזו טשטשה שיחה שלמה בגלל מילה אחת
+   * בהודעה אחת. כאן כל קטע טקסט נזקף רק לבלוק הקרוב ביותר אליו,
+   * וכך מטושטשת ההודעה שבה המילה מופיעה, ולא מה שמעליה.
+   */
+  function ownText(block) {
+    if (!block.querySelector(MESSAGE_SELECTOR)) return block.innerText || block.textContent || '';
+
+    var walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+    var parts = [];
+    var node;
+    while ((node = walker.nextNode())) {
+      var parent = node.parentElement;
+      if (parent && findMessageBlock(parent) === block) parts.push(node.nodeValue);
+    }
+    return parts.join('\n');
+  }
+
+  /*
+   * תשובה שעוד נכתבת.
+   *
+   * התשובה מגיעה חלקים חלקים, ומילה תמימה נראית לרגע כמילה חסומה:
+   * "analysis" מופיעה קודם כ-"anal". התאמה שנגמרת בדיוק בסוף הטקסט
+   * נבדקת שוב אחרי שהכתיבה נרגעת, ורק אז מטושטשת.
+   */
+  var SETTLE_MS = 1500;
+  var lastChange = new WeakMap();
+  var recheck = new Set();
+  var recheckTimer = null;
+
+  function checkBlock(block) {
+    if (!blockedRe || !block || block.classList.contains(BLUR_CLASS)) return;
+
+    var text = ownText(block);
+    var m = blockedRe.exec(text);
+    if (!m) return;
+
+    var atTail = text.slice(m.index + m[0].length).trim() === '';
+    var changed = lastChange.get(block) || 0;
+    if (atTail && Date.now() - changed < SETTLE_MS) {
+      recheck.add(block);
+      if (!recheckTimer) {
+        recheckTimer = setTimeout(function () {
+          recheckTimer = null;
+          var blocks = Array.from(recheck);
+          recheck.clear();
+          for (var i = 0; i < blocks.length; i++) {
+            if (document.body.contains(blocks[i])) checkBlock(blocks[i]);
+          }
+        }, SETTLE_MS + 100);
+      }
+      return;
+    }
+
+    blurBlock(block);
+  }
+
   function blurBlock(block) {
     if (!block || block.classList.contains(BLUR_CLASS)) return;
     block.classList.add(BLUR_CLASS);
@@ -152,27 +235,32 @@
   function flushScan() {
     if (!blockedRe) { dirtyNodes.clear(); return; }
 
+    var now = Date.now();
+    var blocks = new Set();
+
     dirtyNodes.forEach(function (node) {
       if (!document.body.contains(node)) return;
       var el = node.nodeType === 3 ? node.parentElement : node;
       if (!el) return;
+
+      // הבלוק שהשינוי נמצא בו, וכל בלוק שנוסף יחד איתו.
       var block = findMessageBlock(el);
-      if (!block || block.classList.contains(BLUR_CLASS)) return;
-      var text = block.innerText || block.textContent || '';
-      if (blockedRe.test(text)) blurBlock(block);
+      if (block) { blocks.add(block); lastChange.set(block, now); }
+
+      if (node.nodeType === 1) {
+        var inner = el.querySelectorAll(MESSAGE_SELECTOR);
+        for (var i = 0; i < inner.length; i++) blocks.add(inner[i]);
+      }
     });
     dirtyNodes.clear();
+
+    blocks.forEach(checkBlock);
   }
 
   function rescanText() {
     if (!blockedRe) return;
     var blocks = document.querySelectorAll(MESSAGE_SELECTOR);
-    for (var i = 0; i < blocks.length; i++) {
-      var block = blocks[i];
-      if (block.classList.contains(BLUR_CLASS)) continue;
-      var text = block.innerText || block.textContent || '';
-      if (blockedRe.test(text)) blurBlock(block);
-    }
+    for (var i = 0; i < blocks.length; i++) checkBlock(blocks[i]);
   }
 
   /* ─── עיבוד תמונות ─── */

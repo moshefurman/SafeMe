@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Filter+",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Filter+ companion: on-device web filtering for offices and organizations. Approved-sites list, AI-tool and YouTube filtering.",
 
   "permissions": [
@@ -16,6 +16,7 @@
     "*://chat.openai.com/*",
     "*://*.claude.ai/*",
     "*://*.copilot.microsoft.com/*",
+      "*://*.copilot.com/*",
     "*://*.gemini.google.com/*",
     "*://*.perplexity.ai/*",
     "*://*.deepseek.com/*",
@@ -49,6 +50,7 @@
         "*://chat.openai.com/*",
         "*://*.claude.ai/*",
         "*://*.copilot.microsoft.com/*",
+      "*://*.copilot.com/*",
         "*://*.gemini.google.com/*",
         "*://*.perplexity.ai/*",
         "*://*.deepseek.com/*",

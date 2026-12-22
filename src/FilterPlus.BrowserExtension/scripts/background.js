@@ -64,7 +64,7 @@ function applyRuleset(config) {
 
 var AI_URLS = [
   '*://*.chatgpt.com/*', '*://chat.openai.com/*',
-  '*://*.claude.ai/*', '*://*.copilot.microsoft.com/*',
+  '*://*.claude.ai/*', '*://*.copilot.microsoft.com/*', '*://*.copilot.com/*',
   '*://*.gemini.google.com/*', '*://*.perplexity.ai/*',
   '*://*.deepseek.com/*', '*://*.mistral.ai/*', '*://chat.mistral.ai/*',
   '*://*.poe.com/*', '*://*.you.com/*', '*://*.grok.com/*'
