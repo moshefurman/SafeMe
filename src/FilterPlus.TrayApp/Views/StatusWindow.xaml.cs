@@ -106,7 +106,7 @@ public partial class StatusWindow : Window
         AddRow("רמת הסינון בחשבון", LevelText(snapshot));
         AddRow("רשת פעילה", BuildNetworkText(snapshot));
         AddRow("כתובת ציבורית", snapshot.PublicIp ?? "לא ידועה");
-        AddRow("גרסת FilterPlus", snapshot.AgentVersion);
+        AddRow("גרסת סוכן", snapshot.AgentVersion);
         AddRow("גרסת מדיניות", snapshot.PolicyVersion > 0 ? snapshot.PolicyVersion.ToString() : "עוד לא התקבלה");
         AddRow("חוקי רשת פעילים", snapshot.WfpFilterCount.ToString());
 
