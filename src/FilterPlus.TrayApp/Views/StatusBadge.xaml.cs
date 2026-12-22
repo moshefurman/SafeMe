@@ -46,6 +46,12 @@ public partial class StatusBadge : Window
     /// <summary>פועל כל עוד התג מוזז הצידה. כשהוא מסתיים, התג חוזר לפינה.</summary>
     private readonly DispatcherTimer _asideTimer = new() { Interval = AsideTime };
 
+    /// <summary>משך ההחלקה חזרה לפינה. קצר: זו תנועה שרואים, לא שמחכים לה.</summary>
+    private static readonly TimeSpan GlideTime = TimeSpan.FromMilliseconds(350);
+
+    /// <summary>מתי התחילה ההחלקה חזרה, ומאיפה. null כשאין החלקה.</summary>
+    private (DateTime Start, double Left, double Top)? _glide;
+
     private bool _shuttingDown;
 
     private readonly bool _previewOnly;
@@ -103,10 +109,10 @@ public partial class StatusBadge : Window
         SizeChanged += (_, _) =>
         {
             if (_asideTimer.IsEnabled) KeepInsideWorkArea();
-            else Reposition();
+            else if (_glide is null) Reposition();
         };
 
-        _asideTimer.Tick += (_, _) => Reposition();
+        _asideTimer.Tick += (_, _) => GlideHome();
     }
 
     /// <summary>
@@ -161,7 +167,17 @@ public partial class StatusBadge : Window
 
         // כל הצבה מחדש מחזירה לפינה, ולכן ההזזה הצידה מסתיימת כאן
         _asideTimer.Stop();
+        StopGlide();
 
+        var home = Home();
+
+        Left = home.Left;
+        Top = home.Top;
+    }
+
+    /// <summary>המקום של התג בפינה שנבחרה.</summary>
+    private (double Left, double Top) Home()
+    {
         var area = SystemParameters.WorkArea;
 
         var onRight = _settings.Corner is BadgeCorner.BottomRight or BadgeCorner.TopRight;
@@ -177,8 +193,55 @@ public partial class StatusBadge : Window
          * יכול לייצר מיקום שלילי או מעבר לקצה. חלון מצב שאי אפשר
          * לראות אינו חלון מצב, וההידוק הזה זול מכל אבחון.
          */
-        Left = Clamp(left, area.Left, area.Right - ActualWidth);
-        Top = Clamp(top, area.Top, area.Bottom - ActualHeight);
+        return (
+            Clamp(left, area.Left, area.Right - ActualWidth),
+            Clamp(top, area.Top, area.Bottom - ActualHeight));
+    }
+
+    /// <summary>
+    /// מחליק את התג חזרה לפינה, במקום להקפיץ אותו.
+    ///
+    /// קפיצה נראית כמו תקלה: התג נעלם ממקום אחד ומופיע באחר. בהחלקה
+    /// רואים לאן הוא הלך. היעד מחושב מחדש בכל פריים, כך שאם התג
+    /// שינה רוחב באמצע הדרך הוא עדיין נוחת במקום.
+    /// </summary>
+    private void GlideHome()
+    {
+        _asideTimer.Stop();
+        StopGlide();
+
+        _glide = (DateTime.UtcNow, Left, Top);
+
+        CompositionTarget.Rendering += OnGlideFrame;
+    }
+
+    private void OnGlideFrame(object? sender, EventArgs e)
+    {
+        if (_glide is not { } glide) return;
+
+        var t = (DateTime.UtcNow - glide.Start).TotalMilliseconds / GlideTime.TotalMilliseconds;
+
+        if (t >= 1)
+        {
+            Reposition();
+            return;
+        }
+
+        // מאט לקראת הסוף, כמו חפץ שמונח במקומו
+        var eased = 1 - Math.Pow(1 - t, 3);
+        var home = Home();
+
+        Left = glide.Left + (home.Left - glide.Left) * eased;
+        Top = glide.Top + (home.Top - glide.Top) * eased;
+    }
+
+    private void StopGlide()
+    {
+        if (_glide is null) return;
+
+        _glide = null;
+
+        CompositionTarget.Rendering -= OnGlideFrame;
     }
 
     private static double Clamp(double value, double min, double max) =>
@@ -370,6 +433,11 @@ public partial class StatusBadge : Window
     {
         base.OnMouseLeftButtonDown(e);
 
+        // מי שתופס את התג באמצע הדרך חזרה מקבל אותו ליד
+        var wasGliding = _glide is not null;
+
+        StopGlide();
+
         var startLeft = Left;
         var startTop = Top;
 
@@ -388,6 +456,9 @@ public partial class StatusBadge : Window
 
         if (moved < DragThreshold)
         {
+            // לחיצה בלי גרירה באמצע הדרך: התג ממשיך הביתה, ולא נתקע שם
+            if (wasGliding) GlideHome();
+
             ShowDetails();
             return;
         }
@@ -470,6 +541,7 @@ public partial class StatusBadge : Window
         }
 
         _asideTimer.Stop();
+        StopGlide();
 
         _poller.StatusChanged -= OnStatusChanged;
         SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
