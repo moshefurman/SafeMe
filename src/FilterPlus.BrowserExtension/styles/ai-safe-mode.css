@@ -23,11 +23,30 @@
 
 /* ─── טשטוש טקסט חסום ─── */
 
+/*
+ * הטקסט מוסתר בצבע ובצל, ולא ב-filter על הפסקה.
+ *
+ * filter מטשטש גם את הכיתוב שהתוסף מוסיף בתוך הפסקה, והמשתמש ראה
+ * כתם אפור בלי הסבר. כאן רק הטקסט של הדף נעלם, והכיתוב נשאר קריא.
+ */
 .filterplus-ai-blurred {
-  filter: blur(8px) !important;
+  position: relative;
   user-select: none !important;
   pointer-events: none !important;
-  position: relative;
+}
+
+.filterplus-ai-blurred,
+.filterplus-ai-blurred *:not(.filterplus-ai-blur-overlay) {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  text-shadow: 0 0 10px rgba(120, 128, 140, .9) !important;
+}
+
+.filterplus-ai-blurred img,
+.filterplus-ai-blurred svg,
+.filterplus-ai-blurred video,
+.filterplus-ai-blurred canvas {
+  visibility: hidden !important;
 }
 
 .filterplus-ai-blur-overlay {
@@ -36,15 +55,19 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(26, 42, 58, .60);
-  color: rgba(255, 255, 255, .9);
+  background: rgba(26, 42, 58, .55);
+  color: rgba(255, 255, 255, .95) !important;
+  -webkit-text-fill-color: rgba(255, 255, 255, .95) !important;
+  text-shadow: none !important;
   border-radius: 8px;
-  font: 600 15px/1.4 'Segoe UI', Arial, sans-serif;
+  font: 600 14px/1.3 'Segoe UI', Arial, sans-serif;
   letter-spacing: .3px;
+  white-space: nowrap;
+  overflow: hidden;
   z-index: 10;
   pointer-events: auto;
   user-select: none;
-  backdrop-filter: blur(4px);
+  backdrop-filter: blur(6px);
 }
 
 /*

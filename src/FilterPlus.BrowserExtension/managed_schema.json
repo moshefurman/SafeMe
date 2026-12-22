@@ -19,7 +19,7 @@
     },
     "aiBlockedKeywords": {
       "type": "string",
-      "description": "JSON array of keywords/phrases. AI responses containing a match are blurred."
+      "description": "JSON array of keywords/phrases. A paragraph of an AI response containing a match is blurred."
     },
     "whitelistActive": {
       "type": "boolean",

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Filter+",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "description": "Filter+ companion: on-device web filtering for offices and organizations. Approved-sites list, AI-tool and YouTube filtering.",
 
   "permissions": [

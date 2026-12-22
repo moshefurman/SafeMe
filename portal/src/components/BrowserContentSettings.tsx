@@ -162,7 +162,7 @@ export function BrowserContentSettings({
         value={shown.aiSafeMode}
         disabled={locked}
         onChange={(next) => void apply("ai", { aiSafeMode: next }, () => { if (next) setStale(false); })}
-        on="תמונות בתשובות של מנועי AI (ChatGPT, Claude, Copilot, Gemini ועוד) מוסתרות, ותשובה עם מילה חסומה מטושטשת."
+        on="תמונות בתשובות של מנועי AI (ChatGPT, Claude, Copilot, Gemini ועוד) מוסתרות, ופסקה עם מילה חסומה מטושטשת."
         off="אין סינון באתרי AI."
       />
       {result("ai")}
@@ -171,7 +171,7 @@ export function BrowserContentSettings({
         <div className="eg-channels" style={{ marginTop: 8 }}>
           <b>מילים חסומות</b>
           <span className="muted small">
-            {" "}תשובה של ה-AI שמופיעה בה מילה חסומה מטושטשת. רשימה מובנית של
+            {" "}פסקה בתשובה של ה-AI שמופיעה בה מילה חסומה מטושטשת. רשימה מובנית של
             מילים חסומות חלה תמיד, ואין צורך להגדיר אותה. כאן אפשר להוסיף מילים
             משלך, אחת בכל שורה.
           </span>

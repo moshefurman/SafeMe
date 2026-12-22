@@ -6,8 +6,8 @@
    *
    * שתי שכבות סינון:
    * 1. תמונות — תמונה שגדולה מ-MIN_SIZE בשני הצירים מוסתרת.
-   * 2. טקסט — כשיש רשימת מילים חסומות, כל בלוק תשובה שמכיל
-   *    ביטוי מהרשימה מטושטש. ההתאמה אינה תלוית רישיות.
+   * 2. טקסט — כשיש רשימת מילים חסומות, פסקה שמכילה ביטוי
+   *    מהרשימה מטושטשת. ההתאמה אינה תלוית רישיות.
    */
 
   var MIN_SIZE = 64;
@@ -124,48 +124,88 @@
     var ph = document.createElement('div');
     ph.className = PLACEHOLDER_CLASS;
     ph.dir = 'rtl';
-    ph.textContent = '🛡️ Filter+: תמונה הוסתרה';
+    ph.textContent = '🛡️ Filter+\u200E: תמונה הוסתרה';
     el.parentNode.insertBefore(ph, el.nextSibling);
   }
 
-  /* ─── טשטוש בלוק טקסט ─── */
+  /* ─── טשטוש הפסקה ─── */
 
-  var MESSAGE_SELECTOR =
-    '[data-message-id], [data-message-author-role], ' +
-    '.markdown, .prose, .message-content, ' +
-    '[class*="message-"], [class*="Message"], ' +
-    '[class*="response"], [class*="Response"], ' +
-    '[class*="answer"], [class*="turn-"], ' +
-    'article, [role="article"], [role="listitem"]';
+  /*
+   * מה מטושטש: הפסקה שבה המילה מופיעה, ולא יותר.
+   *
+   * קודם התוסף חיפש "בלוק הודעה" לפי שמות מחלקות ותכונות של כל אתר.
+   * זה נשבר לשני הכיוונים: באתר אחד הסלקטור תפס את מה שעוטף את כל
+   * השיחה וטשטש אותה כולה, ובממשק החדש של ChatGPT (נמדד) לא היה אף
+   * אלמנט שמתאים לו, ושום דבר לא טושטש.
+   *
+   * "פסקה" כאן אינה תלויה באתר: האב הקרוב ביותר של הטקסט שאינו
+   * אלמנט בתוך שורה. בפועל זו פסקה, שורה ברשימה, כותרת, תא בטבלה או
+   * קטע קוד.
+   */
+  var BLOCK_TAGS = {
+    P: 1, LI: 1, H1: 1, H2: 1, H3: 1, H4: 1, H5: 1, H6: 1, PRE: 1,
+    BLOCKQUOTE: 1, TD: 1, TH: 1, DD: 1, DT: 1, FIGCAPTION: 1, SUMMARY: 1
+  };
 
-  function findMessageBlock(el) {
-    var node = el;
-    while (node && node !== document.body) {
-      if (node.matches && node.matches(MESSAGE_SELECTOR)) return node;
-      node = node.parentElement;
+  // טקסט שאינו נבדק: מה שהמשתמש מקליד, קוד של הדף, והכיתובים של התוסף עצמו.
+  var SKIP_SELECTOR =
+    'script, style, noscript, textarea, input, ' +
+    '[contenteditable=""], [contenteditable="true"], ' +
+    '.' + PLACEHOLDER_CLASS + ', .' + BLUR_OVERLAY_CLASS;
+
+  var blockCache = new WeakMap();
+
+  function isBlock(el) {
+    if (BLOCK_TAGS[el.tagName]) return true;
+    var known = blockCache.get(el);
+    if (known !== undefined) return known;
+    var display = getComputedStyle(el).display;
+    var block = display.indexOf('inline') !== 0 && display !== 'contents';
+    blockCache.set(el, block);
+    return block;
+  }
+
+  function paragraphOf(node) {
+    var el = node.nodeType === 3 ? node.parentElement : node;
+    while (el && el !== document.body && el !== document.documentElement) {
+      if (isBlock(el)) return el;
+      el = el.parentElement;
     }
     return null;
   }
 
   /*
-   * הטקסט ששייך לבלוק עצמו, בלי הבלוקים שבתוכו.
+   * הטקסט של הפסקה עצמה, בלי פסקאות שבתוכה.
    *
-   * הסלקטור רחב בכוונה, ולכן הוא תופס גם את מה שעוטף את כל השיחה.
-   * בדיקת כל הטקסט של עטיפה כזו טשטשה שיחה שלמה בגלל מילה אחת
-   * בהודעה אחת. כאן כל קטע טקסט נזקף רק לבלוק הקרוב ביותר אליו,
-   * וכך מטושטשת ההודעה שבה המילה מופיעה, ולא מה שמעליה.
+   * שורה ברשימה יכולה להכיל רשימה פנימית. כל קטע טקסט נזקף רק
+   * לפסקה הקרובה אליו, כדי שמילה בשורה פנימית לא תטשטש את כל מה
+   * שמעליה. שבירת שורה נספרת כרווח, כדי ששתי מילים משני צידיה לא
+   * יתחברו למילה אחת.
    */
   function ownText(block) {
-    if (!block.querySelector(MESSAGE_SELECTOR)) return block.innerText || block.textContent || '';
-
-    var walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+    var walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
     var parts = [];
     var node;
     while ((node = walker.nextNode())) {
-      var parent = node.parentElement;
-      if (parent && findMessageBlock(parent) === block) parts.push(node.nodeValue);
+      if (node.nodeType === 1) {
+        if (node.tagName === 'BR') parts.push('\n');
+        continue;
+      }
+      if (paragraphOf(node) === block) parts.push(node.nodeValue);
     }
-    return parts.join('\n');
+    return parts.join('');
+  }
+
+  function blurBlock(block) {
+    if (!block || block.classList.contains(BLUR_CLASS)) return;
+    block.classList.add(BLUR_CLASS);
+
+    var overlay = document.createElement('div');
+    overlay.className = BLUR_OVERLAY_CLASS;
+    overlay.dir = 'rtl';
+    overlay.textContent = '🛡️ Filter+\u200E: תוכן הוסתר';
+    block.style.position = block.style.position || 'relative';
+    block.appendChild(overlay);
   }
 
   /*
@@ -181,7 +221,8 @@
   var recheckTimer = null;
 
   function checkBlock(block) {
-    if (!blockedRe || !block || block.classList.contains(BLUR_CLASS)) return;
+    if (!blockedRe || !block) return;
+    if (block.closest('.' + BLUR_CLASS) || block.closest(SKIP_SELECTOR)) return;
 
     var text = ownText(block);
     var m = blockedRe.exec(text);
@@ -207,18 +248,6 @@
     blurBlock(block);
   }
 
-  function blurBlock(block) {
-    if (!block || block.classList.contains(BLUR_CLASS)) return;
-    block.classList.add(BLUR_CLASS);
-
-    var overlay = document.createElement('div');
-    overlay.className = BLUR_OVERLAY_CLASS;
-    overlay.dir = 'rtl';
-    overlay.textContent = '🛡️ Filter+: תוכן הוסתר';
-    block.style.position = block.style.position || 'relative';
-    block.appendChild(overlay);
-  }
-
   /* ─── סריקת טקסט ─── */
 
   var scanTimer = null;
@@ -232,6 +261,17 @@
     }, 300);
   }
 
+  /** כל הפסקאות שיש בהן טקסט, מתחת לאלמנט נתון. */
+  function paragraphsUnder(root, into) {
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    var node;
+    while ((node = walker.nextNode())) {
+      if (!node.nodeValue.trim()) continue;
+      var block = paragraphOf(node);
+      if (block) into.add(block);
+    }
+  }
+
   function flushScan() {
     if (!blockedRe) { dirtyNodes.clear(); return; }
 
@@ -240,17 +280,12 @@
 
     dirtyNodes.forEach(function (node) {
       if (!document.body.contains(node)) return;
-      var el = node.nodeType === 3 ? node.parentElement : node;
-      if (!el) return;
 
-      // הבלוק שהשינוי נמצא בו, וכל בלוק שנוסף יחד איתו.
-      var block = findMessageBlock(el);
-      if (block) { blocks.add(block); lastChange.set(block, now); }
+      // הפסקה שהשינוי נמצא בה, וכל פסקה שנוספה יחד איתו.
+      var own = paragraphOf(node);
+      if (own) { blocks.add(own); lastChange.set(own, now); }
 
-      if (node.nodeType === 1) {
-        var inner = el.querySelectorAll(MESSAGE_SELECTOR);
-        for (var i = 0; i < inner.length; i++) blocks.add(inner[i]);
-      }
+      if (node.nodeType === 1) paragraphsUnder(node, blocks);
     });
     dirtyNodes.clear();
 
@@ -258,9 +293,10 @@
   }
 
   function rescanText() {
-    if (!blockedRe) return;
-    var blocks = document.querySelectorAll(MESSAGE_SELECTOR);
-    for (var i = 0; i < blocks.length; i++) checkBlock(blocks[i]);
+    if (!blockedRe || !document.body) return;
+    var blocks = new Set();
+    paragraphsUnder(document.body, blocks);
+    blocks.forEach(checkBlock);
   }
 
   /* ─── עיבוד תמונות ─── */
