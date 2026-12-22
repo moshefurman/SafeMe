@@ -56,6 +56,11 @@ const TAMPER: Record<string, { title: string; why: string; tone: PlainEntry["ton
     why: "תקלה בתוכנה, לא ניסיון עקיפה. אם זה חוזר — כדאי לדווח.",
     tone: "warn",
   },
+  browser_extension_missing: {
+    title: "התוסף של Filter+ חסר בדפדפן",
+    why: "הדפדפן נחסם עד שיופעל מחדש והתוסף יותקן בו.",
+    tone: "bad",
+  },
   tray_app_killed: {
     title: "חלון המצב נסגר",
     why: "האכיפה עצמה נמשכה. החלון חזר מעצמו.",

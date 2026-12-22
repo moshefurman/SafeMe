@@ -100,6 +100,7 @@ const TAMPER_TEXT: Record<string, string> = {
   service_crash: "שירות ההגנה קרס והופעל מחדש",
   browser_policy_tampered: "הגדרות תוסף הדפדפן שונו מחוץ לתוכנה. הוחזרו",
   dns_redirect_tampered: "הפניית ה-DNS של הרשימה הלבנה נמחקה. הוחזרה",
+  browser_extension_missing: "התוסף של Filter+ אינו מותקן בדפדפן, והדפדפן נחסם",
 };
 
 export function describeTamper(kind: string, detail: string | null | undefined): string {

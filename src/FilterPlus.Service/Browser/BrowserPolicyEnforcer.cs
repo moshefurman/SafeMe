@@ -50,6 +50,10 @@ public sealed class BrowserPolicyEnforcer
     /// ברירת מחדל לפיתוח; בהפצה הוא נקבע מהמפתח שנוצר בבנייה.
     /// </summary>
     private readonly string _extensionId;
+
+    /// <summary>המזהה שההוראה ברישום מתקינה, ושתיקייתו צריכה להופיע בפרופיל.</summary>
+    public string ExtensionId => _extensionId;
+
     private readonly string _updateUrl;
     private readonly ILogger<BrowserPolicyEnforcer> _log;
     private readonly EventQueue _events;

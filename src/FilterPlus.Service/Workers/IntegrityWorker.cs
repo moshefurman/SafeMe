@@ -35,6 +35,7 @@ public sealed class IntegrityWorker : BackgroundService
     private readonly EventQueue _events;
     private readonly Integrity.ServiceHardening _hardening;
     private readonly BrowserPolicyEnforcer _browser;
+    private readonly BrowserExtensionPresence _presence;
 
     // פעם אחת לכל שירות. הודעה כל שלושים שניות הייתה קוברת את היומן.
     private readonly HashSet<string> _registryReported = new(StringComparer.OrdinalIgnoreCase);
@@ -53,7 +54,8 @@ public sealed class IntegrityWorker : BackgroundService
         EventQueue events,
         UninstallCoordinator uninstall,
         CoverageReconciler reconciler,
-        BrowserPolicyEnforcer browser)
+        BrowserPolicyEnforcer browser,
+        BrowserExtensionPresence presence)
     {
         _log = log;
         _engine = engine;
@@ -64,6 +66,7 @@ public sealed class IntegrityWorker : BackgroundService
         _events = events;
         _hardening = new Integrity.ServiceHardening(log);
         _browser = browser;
+        _presence = presence;
         _reconciler = reconciler;
         _uninstall = uninstall;
     }
@@ -95,6 +98,7 @@ public sealed class IntegrityWorker : BackgroundService
                 CheckWfpIntegrity();
                 CheckServiceHardening();
                 CheckBrowserPolicy();
+                await CheckExtensionPresenceAsync(stoppingToken);
                 CheckDnsRedirect();
                 ReportProlongedDisconnect();
             }
@@ -293,6 +297,37 @@ public sealed class IntegrityWorker : BackgroundService
         catch (Exception ex)
         {
             _log.LogDebug(ex, "בדיקת מדיניות הדפדפן נכשלה.");
+        }
+    }
+
+    /// <summary>
+    /// בודק שהתוסף מותקן בפועל בדפדפנים שרצים.
+    ///
+    /// ההוראה ברישום נבדקת ב-<see cref="CheckBrowserPolicy"/>. כאן
+    /// נבדק מה שהדפדפן עשה איתה. כשרשימת הדפדפנים החסומים משתנה,
+    /// האכיפה נבנית מחדש כדי שהשינוי ייכנס ל-WFP.
+    /// </summary>
+    private async Task CheckExtensionPresenceAsync(CancellationToken ct)
+    {
+        try
+        {
+            if (!_browser.Configured) return;
+
+            // דף החסימה של הרשימה הלבנה לבדו אינו סיבה לחסום דפדפן:
+            // שם החסימה היא של שרת השמות, והתוסף רק מסביר אותה.
+            var br = _policy.Current.Enforcement.Browser;
+            var filtering = br.YouTubeAudioOnly || br.YouTubeHideThumbnails || br.AiSafeMode;
+
+            if (_presence.Check(filtering))
+                await _enforcement.ReevaluateAsync(ct);
+        }
+        catch (OperationCanceledException)
+        {
+            // השירות נעצר. הלולאה תצא בהמתנה הבאה.
+        }
+        catch (Exception ex)
+        {
+            _log.LogDebug(ex, "בדיקת קיום התוסף בדפדפנים נכשלה.");
         }
     }
 

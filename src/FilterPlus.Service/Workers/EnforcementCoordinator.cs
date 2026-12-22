@@ -33,6 +33,7 @@ public sealed class EnforcementCoordinator
     private readonly UninstallCoordinator _uninstall;
     private readonly EventQueue _events;
     private readonly BrowserPolicyEnforcer _browser;
+    private readonly BrowserExtensionPresence _presence;
     private readonly DnsGate _gate;
 
     /// <summary>האזהרה נשלחת פעם אחת. חוזרת רק אחרי שהקשר התחדש.</summary>
@@ -64,6 +65,7 @@ public sealed class EnforcementCoordinator
         UninstallCoordinator uninstall,
         EventQueue events,
         BrowserPolicyEnforcer browser,
+        BrowserExtensionPresence presence,
         DnsGate gate,
         IOptions<ServerOptions> serverOptions)
     {
@@ -77,6 +79,7 @@ public sealed class EnforcementCoordinator
         _uninstall = uninstall;
         _events = events;
         _browser = browser;
+        _presence = presence;
         _gate = gate;
         _serverOptions = serverOptions.Value;
 
@@ -453,7 +456,7 @@ public sealed class EnforcementCoordinator
                  * בניגוד למה שהמוצר מבטיח. התוכנית נשארת פתוחה לכל
                  * השאר, ונושאת רק את חסימת הדפדפנים.
                  */
-                var browsers = _tunnels.Locate(EgressPlanner.BrowsersToBlock(policy.Enforcement.Browser));
+                var browsers = _tunnels.Locate(BrowsersWithoutExtension(policy));
 
                 _engine.Apply(browsers.Count == 0
                     ? EnforcementPlan.Disabled
@@ -748,7 +751,7 @@ public sealed class EnforcementCoordinator
          * את ברירת המחדל; ריק משמעו ברירת המחדל.
          */
         var allBlocked = plan.BlockedProcessNames
-            .Concat(EgressPlanner.BrowsersToBlock(policy.Enforcement.Browser))
+            .Concat(BrowsersWithoutExtension(policy))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
@@ -782,6 +785,15 @@ public sealed class EnforcementCoordinator
             Reason = plan.Reason
         };
     }
+
+    /// <summary>
+    /// הדפדפנים שנחסמים בגלל הסינון שבתוסף.
+    ///
+    /// שני סוגים: דפדפנים שהתוסף אינו קיים בהם כלל, ודפדפנים שהוא
+    /// אמור להיות מותקן בהם ונמצא חסר בפרופיל שרץ.
+    /// </summary>
+    private IEnumerable<string> BrowsersWithoutExtension(PolicyBundle policy)
+        => EgressPlanner.BrowsersToBlock(policy.Enforcement.Browser).Concat(_presence.Blocked);
 
     /// <summary>
     /// בונה זיהוי ספק מתמונת המצב.

@@ -72,7 +72,8 @@ public static class EgressPlanner
     /// </summary>
     public static readonly string[] BaselineBlockedBrowsers =
     [
-        // Brave אינו כאן: התוסף מותקן גם בו, מחנות Chrome.
+        // Brave אינו כאן: התוסף מותקן גם בו, מחנות Chrome. דפדפן שהתוסף
+        // אמור להיות בו ואיננו נחסם בנפרד, לפי ExtensionPresenceTracker.
         "firefox.exe", "vivaldi.exe", "opera.exe",
         "operagx.exe", "waterfox.exe", "basilisk.exe", "palemoon.exe",
         "seamonkey.exe", "librewolf.exe", "floorp.exe", "thorium.exe",
