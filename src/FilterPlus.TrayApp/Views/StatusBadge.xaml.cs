@@ -22,7 +22,8 @@ namespace FilterPlus.TrayApp.Views;
 /// והמשתמש צריך ללחוץ על חץ כדי לראות אותו. עקרון הנראות המלאה
 /// (סעיף 1.1 באפיון) מחייב שמצב ההגנה יהיה גלוי בלי שום פעולה.
 ///
-/// התג אינו נועל את המשתמש: אפשר להזיז אותו בין הפינות ולכווץ אותו
+/// התג אינו נועל את המשתמש: אפשר להזיז אותו בין הפינות, להזיז אותו
+/// הצידה לכמה שניות כשהוא מסתיר משהו, ולכווץ אותו
 /// למגן בלבד. מה שאי אפשר זה לסגור אותו לגמרי, כי אז אובד כל הערך.
 /// </summary>
 public partial class StatusBadge : Window
@@ -33,8 +34,17 @@ public partial class StatusBadge : Window
     /// <summary>תזוזה קטנה מזו נחשבת לחיצה ולא לגרירה.</summary>
     private const double DragThreshold = 5;
 
+    /// <summary>
+    /// כמה זמן התג נשאר במקום שאליו הוזז הצידה, לפני שהוא חוזר לפינה.
+    /// מספיק כדי ללחוץ על מה שהיה מתחתיו, ולא כל כך ארוך שישכחו אותו שם.
+    /// </summary>
+    private static readonly TimeSpan AsideTime = TimeSpan.FromSeconds(8);
+
     private readonly StatusPoller _poller;
     private readonly BadgeSettings _settings;
+
+    /// <summary>פועל כל עוד התג מוזז הצידה. כשהוא מסתיים, התג חוזר לפינה.</summary>
+    private readonly DispatcherTimer _asideTimer = new() { Interval = AsideTime };
 
     private bool _shuttingDown;
 
@@ -89,7 +99,14 @@ public partial class StatusBadge : Window
             Relayout("עלייה");
             Reposition();
         };
-        SizeChanged += (_, _) => Reposition();
+        // תג שהוזז הצידה לא נמשך חזרה רק כי הטקסט שלו התחלף
+        SizeChanged += (_, _) =>
+        {
+            if (_asideTimer.IsEnabled) KeepInsideWorkArea();
+            else Reposition();
+        };
+
+        _asideTimer.Tick += (_, _) => Reposition();
     }
 
     /// <summary>
@@ -142,6 +159,9 @@ public partial class StatusBadge : Window
          */
         UpdateLayout();
 
+        // כל הצבה מחדש מחזירה לפינה, ולכן ההזזה הצידה מסתיימת כאן
+        _asideTimer.Stop();
+
         var area = SystemParameters.WorkArea;
 
         var onRight = _settings.Corner is BadgeCorner.BottomRight or BadgeCorner.TopRight;
@@ -164,8 +184,24 @@ public partial class StatusBadge : Window
     private static double Clamp(double value, double min, double max) =>
         max < min ? min : Math.Clamp(value, min, max);
 
-    /// <summary>נצמד לפינה הקרובה ביותר למרכז התג לאחר גרירה.</summary>
-    private void SnapToNearestCorner()
+    private void KeepInsideWorkArea()
+    {
+        var area = SystemParameters.WorkArea;
+
+        Left = Clamp(Left, area.Left, area.Right - ActualWidth);
+        Top = Clamp(Top, area.Top, area.Bottom - ActualHeight);
+    }
+
+    /// <summary>
+    /// מה קורה כשמשחררים את התג אחרי גרירה.
+    ///
+    /// גרירה לרבע אחר של המסך מעבירה את התג לפינה של אותו רבע, והוא
+    /// נשאר שם. גרירה שנשארת באותו רבע היא הזזה הצידה: התג מפריע
+    /// ללחוץ על משהו שמתחתיו, ולכן הוא נשאר איפה ששוחרר לכמה שניות
+    /// וחוזר לבד. קודם כל גרירה כזו קפצה מיד חזרה, ומי שרצה לפנות
+    /// את המקום נאלץ להעביר את התג לפינה אחרת ולהחזיר אותו ביד.
+    /// </summary>
+    private void SettleAfterDrag()
     {
         var area = SystemParameters.WorkArea;
         var centerX = Left + ActualWidth / 2;
@@ -174,7 +210,7 @@ public partial class StatusBadge : Window
         var right = centerX > (area.Left + area.Right) / 2;
         var bottom = centerY > (area.Top + area.Bottom) / 2;
 
-        _settings.Corner = (right, bottom) switch
+        var nearest = (right, bottom) switch
         {
             (true, true) => BadgeCorner.BottomRight,
             (false, true) => BadgeCorner.BottomLeft,
@@ -182,7 +218,20 @@ public partial class StatusBadge : Window
             _ => BadgeCorner.TopLeft
         };
 
+        if (nearest == _settings.Corner)
+        {
+            KeepInsideWorkArea();
+
+            // גרירה נוספת בזמן ההמתנה מתחילה את הספירה מחדש
+            _asideTimer.Stop();
+            _asideTimer.Start();
+
+            return;
+        }
+
+        _settings.Corner = nearest;
         _settings.Save();
+
         Reposition();
     }
 
@@ -343,7 +392,7 @@ public partial class StatusBadge : Window
             return;
         }
 
-        SnapToNearestCorner();
+        SettleAfterDrag();
     }
 
     private void OnShowDetails(object sender, RoutedEventArgs e) => ShowDetails();
@@ -419,6 +468,8 @@ public partial class StatusBadge : Window
 
             return;
         }
+
+        _asideTimer.Stop();
 
         _poller.StatusChanged -= OnStatusChanged;
         SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
