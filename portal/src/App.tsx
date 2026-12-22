@@ -15,6 +15,7 @@ import { Signup } from "./screens/Signup";
 import { TrusteeLink } from "./screens/TrusteeLink";
 import { GoogleComplete } from "./screens/GoogleComplete";
 import type { Me } from "./types";
+import { adoptAccountTheme, releaseAccountTheme } from "./theme";
 
 /*
  * מה שרואים רק אחרי כניסה נטען בנפרד.
@@ -99,6 +100,13 @@ export function App() {
   const signedIn = useRef(false);
 
   useEffect(() => { signedIn.current = me !== null; }, [me]);
+
+  // התצוגה (כהה או בהירה) שמורה גם בחשבון: בכניסה היא נטענת ממנו,
+  // וביציאה בחירה חדשה חוזרת להישמר בדפדפן בלבד. ראו theme.ts.
+  useEffect(() => {
+    if (me !== null) adoptAccountTheme(me.theme);
+    else releaseAccountTheme();
+  }, [me]);
 
   useEffect(() => {
     setSessionExpiredHandler(() => {

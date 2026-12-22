@@ -161,6 +161,7 @@
 .lp-nav-actions {
   flex: none;
   display: flex;
+  align-items: center;
   gap: 8px;
 }
 
@@ -278,7 +279,7 @@
 
 .lp-arrow:hover:not(:disabled) {
   background: var(--panel);
-  border-color: #3a4552;
+  border-color: var(--hover-line);
 }
 
 .lp-arrow:disabled {
@@ -373,7 +374,7 @@
 .lp-btn.primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #06121d;
+  color: var(--on-accent);
   font-weight: 700;
 }
 
@@ -414,7 +415,7 @@
   font-size: clamp(15px, 2.5vh, 21px);
   font-weight: 700;
   line-height: 1;
-  color: #72d3da;
+  color: var(--brand);
 }
 
 /* שורת הניסיון והכפתור, מתחת לשני הריבועים */
@@ -777,6 +778,11 @@
   /* לוגו, שני כפתורים וכפתור התפריט בשורה אחת גם ברוחב 360 */
   .lp-nav .lp-nav-actions {
     gap: 6px;
+  }
+
+  /* אין לו מקום בשורה הזו. הבחירה נשארת בתפריט הנגישות, שבפינת המסך. */
+  .lp-nav .theme-toggle {
+    display: none;
   }
 
   .lp-nav .lp-nav-login {
@@ -1162,7 +1168,7 @@
   margin: 44px auto 0;
   max-width: 46ch;
   padding-top: 26px;
-  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
   text-align: center;
 }
 
@@ -1170,29 +1176,29 @@
   margin: 0;
   font-size: 14px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.72);
+  color: color-mix(in srgb, var(--ink) 76%, transparent);
 }
 
 .lp-blocker-body {
   margin: 8px 0 0;
   font-size: 13px;
   line-height: 1.65;
-  color: rgba(255, 255, 255, 0.42);
+  color: var(--muted);
 }
 
 .lp-blocker-link {
   display: inline-block;
   margin-top: 12px;
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.62);
+  color: color-mix(in srgb, var(--ink) 68%, transparent);
   text-decoration: none;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.22);
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 24%, transparent);
   padding-bottom: 2px;
 }
 
 .lp-blocker-link:hover {
-  color: #fff;
-  border-bottom-color: rgba(255, 255, 255, 0.55);
+  color: var(--ink);
+  border-bottom-color: color-mix(in srgb, var(--ink) 58%, transparent);
 }
 
 /* ══════════════════════════════════════ Filter+: אייקונים ולוחות חדשים */
@@ -1202,6 +1208,20 @@
      נשארים ב---accent, כי טקסט לבן על הטורקיז הבהיר אינו קריא. */
   --brand: #72d3da;
   --brand-soft: rgba(114, 211, 218, 0.11);
+
+  /* רקע המסך הראשי. בתצוגה הבהירה הוא קובץ אחר, ראו למטה. */
+  --hero-net: url("/hero-net.svg");
+}
+
+/*
+ * בתצוגה הבהירה הטורקיז של הלוגו בהיר מכדי לקרוא אותו על לבן, ולכן
+ * הוא מוכהה. תמונת הרשת מוחלפת בגרסה שצוירה לרקע בהיר
+ * (scripts/hero-net-light.mjs גוזר אותה מהמקור).
+ */
+:root[data-theme="light"]:not(.a11y-contrast) .lp {
+  --brand: #0b7780;
+  --brand-soft: rgba(11, 119, 128, 0.09);
+  --hero-net: url("/hero-net-light.svg");
 }
 
 /* שש כרטיסיות בלוח אחד: הריווח מצטמצם כדי ששתי שורות ייכנסו בגובה המסך */
@@ -1423,8 +1443,8 @@
   transition: border-color 0.15s;
 }
 
-.lp-q:hover { border-color: rgba(114, 211, 218, 0.3); }
-.lp-q.open { border-color: rgba(114, 211, 218, 0.5); }
+.lp-q:hover { border-color: color-mix(in srgb, var(--brand) 30%, transparent); }
+.lp-q.open { border-color: color-mix(in srgb, var(--brand) 50%, transparent); }
 
 .lp-q h3,
 .lp-q h4 { margin: 0; font-size: inherit; }
@@ -1598,7 +1618,7 @@ html.a11y-text-2 .lp-panel {
  */
 #lp-hero {
   position: relative;
-  background: url("/hero-net.svg") right bottom / cover no-repeat;
+  background: var(--hero-net) right bottom / cover no-repeat;
 }
 
 /* הפעימות שנעות על קווי הרשת (HeroPulse): שכבה מעל התמונה, מתחת לתוכן */

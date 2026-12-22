@@ -17,6 +17,7 @@ import { SetupWizard, WAITING_NOTE, loadSetup, type SetupState } from "./screens
 import { TrialBanner } from "./components/TrialBanner";
 import { useFleet, type Scope } from "./fleet";
 import { ROLE_LABEL, type Me } from "./types";
+import { ThemeToggle } from "./components/ThemeToggle";
 
 type View = "computers" | "browsing" | "history" | "billing" | "settings" | "images" | "faq" | "contact";
 
@@ -132,6 +133,8 @@ export function Portal({
             <b>{me.displayName ?? me.email}</b>
             {ROLE_LABEL[me.role]}
           </div>
+
+          <ThemeToggle />
 
           <button onClick={onSignOut}>יציאה</button>
         </div>

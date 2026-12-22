@@ -211,7 +211,7 @@ export function ActiveLinks({ reload }: { reload?: unknown }): JSX.Element | nul
       </p>
 
       {tokens.some(stale) && (
-        <p className="muted small" style={{ color: "var(--low)" }}>
+        <p className="muted small" style={{ color: "var(--low-text)" }}>
           קישור המסומן &quot;לא תואם להגדרות&quot; נוצר לפני שההגדרות שונו. מחשב
           שיירשם דרכו לא יקבל את ההגדרות הנוכחיות, ואי אפשר לתקן זאת אחר כך.
           צור קישור חדש במקומו.

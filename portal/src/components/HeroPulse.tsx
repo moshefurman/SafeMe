@@ -49,9 +49,19 @@ const MAX_HOPS = 7;
 /** חלק הפעימות שנחסמות כשהן מגיעות לסמל. */
 const BLOCK_RATE = 0.4;
 
-const BLUE = "170, 214, 255";
-const AQUA = "114, 211, 218";
-const GREY = "190, 200, 214";
+/*
+ * גוני הפעימות. בתצוגה הכהה הן אור בהיר על רקע כהה; בתצוגה הבהירה
+ * אותם גוונים היו נעלמים, ולכן הם מוכהים. נקראים מחדש בכל ציור,
+ * כך שהחלפת תצוגה באמצע ההנפשה נקלטת מיד.
+ */
+const TONES = {
+  dark: { blue: "170, 214, 255", aqua: "114, 211, 218", grey: "190, 200, 214" },
+  light: { blue: "28, 100, 168", aqua: "11, 119, 128", grey: "92, 107, 124" },
+} as const;
+
+let BLUE: string = TONES.dark.blue;
+let AQUA: string = TONES.dark.aqua;
+let GREY: string = TONES.dark.grey;
 
 // לכל צומת, השכנים שלו
 const NEIGHBOURS: number[][] = NET_NODES.map(() => []);
@@ -200,6 +210,12 @@ export function HeroPulse(): JSX.Element {
     };
 
     const draw = (dt: number): void => {
+      const tones = TONES[document.documentElement.dataset.theme === "light" ? "light" : "dark"];
+
+      BLUE = tones.blue;
+      AQUA = tones.aqua;
+      GREY = tones.grey;
+
       ctx.clearRect(0, 0, width, height);
       ctx.lineCap = "round";
 

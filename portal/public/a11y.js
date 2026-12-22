@@ -5,6 +5,11 @@
  * התפריט של האתר (src/components/A11yMenu.tsx), כך שמי שבחר ניגודיות
  * גבוהה בדף הבית מקבל אותה גם כאן, ולהפך. שינוי באחד מחייב שינוי בשני.
  *
+ * אותו דבר לגבי התצוגה (כהה או בהירה): הבחירה נקראת מאותה עוגייה
+ * שהאתר כותב (src/theme.ts) ונכתבת אליה באותה צורה. מה שאין כאן הוא
+ * השמירה בחשבון המשתמש: הדפים האלה אינם יודעים מי מחובר, והאתר
+ * משלים אותה בכניסה הבאה.
+ *
  * הדפים האלה נקראים גם בלי JavaScript: בלי הסקריפט חסר רק הכפתור.
  */
 (function () {
@@ -44,6 +49,40 @@
   // לפני הציור הראשון, כדי שלא יהיה הבזק של הערכה הרגילה.
   apply(prefs);
 
+  var SITE = "filterplus.co.il";
+  var CHROME_COLOR = { dark: "#0e1218", light: "#f2f4f7" };
+  var theme = "dark";
+
+  try {
+    if (/(?:^|;\s*)filterplus_theme=light\b/.test(document.cookie)) theme = "light";
+  } catch (e) {}
+
+  function showTheme() {
+    var root = document.documentElement;
+    var meta = document.querySelector('meta[name="theme-color"]');
+
+    if (theme === "light") root.setAttribute("data-theme", "light");
+    else root.removeAttribute("data-theme");
+
+    if (meta) meta.setAttribute("content", CHROME_COLOR[theme]);
+  }
+
+  function storeTheme() {
+    var host = window.location.hostname;
+    var onSite = host === SITE || host.slice(-SITE.length - 1) === "." + SITE;
+
+    try {
+      document.cookie =
+        "filterplus_theme=" + theme + "; Path=/; Max-Age=31536000; SameSite=Lax" +
+        (onSite ? "; Domain=" + SITE : "") +
+        (window.location.protocol === "https:" ? "; Secure" : "");
+    } catch (e) {
+      // התצוגה חלה גם כשאי אפשר לשמור אותה.
+    }
+  }
+
+  showTheme();
+
   function el(tag, attrs, text) {
     var node = document.createElement(tag);
 
@@ -78,6 +117,29 @@
       "aria-label": "התאמות נגישות",
       hidden: "",
     });
+
+    var themeRow = el("div", { class: "a11y-row" });
+    themeRow.appendChild(el("span", { id: "a11y-theme-label" }, "תצוגה"));
+
+    var themeSeg = el("div", { class: "a11y-seg", role: "group", "aria-labelledby": "a11y-theme-label" });
+
+    var themes = [["dark", "כהה"], ["light", "בהירה"]].map(function (pair) {
+      var b = el("button", { type: "button" }, pair[1]);
+
+      b.addEventListener("click", function () {
+        theme = pair[0];
+        showTheme();
+        storeTheme();
+        paint();
+      });
+
+      themeSeg.appendChild(b);
+
+      return { value: pair[0], button: b };
+    });
+
+    themeRow.appendChild(themeSeg);
+    panel.appendChild(themeRow);
 
     panel.appendChild(el("p", { class: "a11y-title" }, "נגישות"));
 
@@ -131,6 +193,10 @@
     wrap.appendChild(panel);
 
     function paint() {
+      themes.forEach(function (t) {
+        t.button.setAttribute("aria-pressed", String(t.value === theme));
+      });
+
       sizes.forEach(function (b, index) {
         b.setAttribute("aria-pressed", String(prefs.text === index));
       });

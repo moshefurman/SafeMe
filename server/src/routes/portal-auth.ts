@@ -45,6 +45,34 @@ const RATE_WINDOW = "15 minutes";
 const MAX_FAILURES_PER_EMAIL = 5;
 const MAX_FAILURES_PER_IP = 20;
 
+/** התצוגה שהמשתמש בחר בפורטל. */
+const themeBody = z.object({ theme: z.enum(["dark", "light"]) });
+
+/**
+ * התצוגה השמורה בחשבון, או null כשהמשתמש עוד לא בחר.
+ *
+ * כל כישלון מוחזר כ-null ולא נזרק, ובמכוון: הקריאה הזו יושבת בתוך
+ * ‎/auth/me, שכל כניסה לפורטל עוברת דרכו. צבעי האתר אינם סיבה
+ * להשאיר מישהו בחוץ, בפרט בשרת שעלה לפני שמיגרציה 0065 הורצה
+ * והעמודה עוד אינה קיימת.
+ */
+async function storedTheme(pool: pg.Pool, userId: string): Promise<"dark" | "light" | null> {
+  try {
+    return await withPlatform(pool, SYSTEM_ACTOR, async (tx) => {
+      const r = await tx.query<{ theme: string | null }>(
+        "SELECT theme FROM users WHERE id = $1",
+        [userId],
+      );
+
+      const theme = r.rows[0]?.theme;
+
+      return theme === "dark" || theme === "light" ? theme : null;
+    });
+  } catch {
+    return null;
+  }
+}
+
 const loginBody = z.object({
   email: z.string().email().max(254),
   password: z.string().min(1).max(256),
@@ -1132,6 +1160,7 @@ export async function registerPortalAuthRoutes(
         tenantId: session.user.tenantId,
         tenantName: billing?.name ?? null,
         displayName: session.user.displayName,
+        theme: await storedTheme(pool, session.user.userId),
         mfaEnrolled: session.user.mfaEnrolled,
         mfaVerifiedAt: session.mfaVerifiedAt?.toISOString() ?? null,
         expiresAt: session.expiresAt.toISOString(),
@@ -1155,6 +1184,33 @@ export async function registerPortalAuthRoutes(
             }
           : null,
       });
+    },
+  );
+
+  /*
+   * התצוגה (כהה או בהירה) שהמשתמש בחר, נשמרת לחשבון שלו.
+   *
+   * כל אחד קובע רק לעצמו: המזהה נלקח מההפעלה ולא מהבקשה. אין רישום
+   * ביומן הביקורת, כי זו העדפת מראה ולא פעולה בחשבון.
+   */
+  app.put(
+    "/api/portal/v1/auth/theme",
+    { preHandler: requireSession },
+    async (request, reply) => {
+      const parsed = themeBody.safeParse(request.body);
+
+      if (!parsed.success) {
+        return reply.code(400).send({ error: "בקשה לא תקינה" });
+      }
+
+      await withPlatform(pool, SYSTEM_ACTOR, (tx) =>
+        tx.query("UPDATE users SET theme = $2 WHERE id = $1", [
+          request.portal!.session.user.userId,
+          parsed.data.theme,
+        ]),
+      );
+
+      return reply.send({ ok: true, theme: parsed.data.theme });
     },
   );
 

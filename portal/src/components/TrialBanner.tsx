@@ -23,10 +23,10 @@ export function TrialBanner({
   const over = trial.phase === "trial_expired" || trial.phase === "canceled";
 
   const tone = over
-    ? { border: "var(--bad)", text: "#f0a49e", bg: "rgba(206,56,46,0.12)" }
+    ? { border: "var(--bad)", text: "var(--bad-ink)", bg: "rgba(206,56,46,0.12)" }
     : trial.phase === "trial_ending" || trial.phase === "grace"
-      ? { border: "var(--low)", text: "#e8bd6b", bg: "rgba(214,142,12,0.12)" }
-      : { border: "var(--accent)", text: "#a9d0ee", bg: "var(--accent-soft)" };
+      ? { border: "var(--low)", text: "var(--low-ink)", bg: "rgba(214,142,12,0.12)" }
+      : { border: "var(--accent)", text: "var(--accent-ink)", bg: "var(--accent-soft)" };
 
   const blockDate = billing?.blockAt
     ? new Date(billing.blockAt).toLocaleDateString("he-IL")
@@ -52,7 +52,7 @@ export function TrialBanner({
         gap: 12,
         flexWrap: "wrap",
         background: tone.bg,
-        border: `1px solid ${tone.border}66`,
+        border: `1px solid color-mix(in srgb, ${tone.border} 40%, transparent)`,
         borderRadius: 10,
         padding: "11px 16px",
         marginBottom: 22,

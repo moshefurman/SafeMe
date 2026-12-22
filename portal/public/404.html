@@ -8,6 +8,17 @@
     <link rel="icon" href="/logo-mark.svg" type="image/svg+xml" />
     <link rel="alternate icon" href="/favicon.ico" sizes="any" />
     <meta name="theme-color" content="#0e1218" />
+    <!-- תצוגה כהה או בהירה, לפי הבחירה באתר. ראו src/theme.ts. -->
+    <script>
+      (function () {
+        try {
+          if (/(?:^|;\s*)filterplus_theme=light\b/.test(document.cookie)) {
+            document.documentElement.setAttribute("data-theme", "light");
+            document.querySelector('meta[name="theme-color"]').setAttribute("content", "#f2f4f7");
+          }
+        } catch (e) {}
+      })();
+    </script>
     <link rel="stylesheet" href="/fonts/fonts.css" />
     <link rel="stylesheet" href="/legal.css" />
   </head>

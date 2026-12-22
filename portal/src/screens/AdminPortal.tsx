@@ -16,6 +16,7 @@ import { Security } from "./Security";
 import { Staff } from "./Staff";
 import { Tickets } from "./Tickets";
 import { UninstallDesk } from "./UninstallDesk";
+import { ThemeToggle } from "../components/ThemeToggle";
 
 /**
  * פורטל הניהול של הצוות.
@@ -210,6 +211,8 @@ export function AdminPortal({ me, onSignOut }: { me: Me; onSignOut: () => void }
             <b>{me.displayName ?? me.email}</b>
             {ROLE_LABEL[me.role]}
           </div>
+
+          <ThemeToggle />
 
           <button onClick={onSignOut}>יציאה</button>
         </div>

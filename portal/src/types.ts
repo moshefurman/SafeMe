@@ -42,6 +42,9 @@ export interface Me {
   mfaVerifiedAt: string | null;
   trial: TrialInfo | null;
 
+  /** התצוגה שהמשתמש בחר (כהה או בהירה). null כשעוד לא בחר, ובשרת שעוד לא שולח זאת. */
+  theme?: "dark" | "light" | null;
+
   /** מה קורה כשהמנוי נגמר. null למשתמש פלטפורמה, ובשרת שעוד לא שולח זאת. */
   billing?: BillingInfo | null;
 }

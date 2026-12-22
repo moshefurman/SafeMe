@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { chooseTheme, useTheme, type Theme } from "../theme";
 
 /*
  * תפריט הנגישות.
@@ -72,9 +73,17 @@ export function motionReduced(): boolean {
 
 const TEXT_LABEL = ["רגיל", "גדול", "גדול מאוד"] as const;
 
+/*
+ * התצוגה (כהה או בהירה) מופיעה כאן כי התפריט הזה נמצא בכל מסך, אבל
+ * היא אינה אחת מההתאמות: היא נשמרת בנפרד (src/theme.ts), גם בחשבון
+ * המשתמש, ו"איפוס" אינו נוגע בה.
+ */
+const THEMES: readonly (readonly [Theme, string])[] = [["dark", "כהה"], ["light", "בהירה"]];
+
 export function A11yMenu(): JSX.Element {
   const [open, setOpen] = useState(false);
   const [prefs, setPrefs] = useState<Prefs>(read);
+  const theme = useTheme();
 
   const wrapRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -139,6 +148,22 @@ export function A11yMenu(): JSX.Element {
 
       {open && (
         <div className="a11y-panel" id="a11y-panel" role="group" aria-label="התאמות נגישות">
+          <div className="a11y-row">
+            <span id="a11y-theme-label">תצוגה</span>
+
+            <div className="a11y-seg" role="group" aria-labelledby="a11y-theme-label">
+              {THEMES.map(([value, label]) => (
+                <button
+                  key={value}
+                  aria-pressed={theme === value}
+                  onClick={() => chooseTheme(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <p className="a11y-title">נגישות</p>
 
           <div className="a11y-row">

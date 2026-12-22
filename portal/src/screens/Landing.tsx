@@ -5,6 +5,7 @@ import { HeroPulse } from "../components/HeroPulse";
 import { HOME_FAQ } from "../data/faq";
 import { motionReduced } from "../components/A11yMenu";
 import { Logo } from "../components/Logo";
+import { ThemeToggle } from "../components/ThemeToggle";
 import "../landing.css";
 
 /**
@@ -447,6 +448,8 @@ export function Landing({
           חשבון לאן ללכת, ומי שיש לו חשבון חיפש אותה בין כפתורי הניסיון.
         */}
         <div className="lp-nav-actions">
+          <ThemeToggle />
+
           <button className="lp-btn lp-nav-login" onClick={onLogin}>
             אזור אישי
           </button>

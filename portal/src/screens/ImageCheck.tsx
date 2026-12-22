@@ -46,7 +46,7 @@ export const VERDICT: Record<Verdict, { title: string; detail: string; tone: str
   review: {
     title: "גבולית",
     detail: "המנוע מצא סימנים, אבל לא מספיק כדי לחסום.",
-    tone: "var(--low)",
+    tone: "var(--low-text)",
   },
 };
 

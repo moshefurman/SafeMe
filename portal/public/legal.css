@@ -14,6 +14,30 @@
   --ink-2: #c3cedb;
   --muted: #93a1b2;
   --brand: #72d3da;
+  --brand-hover: #a4e6ea;
+  --on-brand: #062345;
+  --shadow: rgba(0, 0, 0, 0.5);
+
+  color-scheme: dark;
+}
+
+/*
+ * התצוגה הבהירה: אותם ערכים כמו ב-src/styles.css, ואותו כלל — ניגודיות
+ * גבוהה גוברת עליה. הבחירה נקראת מהעוגייה ב-a11y.js, לפני הציור הראשון.
+ */
+:root[data-theme="light"]:not(.a11y-contrast) {
+  --ground: #f2f4f7;
+  --panel: #ffffff;
+  --line: #d3d9e1;
+  --ink: #0c2138;
+  --ink-2: #36485c;
+  --muted: #5c6b7c;
+  --brand: #0b7780;
+  --brand-hover: #075b62;
+  --on-brand: #ffffff;
+  --shadow: rgba(12, 33, 56, 0.18);
+
+  color-scheme: light;
 }
 
 * {
@@ -40,7 +64,7 @@ a {
 }
 
 a:hover {
-  color: #a4e6ea;
+  color: var(--brand-hover);
 }
 
 a:focus-visible {
@@ -54,7 +78,7 @@ a:focus-visible {
   inset-inline-start: 12px;
   top: -60px;
   background: var(--brand);
-  color: #062345;
+  color: var(--on-brand);
   padding: 10px 16px;
   border-radius: 8px;
   font-weight: 700;
@@ -270,7 +294,7 @@ button {
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 14px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 12px 40px var(--shadow);
   display: flex;
   flex-direction: column;
   gap: 10px;

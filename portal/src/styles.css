@@ -39,8 +39,95 @@
   --whitelist: #9a86e0;
   --unknown: #8c96a3;
 
+  /*
+   * מכאן ומטה: צבעים שיש להם ערך אחר בתצוגה הבהירה.
+   *
+   * צבעי הסטטוס עצמם (למעלה) זהים בשתי התצוגות, כי הם הצבעים של
+   * הסוכן. מה שמשתנה הוא הגוון שבו כותבים אותם כטקסט: על רקע בהיר
+   * הכתום והירוק של הפסים אינם קריאים.
+   */
+  --low-text: #d68e0c;
+  --whitelist-text: #9a86e0;
+  --unknown-text: #8c96a3;
+
+  /* טקסט על רקע בגוון הצבע עצמו: הודעת שגיאה, הודעה כחולה, אזהרה */
+  --bad-ink: #f0a49e;
+  --accent-ink: #a9d0ee;
+  --low-ink: #e8bd6b;
+  --bad-soft: #3a1b1b;
+
+  /* כפתור ראשי: הטקסט שעליו, והגוון במעבר עכבר */
+  --on-accent: #06131f;
+  --accent-hover: #5ba3de;
+
+  /* מעבר עכבר על כפתור רגיל ועל שורה בטבלה */
+  --hover: #27303c;
+  --hover-line: #3a4552;
+  --tint: #1b222c;
+
+  --sunken: rgba(0, 0, 0, 0.22);
+  --scrim: rgba(6, 10, 15, 0.72);
+  --shadow: rgba(0, 0, 0, 0.5);
+
   --radius: 10px;
   --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+
+/*
+ * התצוגה הבהירה.
+ *
+ * אותם שמות, ערכים אחרים: שום כלל בהמשך הקובץ אינו יודע באיזו תצוגה
+ * הוא רץ. הכהה של הטקסט הוא הכחול של הלוגו, והרקע אפור קר ולא לבן
+ * מלא, כדי שהלוחות הלבנים ייבדלו ממנו בלי צל.
+ *
+ * ניגודיות גבוהה גוברת: היא ערכה שלמה משלה, על רקע שחור, ומי שבחר
+ * בה מקבל אותה בלי קשר לתצוגה. מכאן ה-:not.
+ *
+ * הבחירה נקבעת ב-data-theme על <html>, לפני הציור הראשון (index.html),
+ * ומנוהלת ב-src/theme.ts. אותם ערכים יושבים גם ב-public/legal.css.
+ */
+:root {
+  color-scheme: dark;
+}
+
+:root[data-theme="light"]:not(.a11y-contrast) {
+  color-scheme: light;
+
+  --ground: #f2f4f7;
+  --panel: #ffffff;
+  --panel-2: #f6f8fa;
+  --line: #d3d9e1;
+  --line-soft: #e4e8ee;
+
+  --ink: #0c2138;
+  --ink-2: #36485c;
+  --muted: #5c6b7c;
+
+  --accent: #1c64a8;
+  --accent-soft: #e4eef8;
+
+  --bad-text: #b42a21;
+  --blocked-text: #5a6470;
+  --safe-text: #14733c;
+  --low-text: #8a5700;
+  --whitelist-text: #5f47c2;
+  --unknown-text: #5f6a77;
+
+  --bad-ink: #a1241c;
+  --accent-ink: #174f85;
+  --low-ink: #7a4d00;
+  --bad-soft: #fbe7e5;
+
+  --on-accent: #ffffff;
+  --accent-hover: #17568f;
+
+  --hover: #e9edf2;
+  --hover-line: #b9c2cd;
+  --tint: #eef2f6;
+
+  --sunken: rgba(12, 33, 56, 0.06);
+  --scrim: rgba(12, 33, 56, 0.45);
+  --shadow: rgba(12, 33, 56, 0.18);
 }
 
 * {
@@ -70,8 +157,8 @@ button {
 }
 
 button:hover:not(:disabled) {
-  background: #27303c;
-  border-color: #3a4552;
+  background: var(--hover);
+  border-color: var(--hover-line);
 }
 
 button:disabled {
@@ -82,18 +169,18 @@ button:disabled {
 button.primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #06131f;
+  color: var(--on-accent);
   font-weight: 500;
 }
 
 button.primary:hover:not(:disabled) {
-  background: #5ba3de;
-  border-color: #5ba3de;
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 
 button.danger {
   border-color: rgba(206, 56, 46, 0.5);
-  color: #f0a49e;
+  color: var(--bad-ink);
 }
 
 button.danger:hover:not(:disabled) {
@@ -224,17 +311,17 @@ h2 {
 }
 
 .tile.safe { border-top-color: var(--safe); }
-.tile.safe .n { color: var(--safe); }
+.tile.safe .n { color: var(--safe-text); }
 .tile.low { border-top-color: var(--low); }
-.tile.low .n { color: var(--low); }
+.tile.low .n { color: var(--low-text); }
 .tile.bad { border-top-color: var(--bad); }
 .tile.bad .n { color: var(--bad-text); }
 .tile.blocked { border-top-color: var(--blocked); }
 .tile.blocked .n { color: var(--blocked-text); }
 .tile.whitelist { border-top-color: var(--whitelist); }
-.tile.whitelist .n { color: var(--whitelist); }
+.tile.whitelist .n { color: var(--whitelist-text); }
 .tile.offline { border-top-color: var(--unknown); }
-.tile.offline .n { color: var(--unknown); }
+.tile.offline .n { color: var(--unknown-text); }
 
 /* ── לוח הבקרה שבראש המסך הראשי ───────────────────────────── */
 
@@ -275,7 +362,7 @@ h2 {
 }
 
 .ov-card.bad .ov-figure { color: var(--bad-text); }
-.ov-card.warn .ov-figure { color: var(--low); }
+.ov-card.warn .ov-figure { color: var(--low-text); }
 
 .ov-title {
   font-size: 19px;
@@ -285,7 +372,7 @@ h2 {
 }
 
 .ov-card.bad .ov-title { color: var(--bad-text); }
-.ov-card.warn .ov-title { color: var(--low); }
+.ov-card.warn .ov-title { color: var(--low-text); }
 
 .ov-note {
   margin: 6px 0 0;
@@ -305,12 +392,12 @@ h2 {
 }
 
 .ov-breakdown b { font-family: var(--mono); font-weight: 500; }
-.ov-breakdown .safe b { color: var(--safe); }
-.ov-breakdown .low b { color: var(--low); }
+.ov-breakdown .safe b { color: var(--safe-text); }
+.ov-breakdown .low b { color: var(--low-text); }
 .ov-breakdown .bad b { color: var(--bad-text); }
 .ov-breakdown .blocked b { color: var(--blocked-text); }
-.ov-breakdown .whitelist b { color: var(--whitelist); }
-.ov-breakdown .offline b { color: var(--unknown); }
+.ov-breakdown .whitelist b { color: var(--whitelist-text); }
+.ov-breakdown .offline b { color: var(--unknown-text); }
 
 .ov-alerts {
   list-style: none;
@@ -406,7 +493,7 @@ tbody tr {
 }
 
 tbody tr:hover {
-  background: #1b222c;
+  background: var(--tint);
 }
 
 .device-name {
@@ -442,6 +529,40 @@ tbody tr:hover {
   width: 7px;
   height: 7px;
   border-radius: 50%;
+  background: var(--chip, currentColor);
+}
+
+/*
+ * שבב מצב (StatusChip): הגבול, הרקע והנקודה בצבע הסטטוס עצמו, והטקסט
+ * בגרסת הטקסט שלו, שקריאה בשתי התצוגות.
+ */
+.chip.st-safe       { --chip: var(--safe);      --chip-text: var(--safe-text); }
+.chip.st-low_filter { --chip: var(--low);       --chip-text: var(--low-text); }
+.chip.st-unfiltered { --chip: var(--bad);       --chip-text: var(--bad-text); }
+.chip.st-blocked    { --chip: var(--blocked);   --chip-text: var(--blocked-text); }
+.chip.st-whitelist  { --chip: var(--whitelist); --chip-text: var(--whitelist-text); }
+.chip.st-unknown    { --chip: var(--unknown);   --chip-text: var(--unknown-text); }
+
+.chip[class*=" st-"] {
+  border-color: color-mix(in srgb, var(--chip) 40%, transparent);
+  background: color-mix(in srgb, var(--chip) 10%, transparent);
+  color: var(--chip-text);
+}
+
+/* ── מעבר בין תצוגה כהה לבהירה (ThemeToggle) ─────────────── */
+
+.theme-toggle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: var(--ink-2);
+}
+
+.theme-toggle:hover:not(:disabled) {
+  color: var(--ink);
 }
 
 /* ── מסך התחברות ─────────────────────────────────────────── */
@@ -481,7 +602,7 @@ tbody tr:hover {
 .error {
   background: rgba(206, 56, 46, 0.12);
   border: 1px solid rgba(206, 56, 46, 0.4);
-  color: #f0a49e;
+  color: var(--bad-ink);
   border-radius: 8px;
   padding: 10px 12px;
   font-size: 13px;
@@ -491,7 +612,7 @@ tbody tr:hover {
 .notice {
   background: var(--accent-soft);
   border: 1px solid rgba(77, 148, 209, 0.4);
-  color: #a9d0ee;
+  color: var(--accent-ink);
   border-radius: 8px;
   padding: 10px 12px;
   font-size: 13px;
@@ -629,7 +750,7 @@ tbody tr:hover {
 .modal-back {
   position: fixed;
   inset: 0;
-  background: rgba(6, 10, 15, 0.72);
+  background: var(--scrim);
   display: grid;
   place-items: center;
   padding: 24px;
@@ -665,7 +786,7 @@ a.btn {
   margin-bottom: 12px;
   border: 1px solid var(--accent);
   background: var(--accent);
-  color: #06121d;
+  color: var(--on-accent);
 }
 
 a.btn:hover {
@@ -768,7 +889,7 @@ a.btn:hover {
   color: var(--ink-2);
 }
 
-.health.late     { border-color: color-mix(in srgb, var(--low) 45%, var(--line)); color: var(--low); }
+.health.late     { border-color: color-mix(in srgb, var(--low) 45%, var(--line)); color: var(--low-text); }
 .health.missing,
 .health.tampered { border-color: color-mix(in srgb, var(--bad) 50%, var(--line)); color: var(--bad-text); }
 .health.offline  { border-color: var(--line); color: var(--muted); }
@@ -860,15 +981,15 @@ a.btn:hover {
   color: var(--ink-2);
 }
 
-.net-badge.pending  { color: var(--low);   border-color: var(--low); }
-.net-badge.approved { color: var(--safe);  border-color: var(--safe); }
+.net-badge.pending  { color: var(--low-text);   border-color: var(--low); }
+.net-badge.approved { color: var(--safe-text);  border-color: var(--safe); }
 .net-badge.blocked  { color: var(--muted); }
 
 .net-hot {
   margin: 0;
   font-size: 13px;
   line-height: 1.5;
-  color: var(--low);
+  color: var(--low-text);
 }
 
 .net-hot.certain, .net-hot.likely { color: var(--bad-text); }
@@ -907,7 +1028,7 @@ a.btn:hover {
   padding: 16px;
 }
 
-.pending-block h3 { color: var(--low); }
+.pending-block h3 { color: var(--low-text); }
 
 /* ─────────────────────────────────────────── מדיניות */
 
@@ -952,7 +1073,7 @@ a.btn:hover {
   border-radius: var(--radius);
   padding: 10px 14px;
   font-size: 14px;
-  color: var(--low);
+  color: var(--low-text);
 }
 
 .small { font-size: 13px; }
@@ -1048,7 +1169,7 @@ a.btn:hover {
 }
 
 .eg-mode-risk { margin-top: 6px; }
-.eg-mode-risk.danger { color: var(--low); }
+.eg-mode-risk.danger { color: var(--low-text); }
 
 /* רשימות כתובות */
 .eg-cidrs {
@@ -1297,8 +1418,8 @@ button.ghost {
 .banner-error {
   margin: 0;
   padding: 11px 18px;
-  background: #3a1b1b;
-  color: #ffb4ae;
+  background: var(--bad-soft);
+  color: var(--bad-ink);
   font-size: 14px;
   text-align: center;
 }
@@ -1402,14 +1523,14 @@ button.ghost {
 .dl-btn {
   display: inline-block;
   background: var(--accent);
-  color: #06131f;
+  color: var(--on-accent);
   border-radius: 7px;
   padding: 11px 26px;
   font-size: 14.5px;
   text-decoration: none;
 }
 
-.dl-btn:hover { background: #5da2dd; }
+.dl-btn:hover { background: var(--accent-hover); }
 
 .dl-note { margin: 10px 0 0; }
 
@@ -1442,7 +1563,7 @@ a.dl-url {
 }
 
 a.dl-url:hover {
-  background: #27303c;
+  background: var(--hover);
 }
 
 /*
@@ -1499,8 +1620,8 @@ a.dl-url:hover {
   color: var(--muted);
 }
 
-.tag.ok   { color: var(--safe); border-color: var(--safe); }
-.tag.warn { color: var(--low);  border-color: var(--low); }
+.tag.ok   { color: var(--safe-text); border-color: var(--safe); }
+.tag.warn { color: var(--low-text);  border-color: var(--low); }
 
 .prov-facts {
   display: grid;
@@ -1562,9 +1683,9 @@ table.history tr.live td:first-child { border-inline-start: 2px solid var(--safe
   color: var(--ink-2);
 }
 
-.out.allowed { color: var(--safe); border-color: var(--safe); }
+.out.allowed { color: var(--safe-text); border-color: var(--safe); }
 .out.blocked { color: var(--bad-text);  border-color: var(--bad); }
-.out.pending { color: var(--low);  border-color: var(--low); }
+.out.pending { color: var(--low-text);  border-color: var(--low); }
 
 /* ─────────────────────────────────────────── קישורים פעילים */
 
@@ -1658,7 +1779,7 @@ table.history tr.live td:first-child { border-inline-start: 2px solid var(--safe
  * לא אדום, כי שום דבר לא נחסם, ולא ירוק, כי זה גם לא בסדר. כתום
  * הוא הצבע שאומר "שים לב" בלי לטעון שמשהו קרה.
  */
-.out.observed { color: #d68e0c; }
+.out.observed { color: var(--low-text); }
 
 /* תיבת סימון בשורה אחת עם הטקסט שלה */
 .check { display: flex; align-items: center; gap: 8px; }
@@ -1670,17 +1791,17 @@ table.history tr.live td:first-child { border-inline-start: 2px solid var(--safe
   min-width: 34px;
   padding: 6px 0;
   border-radius: 8px;
-  background: var(--bg-subtle, #1b222c);
+  background: var(--tint);
   border: 1px solid var(--line);
-  color: var(--text-muted, #93a1b3);
+  color: var(--muted);
 }
 
 /* היום הנבחר נבדל גם בעובי ולא רק בצבע, כדי שהמצב ייקרא בלי להסתמך
    על הבחנת גוונים */
 .day.on {
-  background: var(--accent, #2f6f9e);
-  border-color: var(--accent, #2f6f9e);
-  color: #06131f;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
   font-weight: 600;
 }
 
@@ -1694,14 +1815,14 @@ table.history tr.live td:first-child { border-inline-start: 2px solid var(--safe
   margin-top: 10px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: var(--bg-subtle, #1b222c);
+  background: var(--tint);
 }
 
 /* ─────────────────────────────── בורר שעה */
 
 .time-pick { display: flex; flex-direction: column; gap: 4px; }
 
-.time-pick-label { font-size: 12px; color: var(--text-muted, #93a1b3); }
+.time-pick-label { font-size: 12px; color: var(--muted); }
 
 /*
  * השדות עצמם ב-ltr: שעה ודקה נקראים משמאל לימין גם בעברית, כמו
@@ -1712,7 +1833,7 @@ table.history tr.live td:first-child { border-inline-start: 2px solid var(--safe
 .time-pick-field { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 
 /* הכיתוב מתחת לבורר קטן ומעומעם — הוא מזכיר, לא מכריז */
-.time-pick-field small { font-size: 10.5px; color: var(--text-muted, #93a1b3); }
+.time-pick-field small { font-size: 10.5px; color: var(--muted); }
 
 /* הנקודתיים מיושרות לגובה הבורר, לא למרכז העמודה שכוללת גם כיתוב */
 .time-pick-colon { line-height: 32px; opacity: 0.6; }
@@ -1799,7 +1920,7 @@ a.dl-url {
 }
 
 a.dl-url:hover {
-  background: #27303c;
+  background: var(--hover);
 }
 
 /* ---------------------------------------------------------------- רשימה לבנה */
@@ -1826,7 +1947,7 @@ a.dl-url:hover {
 .wl-state { max-width: none; }
 
 /* הטקסט הזה הופיע בשעות החסימה בלי שהוגדר לו צבע. אזהרה, לא שגיאה. */
-.warn-text { color: var(--low); font-size: 13.5px; }
+.warn-text { color: var(--low-text); font-size: 13.5px; }
 
 /*
  * שם מתחם: לטיני, לפעמים ארוך מאוד, ואסור שידחוף את המסך הצידה
@@ -1898,7 +2019,7 @@ a.dl-url:hover {
   border: 1px solid rgba(206, 56, 46, 0.35);
   border-radius: 8px;
   font-size: 13px;
-  color: #f0a49e;
+  color: var(--bad-ink);
 }
 
 .wl-rejected li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
@@ -1925,7 +2046,7 @@ a.dl-url:hover {
   font-family: var(--mono);
   font-size: 28px;
   font-variant-numeric: tabular-nums;
-  color: var(--whitelist);
+  color: var(--whitelist-text);
 }
 
 .wl-hint {
@@ -2009,7 +2130,7 @@ a.dl-url:hover {
 .wl-group li .check { flex: 1 1 200px; min-width: 0; cursor: pointer; }
 .wl-group > button { margin: 0 12px 10px; font-size: 12.5px; padding: 5px 11px; }
 
-.wl-reason { margin: 0; padding: 0 12px 8px; color: #f0a49e; }
+.wl-reason { margin: 0; padding: 0 12px 8px; color: var(--bad-ink); }
 .wl-blocked-tag { color: var(--bad-text); border-color: var(--bad); }
 
 @media (max-width: 560px) {
@@ -2099,7 +2220,7 @@ summary:focus-visible,
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 14px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 12px 40px var(--shadow);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -2152,7 +2273,7 @@ summary:focus-visible,
 .a11y-switch[aria-pressed="true"] {
   background: var(--accent);
   border-color: var(--accent);
-  color: #06131f;
+  color: var(--on-accent);
   font-weight: 500;
 }
 
@@ -2510,7 +2631,7 @@ html.a11y-no-motion *::after {
 .tiles.compact .tile { padding-block: 10px; }
 .tiles.compact .tile .n { font-size: 22px; }
 
-.ok { color: var(--safe); }
+.ok { color: var(--safe-text); }
 
 .sr-only {
   position: absolute;
@@ -2582,7 +2703,7 @@ html.a11y-no-motion *::after {
 }
 
 .setup-steps li.past button { color: var(--ink-2); }
-.setup-steps li.past .setup-n { border-color: var(--safe); color: var(--safe); }
+.setup-steps li.past .setup-n { border-color: var(--safe); color: var(--safe-text); }
 
 .setup-steps li.on button {
   color: var(--ink);
@@ -2747,7 +2868,7 @@ html.a11y-no-motion *::after {
 .admin-mark {
   font-size: 11.5px;
   font-weight: 700;
-  color: var(--low);
+  color: var(--low-text);
   border: 1px solid var(--low);
   border-radius: 999px;
   padding: 1px 9px;
@@ -2828,8 +2949,8 @@ html.a11y-no-motion *::after {
   border-inline-end: 1px solid var(--line);
   background:
     linear-gradient(160deg, rgba(214, 142, 12, 0.16), rgba(214, 142, 12, 0.03) 55%),
-    repeating-linear-gradient(0deg, transparent 0 31px, rgba(255, 255, 255, 0.025) 31px 32px),
-    repeating-linear-gradient(90deg, transparent 0 31px, rgba(255, 255, 255, 0.025) 31px 32px),
+    repeating-linear-gradient(0deg, transparent 0 31px, color-mix(in srgb, var(--ink) 3%, transparent) 31px 32px),
+    repeating-linear-gradient(90deg, transparent 0 31px, color-mix(in srgb, var(--ink) 3%, transparent) 31px 32px),
     var(--panel);
 }
 
@@ -2844,7 +2965,7 @@ html.a11y-no-motion *::after {
   align-self: flex-start;
   font-size: 13px;
   font-weight: 700;
-  color: var(--low);
+  color: var(--low-text);
   border: 1px solid var(--low);
   border-radius: 999px;
   padding: 3px 14px;
@@ -2857,7 +2978,7 @@ html.a11y-no-motion *::after {
   line-height: 1.7;
 }
 
-.staff-side-note a { color: var(--low); font-weight: 700; }
+.staff-side-note a { color: var(--low-text); font-weight: 700; }
 
 /* הטופס בלי כרטיס: הוא חצי המסך כולו */
 .auth-card.staff-card {
@@ -2913,7 +3034,7 @@ html.a11y-no-motion *::after {
 .kind-toggle button[aria-checked="true"]:hover:not(:disabled) {
   border-color: var(--accent);
   background: var(--accent);
-  color: #06121d;
+  color: var(--on-accent);
   font-weight: 700;
 }
 
@@ -2930,7 +3051,7 @@ html.a11y-no-motion *::after {
 }
 
 .field-note.bad {
-  color: #f0a49e;
+  color: var(--bad-ink);
 }
 
 .auth-section {
@@ -2953,8 +3074,8 @@ html.a11y-no-motion *::after {
   color: var(--muted);
 }
 
-.setup-state.done { color: var(--safe); border-color: var(--safe); }
-.setup-state.waiting { color: var(--low); border-color: var(--low); }
+.setup-state.done { color: var(--safe-text); border-color: var(--safe); }
+.setup-state.waiting { color: var(--low-text); border-color: var(--low); }
 
 .setup-foot {
   display: flex;
@@ -3345,7 +3466,7 @@ button.tk-remove {
   padding: 2px 10px;
   border-radius: 999px;
   background: var(--accent);
-  color: #06131f;
+  color: var(--on-accent);
 }
 
 /* פנייה שמחכה לתגובה שלי: מסגרת בלבד, כדי לא להתחרות ב"הודעה חדשה" המלאה */
@@ -3366,7 +3487,7 @@ button.tk-remove {
   padding: 0 6px;
   border-radius: 999px;
   background: var(--accent);
-  color: #06131f;
+  color: var(--on-accent);
   font-size: 12px;
   font-weight: 600;
   line-height: 20px;
@@ -3387,7 +3508,7 @@ button.tk-remove {
   background: var(--panel);
   border: 1px solid var(--accent);
   border-radius: var(--radius);
-  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 10px 34px var(--shadow);
   animation: tk-toast-in 0.18s ease-out;
 }
 
@@ -3437,7 +3558,7 @@ button.tk-quote {
   border: 0;
   border-inline-start: 3px solid var(--accent);
   border-radius: 6px;
-  background: rgba(0, 0, 0, 0.22);
+  background: var(--sunken);
   text-align: start;
   font-size: 13px;
   color: var(--ink-2);
